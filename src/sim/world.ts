@@ -3,9 +3,10 @@ import { QUEUE_MAX } from './structures/factory';
 import { AA_WEAPONS, type AAWeaponId } from './structures/airDefense';
 import { aaInNation, aaStarter } from './structures/aaWeapons';
 import { Aircraft, type AircraftOptions } from './aircraft/aircraft';
-import { CONVERGENCE, SPECS, SPEC_LIST, type AircraftSpec, type Caliber, type GunSpec, type Loadout } from './aircraft/specs';
+import { CONVERGENCE, SPECS, SPEC_LIST, type AircraftSpec, type Caliber, type GunSpec, type Loadout, type RocketDef } from './aircraft/specs';
 import { hitBoxOf, segmentHitsAircraft, type HitZone } from './aircraft/hitbox';
 import { launchMissile, stepMissiles, type Missile } from './missiles';
+import { ROCKET_KICK, rocketStep } from './rocketFlight';
 import { stepDecoys, type Decoy } from './decoys';
 import { loadoutAllowed } from './aircraft/stores';
 import { fuelFlowAt } from './aircraft/aero';
@@ -217,6 +218,7 @@ export interface Bullet {
 }
 
 export interface Rocket {
+  def: RocketDef;
   pos: Vector3;
   vel: Vector3;
   burn: number;
@@ -227,7 +229,7 @@ export interface Rocket {
   sourceName: string;
   /** Atan kol (görev sonucu için; 0 = yok). */
   flightId: number;
-  /** Gondoldan atılan küçük roket (ince iz, küçük gövde; yalnız görüntü). */
+  /** Gondoldan atılan küçük roket (ince iz; yalnız görüntü). */
   pod?: boolean;
 }
 
@@ -2321,13 +2323,13 @@ export class World implements SimCtx {
         if (!rdef) break;
         _dir.crossVectors(ac.fwd, ac.upv);
         const pos = ac.pos.clone().addScaledVector(_dir, side * lat).addScaledVector(ac.upv, -0.8);
-        const vel = ac.velocity(new Vector3()).addScaledVector(ac.fwd, 40);
+        const vel = ac.velocity(new Vector3()).addScaledVector(ac.fwd, ROCKET_KICK);
         const spread = 4 * ac.mods.rocketSpreadMul;
         vel.x += gauss() * spread;
         vel.y += gauss() * spread;
         vel.z += gauss() * spread;
         this.rockets.push({
-          pos, vel, burn: 0.7, life: 10, team: ac.team, damage: rdef.damage,
+          def: rdef, pos, vel, burn: rdef.burn, life: 10, team: ac.team, damage: rdef.damage,
           blastRadius: rdef.blastRadius, sourceName: ac.callsign, flightId: ac.flight?.id ?? 0, ...(pod ? { pod } : {}),
         });
         if (ac.flight) ac.flight.stats.struck = true;
@@ -3097,12 +3099,8 @@ export class World implements SimCtx {
     const list = this.rockets;
     let w = 0;
     for (const r of list) {
-      if (r.burn > 0) {
-        _dir.copy(r.vel).normalize();
-        r.vel.addScaledVector(_dir, 300 * dt);
-        r.burn -= dt;
-      }
-      r.vel.y -= G * dt;
+      rocketStep(r.vel, r.burn > 0, r.def, dt);
+      r.burn -= dt;
       r.pos.addScaledVector(r.vel, dt);
       r.life -= dt;
       const g = groundLevel(r.pos.x, r.pos.z);

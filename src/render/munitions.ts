@@ -59,22 +59,6 @@ export function bombGeometry(): THREE.BufferGeometry {
 }
 
 /**
- * RP-3 roketi (boy 1,8 m): gri çelik boru gövde, önde koyu harp başlığı, kuyrukta dört kare kanatçık, ucunda nozul.
- */
-export function rocketGeometry(): THREE.BufferGeometry {
-  const parts = [
-    band(-0.9, 0.45, 0.042, 8, 0x9a9ea2),
-    lathe([[0.85, 0], [0.8, 0.04], [0.68, 0.075], [0.5, 0.08], [0.45, 0.06], [0.45, 0]], 8, 0x55574f),
-    lathe([[0.86, 0], [0.84, 0.02], [0.8, 0]], 6, 0xb08a3a),
-    band(-0.94, -0.9, 0.034, 8, 0x2a2a2a),
-  ];
-  for (let k = 0; k < 4; k++) {
-    parts.push(paint(new THREE.BoxGeometry(0.012, 0.16, 0.22).translate(0, 0.12, -0.78).rotateZ((k * Math.PI) / 2), 0x5e6266));
-  }
-  return mergeGeometries(parts)!;
-}
-
-/**
  * Paraşüt kubbesi (birim yarıçap, taban y=0): 16 dilimli ipek, dilimler iki tonda (dikiş yerleri seçilir), tepede
  * havalandırma deliği, eteğinden aşağıda bir noktada (y = −lineEnd) toplanan sekiz askı ipi.
  */

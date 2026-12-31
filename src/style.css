@@ -2702,6 +2702,7 @@ button.active, button.active:hover, .seg button.active, .mm-tabs button.active, 
 .panel.slate .tbox.empty { color: var(--muted); border-left-color: var(--warn); }
 .panel.slate .tag.warn { background: rgba(224, 180, 106, 0.18); color: var(--warn); }
 .panel.slate .bad { color: var(--red); }
+.panel.slate .lock { color: var(--warn); }
 .panel.slate .licons { color: #b7c2bd; }
 .panel.slate .lcard em, .panel.slate .pl-load em { background: rgba(111, 166, 138, 0.25); color: var(--accent-ink); }
 

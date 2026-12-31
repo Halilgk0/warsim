@@ -137,10 +137,16 @@ export interface BombDef {
 }
 
 export interface RocketDef {
+  /** Yükün kimliği (stores.ts) ya da gondolun roketi (s5, sneb): havadaki modeli bundan. */
+  id: string;
   name: string;
   damage: number;
   blastRadius: number;
+  /** Motorun uçağın hızına eklediği (m/s) ve yanma süresi (s). */
   speed: number;
+  burn: number;
+  /** Hava direnci: yavaşlama = dragK · v² (1/m; çaptan ve ağırlıktan). */
+  dragK: number;
   mass: number;
 }
 

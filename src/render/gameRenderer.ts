@@ -32,7 +32,9 @@ import { FarmLayer } from './farms';
 import { bombGeometry } from './munitions';
 import { clearHook, computeLandcover, setClearings } from './landcover';
 import type { Circle } from './landcoverGen';
-import { Debris, Effects, ParachuteViews, RocketViews, Tracers, type TrailKind } from './effects';
+import { Debris, Effects, ParachuteViews, Tracers, type TrailKind } from './effects';
+import { RocketViews } from './rockets';
+import { LockCone } from './lockCone';
 import { PALETTE } from './palette';
 import { Atmosphere, WIND, sunAt, worldHour } from './atmosphere';
 import { warmFlames, type NozzleState } from './nozzle';
@@ -435,6 +437,12 @@ export class GameRenderer {
   private festFx = new FestiveFx();
   private tracers = new Tracers();
   private rockets = new RocketViews();
+  private lockCone = new LockCone();
+  /** Uçağın çizildiği yer (kilit işareti için); görünmüyorsa null. */
+  private readonly spotOf = (a: Aircraft) => {
+    const v = this.views.get(a.id);
+    return v?.visible ? { pos: v.root.position, q: v.iq, r: v.model.radius * v.root.scale.x } : null;
+  };
   /** Güdümlü füzeler: gövde, motor alevi ve duman (missiles.ts). */
   private missiles = new MissileViews();
   /** Flare ve chaff (decoys.ts). */
@@ -524,7 +532,7 @@ export class GameRenderer {
     this.scenery = new Scenery(this.scene);
     this.decor = new DecorLayer(this.scene, this.labelLayer);
     this.farms = new FarmLayer(this.scene);
-    this.scene.add(this.acWarm, this.structGroup, this.structRings.group, this.effects.mesh, this.tracers.mesh, this.rockets.mesh, this.ghostGroup, this.aaRings);
+    this.scene.add(this.acWarm, this.structGroup, this.structRings.group, this.effects.mesh, this.tracers.mesh, this.rockets.group, this.lockCone.group, this.ghostGroup, this.aaRings);
     this.scene.add(this.roadLayer.mesh, this.roadGhostView.mesh, this.roadMarks.mesh, this.buildGrid.mesh, this.footprint.mesh, this.fireRing.line, this.traffic.group);
     this.scene.add(this.debris.mesh, this.wrecks.group, this.chutes.group, this.contrails.mesh, this.missiles.group, this.decoys.group, this.vapor.group, this.burnerGlow.mesh, this.festFx.group);
     // Yapıların, inşaattaki binanın ve iskelenin malzemesi yükleme ekranında derlensin (warm.ts). Yapı görünümleri ancak yakından
@@ -569,7 +577,7 @@ export class GameRenderer {
     this.dropLines.frustumCulled = false;
     this.scene.add(this.dropLines);
     this.mayBeEmpty = emptyable([
-      this.rockets.mesh, this.debris.mesh, this.chutes.group, this.effects.mesh, this.contrails.mesh, this.tracers.mesh, this.icons, this.dropLines,
+      this.rockets.group, this.debris.mesh, this.chutes.group, this.effects.mesh, this.contrails.mesh, this.tracers.mesh, this.icons, this.dropLines,
     ]);
 
     this.selRing = new THREE.Mesh(
@@ -983,11 +991,13 @@ export class GameRenderer {
     this.chutes.update(w.parachutes, ms);
     this.tracers.mesh.visible = settings.map.tracers;
     if (settings.map.tracers) this.tracers.update(w.bullets, settings.tracerScale, this.camera, this.rig.viewH, this.tracerShift);
-    this.rockets.update(w.rockets, vis, this.effects, simDt > 0 && settings.map.effects);
+    const pxAngle = (2 * Math.tan((this.camera.fov * Math.PI) / 360)) / this.renderer.domElement.clientHeight;
+    this.rockets.update(w.rockets, this.camera, w.time, this.alpha, pxAngle, vis, this.effects, simDt > 0 && settings.map.effects);
     const shot = {
-      ms, vis, atmo: this.atmosphere, pxAngle: (2 * Math.tan((this.camera.fov * Math.PI) / 360)) / this.renderer.domElement.clientHeight,
+      ms, vis, atmo: this.atmosphere, pxAngle,
       pxRatio: this.renderer.domElement.height / Math.max(1, this.renderer.domElement.clientHeight),
       steps: FLAME_STEPS[settings.graphics.quality], bloom: this.glowOn, persist: this.effects.keep, effects: settings.map.effects, veil: this.veilAt,
+      upOf: (id: number) => w.aircraftById(id)?.upv ?? null,
       sparks: (p: THREE.Vector3, vel: THREE.Vector3, k: number) => this.effects.flareSparks(p, vel, k, simDt, this.atmosphere.night),
     };
     this.missiles.update(w.missiles, this.camera, w.time, this.alpha, shot);
@@ -2412,6 +2422,9 @@ export class GameRenderer {
       this.plannerCircle.position.set(pa.x, groundLevel(pa.x, pa.z) + 30, pa.z);
       this.plannerCircle.scale.setScalar(pa.r);
     }
+
+    const sel = settings.map.lockCone && this.selectedAircraftId !== null ? w.aircraftById(this.selectedAircraftId) : undefined;
+    this.lockCone.update(w, sel?.team === this.playerTeam ? sel : null, this.spotOf, this.camera, (2 * Math.tan((this.camera.fov * Math.PI) / 360)) / this.renderer.domElement.clientHeight, performance.now() / 1000);
 
     this.syncGhost();
     this.syncCoverage(w);

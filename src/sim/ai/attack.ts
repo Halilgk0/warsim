@@ -13,6 +13,7 @@ import { headingWithAlt, orbitDir, routeTo, terrainFollow } from './nav';
 import { flakTarget, holdPoint, mayStartAttack, predictImpact, rally } from './strike';
 import { AVOID_FINAL, aaJink, avoidAA } from './aaEvade';
 import { attackYawOf } from './habit';
+import { predictRocket } from '../rocketFlight';
 import { L } from '../../i18n';
 import * as dm from '../dmath';
 
@@ -150,6 +151,21 @@ export function attackCommand(ac: Aircraft, brain: Brain, world: World, dt: numb
         if (st.aimOffset.length() > 300) st.aimOffset.setLength(300);
         _aim.add(st.aimOffset);
       }
+      // Roket: düşüş payı kadar yukarı nişan alır, düşeceği yer hedefe gelince atar
+      const rk = st.rocketsPass > 0 ? ac.rocketSlot?.store.rocket : undefined;
+      let short = 0;
+      if (rk) {
+        const hit = predictRocket(ac, rk, tp.y, _p);
+        short = 1e9;
+        if (hit) {
+          _err.set(tp.x - hit.x, 0, tp.z - hit.z);
+          short = _err.length();
+          // Dalışa dönerken birikmesin: burun hedefe yaklaşınca
+          if (angleBetween(ac.fwd, _to.subVectors(tp, ac.pos).normalize()) < 10 * DEG) st.aimOffset.addScaledVector(_err, 2.2 * dt);
+          if (st.aimOffset.length() > 500) st.aimOffset.setLength(500);
+        }
+        _aim.add(st.aimOffset);
+      }
       cmd.dir.subVectors(_aim, ac.pos);
       // Jet dalışa yatarak girer (pilot.ts rollIn) ve gazı keser: hız artınca nişan ve çıkış payı kaçıyordu
       cmd.rollIn = k > 1;
@@ -162,7 +178,7 @@ export function attackCommand(ac: Aircraft, brain: Brain, world: World, dt: numb
       const slant = _to.length();
       const err = angleBetween(ac.fwd, _to.normalize());
       brain.status = `${L('Taarruz dalışı', 'Attack dive')}: ${Math.round(slant)} m`;
-      if (st.rocketsPass > 0 && slant < 1500 * k && slant > 550 * k && err < 3 * DEG && t - st.lastShot > (ac.rocketSlot?.store.rounds ? 0.1 : 0.3)) {
+      if (st.rocketsPass > 0 && slant < 1500 * k && slant > 550 * k && (short < 30 || (slant < 850 * k && err < 5 * DEG)) && t - st.lastShot > (ac.rocketSlot?.store.rounds ? 0.1 : 0.3)) {
         brain.fireRocket = true;
         st.rocketsPass -= 2;
         st.lastShot = t;

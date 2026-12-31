@@ -815,8 +815,11 @@ function tank(t: Tris, st: StoreDef, L: number, R: number, q: number, col: Store
   if (st.id === 'tank450' && !slipper) fins(t, R * 1.35, -L / 2 + L * 0.2, -L / 2 + L * 0.01, L * 0.08, Math.max(0.006, R * 0.025), paint, q);
 }
 
-/** Roketler: gerçek ölçü (RS-82: 82 mm, 0,6 m; RP-3: 76 mm motor, 60 lb harp başlığı 152 mm; HVAR: 127 mm, 1,73 m). */
-interface RocketDef { L: number; head: Prof; motor: Prof; headLook: Look; motorLook: Look; band?: [number, number, number]; fin: { r: number; c: number; sweep: number }; bodyR: number; topR: number }
+/**
+ * Roketler: gerçek ölçü (RS-82: 82 mm, 0,6 m; RP-3: 76 mm motor, 60 lb harp başlığı 152 mm; HVAR: 127 mm, 1,73 m; S-5: 57 mm, 0,88 m; SNEB:
+ * 68 mm, 0,91 m). fold: gondoldan çıkınca açılan geriye yatık kanatçıklar (sayısı, ucunun kuyruktan geri payı, eni).
+ */
+interface RocketDef { L: number; head: Prof; motor: Prof; headLook: Look; motorLook: Look; band?: [number, number, number]; fin: { r: number; c: number; sweep: number }; fold?: { n: number; back: number; w: number }; bodyR: number; topR: number }
 const ROCKET_DEFS: Record<string, RocketDef> = {
   rs82: {
     L: 0.66, bodyR: 0.041, topR: 0.041,
@@ -839,10 +842,24 @@ const ROCKET_DEFS: Record<string, RocketDef> = {
     headLook: { color: 0x4d4f35, shine: 0.45 }, motorLook: { color: 0x8a8d91, shine: 0.8 }, band: [0.28, 0.31, YELLOW],
     fin: { r: 0.155, c: 0.27, sweep: 0.05 },
   },
+  s5: {
+    L: 0.88, bodyR: 0.0285, topR: 0.0285,
+    head: [[0, 0], [0, 0.005], [0.018, 0.0105], [0.05, 0.0135], [0.053, 0.0175], [0.1, 0.0245], [0.15, 0.0285], [0.3, 0.0285]],
+    motor: [[0.3, 0.0285], [0.8, 0.0285], [0.825, 0.024], [0.88, 0.024], [0.88, 0.017], [0.86, 0]],
+    headLook: { color: 0x565c4c, shine: 0.55 }, motorLook: { color: 0x8b8f8a, shine: 0.9 }, band: [0.165, 0.18, 0xa8402f],
+    fin: { r: 0.115, c: 0.07, sweep: 0 }, fold: { n: 8, back: 0.055, w: 0.02 },
+  },
+  sneb: {
+    L: 0.91, bodyR: 0.034, topR: 0.034,
+    head: [[0, 0], [0, 0.006], [0.022, 0.013], [0.055, 0.0165], [0.058, 0.021], [0.11, 0.029], [0.16, 0.034], [0.34, 0.034]],
+    motor: [[0.34, 0.034], [0.82, 0.034], [0.85, 0.028], [0.91, 0.028], [0.91, 0.02], [0.89, 0]],
+    headLook: { color: 0x474c3a, shine: 0.5 }, motorLook: { color: 0xa9aca6, shine: 0.8 }, band: [0.18, 0.2, YELLOW],
+    fin: { r: 0.12, c: 0.075, sweep: 0 }, fold: { n: 8, back: 0.045, w: 0.024 },
+  },
 };
 const rocketDef = (id: string) => ROCKET_DEFS[id] ?? ROCKET_DEFS.hvar;
 
-function rocket(t: Tris, st: StoreDef, q: number): void {
+function rocket(t: Tris, st: { id: string }, q: number): void {
   const d = rocketDef(st.id);
   const z = (s: number) => d.L / 2 - s;
   const seg = q === 1 ? 12 : q === 0 ? 6 : 5;
@@ -857,7 +874,16 @@ function rocket(t: Tris, st: StoreDef, q: number): void {
   if (band && q === 1) head = cut(head, [z(band[0]), z(band[1])]);
   revolve(t, head, { seg, sharp: [1], look: (zz) => (band && q === 1 && zz <= z(band[0]) && zz >= z(band[1]) ? { color: band[2], shine: 0.45 } : { ...d.headLook, k: 1 }) });
   revolve(t, motor, { seg, sharp: [motor.length - 4, motor.length - 3, motor.length - 2], look: (zz) => (zz < z(d.L - 0.03) ? NOZZLE : { ...d.motorLook, k: 1 }) });
-  fins(t, d.fin.r, z(d.L - d.fin.c - 0.03), z(d.L - 0.03), d.fin.sweep, 0.004, d.motorLook, q, d.bodyR * 0.8);
+  if (!d.fold || q === 2) {
+    fins(t, d.fin.r, z(d.L - d.fin.c - 0.03), z(d.L - 0.03), d.fin.sweep, 0.004, d.motorLook, q, d.bodyR * 0.8);
+    return;
+  }
+  // Açılmış kanatçıklar: kuyruğun çevresinde, uçları geride
+  const zb = z(d.L - 0.012);
+  for (let k = 0; k < d.fold.n; k++) {
+    const a = ((k + 0.5) / d.fold.n) * Math.PI * 2;
+    plate(t, [[d.bodyR * 0.75, zb], [d.fin.r, zb - d.fold.back], [d.fin.r, zb - d.fold.back + d.fold.w * 0.8], [d.bodyR * 0.75, zb + d.fold.w * 1.6]], V(0, 0, 0), V(Math.sin(a), Math.cos(a), 0), V(0, 0, 1), q === 1 ? 0.002 : 0, { color: 0x9da19e, shine: 1.1 });
+  }
 }
 
 /**
@@ -1155,9 +1181,16 @@ interface MissileShape {
   shaft: number;
   /** Arka kanatların yarı açıklığı. */
   fin: number;
+  /** Gövdesi Sidewinder'ın bölümlerinden ayrı olan tür (R-3S): bölümler, arka kanat [eksenden uzaklık, s], lülenin iç yarıçapı, kulaklar. */
+  own?: { parts: [number, number, Look][]; joints: [number, number][]; wing: [number, number][]; bore: number; lugs: number[]; text: string };
 }
 
 const AR = AIM9.R;
+/** R-3S'in boyası. */
+const K13 = {
+  body: { color: 0xdfded7, shine: 0.75 }, fin: { color: 0xd9d7cf, shine: 0.6 }, band: { color: 0x4b463f, shine: 0.6 }, tail: { color: 0xb9b7af, shine: 0.7 },
+  joint: { color: 0xb5b3ab, shine: 0.6 }, bare: { color: 0x77704f, shine: 0.55 }, patch: { color: 0xf0efe9, shine: 0.6 }, lug: { color: 0x26272a, shine: 0.7 },
+} as const;
 const MISSILE_SHAPES: Record<string, MissileShape> = {
   // Küt burun: neredeyse tam çapta cam kubbe; ok biçimli küçük kanatçıklar
   aim9b: {
@@ -1183,6 +1216,17 @@ const MISSILE_SHAPES: Record<string, MissileShape> = {
     ring: [[-0.007, 0.0418], [0.01, 0.045]], nose: [[0.01, 0.045], [0.11, 0.0535], [0.21, 0.0602], [0.3, AR]], guide: MISSILE.body,
     canard: [[[0.066, 0.32], [0.19, 0.545], [0.19, 0.566], [0.066, 0.512]]], canardLook: MISSILE.wing, shaft: 0.435, fin: 0.315,
   },
+  // R-3S (K-13): baştan sona beyaz gövde, küt burnun ortasında küçük koyu cam, arkaya yatık sivri kanatçıklar, köşesi kesik geniş kanatlar;
+  // uçlarındaki dümencikler boyasız, haki (kullanıcının videosundan ölçüldü, 2026-12-31)
+  r3s: {
+    dome: [[-0.012, 0], [-0.0105, 0.018], [-0.006, 0.031], [0.001, 0.04], [0.007, 0.0435]], glass: MISSILE.glass,
+    ring: [[0.004, 0.0475], [0.011, 0.0545]], nose: [[0.011, 0.0545], [0.022, 0.0595], [0.042, AR]], guide: K13.body,
+    canard: [[[0.064, 0.3], [0.186, 0.566], [0.186, 0.598], [0.064, 0.53]]], canardLook: K13.fin, shaft: 0.455, fin: 0.265,
+    own: {
+      parts: [[0.62, 0.862, K13.body], [0.862, 0.9, K13.band], [0.9, 2.79, K13.body], [2.79, 2.83, K13.tail]], joints: [[0.288, 0.002], [0.618, 0.002], [1.695, 0.009], [2.236, 0.002]],
+      wing: [[0.058, 2.812], [0.265, 2.812], [0.265, 2.42], [0.058, 2.222]], bore: 0.76, lugs: [0.965, 1.73, 2.34], text: 'Р-3С',
+    },
+  },
   // Radar güdümlü: tam çapta yarım küre radom, kanatçıklar daha geride
   aim9c: {
     dome: [[-0.04, 0], [-0.037, 0.019], [-0.027, 0.0375], [-0.01, 0.052], [0.012, 0.061], [0.03, AR]], glass: MISSILE.radome,
@@ -1191,12 +1235,19 @@ const MISSILE_SHAPES: Record<string, MissileShape> = {
   },
 };
 
-function missile(t: Tris, id: string, q: number): void {
+/** part: 'body' kanatçıksız gövde; 'canard' tek kanatçık, mili başlangıç noktasında, açıklığı +y'de (uçuşta ayrı döner). */
+function missile(t: Tris, id: string, q: number, part: 'all' | 'body' | 'canard' = 'all'): void {
   const { L, R } = AIM9;
   const f = MISSILE_SHAPES[id] ?? MISSILE_SHAPES.aim9b;
   const z = (s: number) => L / 2 - s;
   const zr = (p: [number, number][]) => p.map(([s, r]): [number, number] => [z(s), r]);
   const seg = q === 1 ? 20 : q === 0 ? 10 : 6;
+  if (part === 'canard') {
+    for (const c of f.canard) plate(t, c.map(([r, s]): [number, number] => [r, f.shaft - s]), V(0, 0, 0), V(0, 1, 0), V(0, 0, 1), 0.0065, f.canardLook);
+    tube(t, V(0, R * 0.96, 0), V(0, R * 1.16, 0), 0.016, 0.013, 10, f.own ? K13.lug : STEEL);
+    return;
+  }
+  const own = f.own;
   if (q === 2) {
     const full = f.nose[f.nose.length - 1][0];
     const d = f.dome[f.dome.length - 1];
@@ -1214,9 +1265,14 @@ function missile(t: Tris, id: string, q: number): void {
       [0.985, 0.995, MISSILE.seam], [0.995, 1.09, MISSILE.guide], [1.09, 1.1, MISSILE.seam], [1.1, 1.3, MISSILE.body], [1.3, 1.335, MISSILE.brown],
       [1.335, 2.77, MISSILE.body], [2.77, 2.82, STEEL],
     ];
-    for (const [a, b, l] of at) revolve(t, [[z(a), R], [z(b), R]], { seg, look: l });
-    revolve(t, [[z(2.82), R], [z(L), R * 0.93], [z(L), R * 0.8], [z(L - 0.04), R * 0.62], [z(L - 0.07), 0]], { seg, sharp: [1, 2], look: (zz) => (zz > z(L - 0.004) ? NOZZLE : STEEL) });
-    if (q === 1) {
+    for (const [a, b, l] of own?.parts ?? at) revolve(t, [[z(a), R], [z(b), R]], { seg, look: l });
+    if (own) {
+      // Geniş, koyu lüle ağzı; bölümlerin birleştiği ince bilezikler
+      const dark = z(L - 0.12);
+      revolve(t, [[z(L), R], [z(L), R * own.bore], [z(L - 0.01), R * own.bore * 0.96], [dark, R * own.bore * 0.7], [dark, 0]], { seg, sharp: [1, 3], look: (zz) => (zz < z(L - 0.006) ? K13.tail : NOZZLE) });
+      if (q === 1) for (const [s, w] of own.joints) revolve(t, [[z(s - w - 0.0015), R * 0.995], [z(s - w), R + 0.0014], [z(s + w), R + 0.0014], [z(s + w + 0.0015), R * 0.995]], { seg, look: K13.joint });
+    } else revolve(t, [[z(2.82), R], [z(L), R * 0.93], [z(L), R * 0.8], [z(L - 0.04), R * 0.62], [z(L - 0.07), 0]], { seg, sharp: [1, 2], look: (zz) => (zz > z(L - 0.004) ? NOZZLE : STEEL) });
+    if (q === 1 && !own) {
       // Etki tapasının pencereleri: çepeçevre sekiz koyu cam
       for (let i = 0; i < 8; i++) {
         const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
@@ -1233,7 +1289,9 @@ function missile(t: Tris, id: string, q: number): void {
     const o = V(0, 0, 0);
     if (q === 2) {
       const w = f.fin - 0.01;
-      plate(t, [[-w, z(2.8)], [w, z(2.8)], [w, z(2.45)], [-w, z(2.45)]], o, U, W, 0, MISSILE.wing);
+      const front = own ? 2.36 : 2.45;
+      plate(t, [[-w, z(2.8)], [w, z(2.8)], [w, z(front)], [-w, z(front)]], o, U, W, 0, own ? K13.fin : MISSILE.wing);
+      if (part === 'body') continue;
       const all = f.canard.flat();
       const tip = Math.max(...all.map((p) => p[0])) - 0.015;
       const back = Math.max(...all.map((p) => p[1])) - 0.02;
@@ -1241,7 +1299,31 @@ function missile(t: Tris, id: string, q: number): void {
       continue;
     }
     // Kumanda kanatçığı ve kökünde dönme mili
-    for (const part of f.canard) plate(t, part.map(([r, s]): [number, number] => [r, z(s)]), o, U, W, 0.0065, f.canardLook);
+    if (part === 'all') for (const c of f.canard) plate(t, c.map(([r, s]): [number, number] => [r, z(s)]), o, U, W, 0.0065, f.canardLook);
+    const hub = (c0: Look) => {
+      if (part === 'all' && q === 1) tube(t, U.clone().multiplyScalar(R * 0.96).add(V(0, 0, z(f.shaft))), U.clone().multiplyScalar(R * 1.16).add(V(0, 0, z(f.shaft))), 0.016, 0.013, 10, c0);
+    };
+    if (own) {
+      // Geniş kanat, köşede haki dümencik ve önünde beyaz levha; dibi boyunca bağlantı köşebendi
+      plate(t, own.wing.map(([r, s]): [number, number] => [r, z(s)]), o, U, W, 0.008, K13.fin);
+      const w = f.fin;
+      plate(t, [[w - 0.062, z(2.836)], [w + 0.001, z(2.836)], [w + 0.001, z(2.742)], [w - 0.062, z(2.742)]], o, U, W, 0.0135, K13.bare);
+      if (q !== 1) continue;
+      plate(t, [[w - 0.062, z(2.741)], [w - 0.001, z(2.741)], [w - 0.001, z(2.696)], [w - 0.062, z(2.696)]], o, U, W, 0.0092, K13.patch);
+      const nn = V(0, 0, 0).crossVectors(U, W).normalize();
+      const c = U.clone().multiplyScalar(w - 0.03).add(V(0, 0, z(2.772)));
+      tube(t, c.clone().addScaledVector(nn, -0.0085), c.clone().addScaledVector(nn, 0.0085), 0.019, 0.019, 14, K13.lug);
+      tube(t, c.clone().addScaledVector(nn, -0.0105), c.clone().addScaledVector(nn, 0.0105), 0.006, 0.006, 8, STEEL);
+      // Dümenciğin arkaya taşan pimi
+      tube(t, U.clone().multiplyScalar(w - 0.012).add(V(0, 0, z(2.83))), U.clone().multiplyScalar(w - 0.012).add(V(0, 0, z(2.848))), 0.006, 0.005, 6, METAL);
+      for (const sg of [-1, 1]) {
+        const at = U.clone().multiplyScalar(R + 0.004).addScaledVector(nn, sg * 0.0075);
+        plate(t, [[-0.0075, z(2.79)], [0.0075, z(2.79)], [0.0075, z(2.25)], [-0.0075, z(2.25)]], at, U, W, 0.005, K13.fin);
+        for (const s of [2.3, 2.4, 2.5, 2.6, 2.7]) tube(t, at.clone().add(V(0, 0, z(s))), at.clone().add(V(0, 0, z(s))).addScaledVector(nn, sg * 0.0042), 0.0032, 0.0028, 6, K13.joint);
+      }
+      hub(K13.lug);
+      continue;
+    }
     // Arka kanat: ince sac, hücum kenarı geriye yatık; arka uçta rolleron kapağı ve dışa taşan tırtıklı çark
     const e = f.fin - 0.28;
     plate(t, [[0.058, z(2.8)], [0.232 + e, z(2.8)], [0.232 + e, z(2.47 + e)], [0.058, z(2.27)]], o, U, W, 0.007, MISSILE.wing);
@@ -1252,13 +1334,23 @@ function missile(t: Tris, id: string, q: number): void {
       const c = U.clone().multiplyScalar(0.259 + e).add(V(0, 0, z(2.716)));
       tube(t, c.clone().addScaledVector(nn, -0.007), c.clone().addScaledVector(nn, 0.007), 0.025, 0.025, 14, METAL);
       tube(t, c.clone().addScaledVector(nn, -0.0105), c.clone().addScaledVector(nn, 0.0105), 0.007, 0.007, 8, STEEL);
-      // Kanatçık mili
-      tube(t, U.clone().multiplyScalar(R * 0.96).add(V(0, 0, z(f.shaft))), U.clone().multiplyScalar(R * 1.16).add(V(0, 0, z(f.shaft))), 0.016, 0.013, 10, STEEL);
+      hub(STEEL);
     }
   }
-  if (q === 1) {
-    // Raya oturan üç kulak ve başlığı uçağa bağlayan göbek kablosu
+  if (own && q === 1) {
+    // İkişer koyu askı kulağı; türün adı ve ince uyarı satırları
+    for (const s of own.lugs) for (const d of [-0.017, 0.017]) box(t, 0, R + 0.006, z(s + d), 0.036, 0.018, 0.021, K13.lug);
+    for (const sg of [1, -1] as const) {
+      stencil(t, own.text, sg, z(1.28), 0.012, 0.028, 0x3a3835, () => [R, R]);
+      stencil(t, 'НЕ БРАТЬСЯ', sg, z(1.28), -0.012, 0.014, 0x8e2c25, () => [R, R]);
+      stencil(t, 'ОПАСНО', sg, z(2.02), 0.0, 0.016, 0x8e2c25, () => [R, R]);
+    }
+  } else if (q === 1) {
+    // Raya oturan üç kulak
     for (const s of [0.93, 1.52, 2.4]) box(t, 0, R + 0.006, z(s), 0.034, 0.018, 0.07, STEEL);
+  }
+  if (q === 1 && part === 'all') {
+    // Başlığı uçağa bağlayan göbek kablosu (atılınca rayda kalır)
     tube(t, V(0, R * 0.9, z(0.5)), V(0, R + 0.03, z(0.545)), 0.009, 0.009, 6, METAL);
     tube(t, V(0, R + 0.03, z(0.545)), V(0, R + 0.03, z(0.62)), 0.009, 0.009, 6, METAL);
   }
@@ -1496,14 +1588,31 @@ function missileRack(t: Tris, m: MissileMount, col: StoreColors, q: number): voi
   }
 }
 
-const missileGeos = new Map<string, THREE.BufferGeometry>();
-/** Türün ortak geometrisi (id: MissileDef.id; q: 1 yakın, 0 Düşük, 2 uzak): askıda ve uçuşta aynı model. */
-export function missileGeometry(id: string, q: number): THREE.BufferGeometry {
+const rocketGeos = new Map<string, THREE.BufferGeometry>();
+/** Havadaki roketin geometrisi (id: RocketDef.id; q: 1 yakın, 0 orta, 2 uzak): burun +z, ortası sıfırda. */
+export function rocketGeometry(id: string, q: number): THREE.BufferGeometry {
   const key = `${id}|${q}`;
+  let g = rocketGeos.get(key);
+  if (!g) {
+    const t = new Tris(q === 1);
+    rocket(t, { id }, q);
+    rocketGeos.set(key, (g = t.geo()));
+  }
+  return g;
+}
+/** Roketin boyu ve gövde yarıçapı (m). */
+export const rocketSize = (id: string): [number, number] => [rocketDef(id).L, rocketDef(id).bodyR];
+
+const missileGeos = new Map<string, THREE.BufferGeometry>();
+/** Kumanda kanatçığının mili: eksende yeri (z). */
+export const canardShaft = (id: string) => AIM9.L / 2 - (MISSILE_SHAPES[id] ?? MISSILE_SHAPES.aim9b).shaft;
+/** Türün ortak geometrisi (id: MissileDef.id; q: 1 yakın, 0 Düşük, 2 uzak): askıda ve uçuşta aynı model; uçuşta yakında kanatçıklar ayrı. */
+export function missileGeometry(id: string, q: number, part: 'all' | 'body' | 'canard' = 'all'): THREE.BufferGeometry {
+  const key = `${id}|${q}|${part}`;
   let g = missileGeos.get(key);
   if (!g) {
-    const t = new Tris();
-    missile(t, id, q);
+    const t = new Tris(q === 1);
+    missile(t, id, q, part);
     missileGeos.set(key, (g = t.geo()));
   }
   return g;

@@ -1,6 +1,9 @@
 // Güdümlü füzelerin uçuşu (2026-12-25): gövde (storeModels.ts missileGeometry; raydakiyle aynı model), katı yakıtlı motorun alevi
 // (nozzle.ts FlameJet, füze çeşidi) ve arkasında kalan duman.
 //
+// Duruşu (2026-12-31, yalnız görüntü; uçuşu sim/missiles.ts): uçağının yatışıyla raydan çıkar, ilk iki saniye burnu hafifçe salınarak
+// oturur, ekseni çevresinde ağır ağır döner; öndeki kanatçıklar dönüşün yönüne kırılır. Motor bitince alev ve duman kesilir, süzülür.
+//
 // Duman topak topak değil, kameraya dönük tek şerit: motor yandığı sürece (AIM-9B 2,2 sn, ~1 km) yol boyunca nokta bırakılır. Şerit hacimli
 // görünür: enine kesiti silindir gibi güneşle aydınlanır, kenarını ve içini gürültü yırtar; yaşlandıkça genişler, kıvrılır, rüzgârla
 // kayar ve seyrelip kaybolur. Uzaktan da okunsun diye ekranda bir pikselden ince olmaz.
@@ -11,7 +14,7 @@ import { linkAtmosphere, WIND, type Atmosphere } from './atmosphere';
 import { FlameJet } from './nozzle';
 import { NOISE3, noiseU } from './noiseTex';
 import { skinFlash } from './skin';
-import { AIM9, missileGeometry } from './storeModels';
+import { AIM9, canardShaft, missileGeometry, storeMaterial } from './storeModels';
 
 /** Şeridin biçimi: füzenin motor dumanı ya da flare'in izi (decoys.ts). */
 export interface RibbonLook {
@@ -77,6 +80,29 @@ const _one = new THREE.Vector3();
 /** Füzenin kuyruğu ve dumanın başladığı yer (şeridin içindeki geçici vektörlerle karışmasın). */
 const _tail = new THREE.Vector3();
 const _puff = new THREE.Vector3();
+const _x = new THREE.Vector3(1, 0, 0);
+const _y = new THREE.Vector3(0, 1, 0);
+const _v = new THREE.Vector3();
+const _r = new THREE.Quaternion();
+const _f = new THREE.Matrix4();
+const _g = new THREE.Matrix4();
+
+/** Havadaki füzenin duruşu (yalnız görüntü). */
+interface Pose {
+  /** Salınımsız duruş ve son karedeki eksen. */
+  q: THREE.Quaternion;
+  axis: THREE.Vector3;
+  time: number;
+  /** Burnun yana dönüş hızı (rad/s; gövde eksenlerinde), yumuşatılmış. */
+  wx: number;
+  wy: number;
+  seen: number;
+}
+/** Kanatçığın dönüş hızına göre kırılması (rad / (rad/s)) ve sınırı. */
+const FIN_GAIN = 1.5;
+const FIN_MAX = 0.36;
+/** Dört kanatçığın gövde çevresindeki yeri (X düzeni). */
+const FIN_AT = [0, 1, 2, 3].map((k) => Math.PI / 4 + (k * Math.PI) / 2);
 
 export class SmokeRibbons {
   readonly mesh: THREE.Mesh;
@@ -381,8 +407,12 @@ class Glints {
 export class MissileViews {
   readonly group = new THREE.Group();
   /** Tür başına yakın ve uzak gövdeler (ilk atışta kurulur). */
-  private readonly bodies = new Map<string, { near: THREE.InstancedMesh; far: THREE.InstancedMesh; n: number; f: number }>();
+  private readonly bodies = new Map<string, { near: THREE.InstancedMesh; far: THREE.InstancedMesh; fins: THREE.InstancedMesh; shaft: number; n: number; f: number }>();
+  private readonly poses = new Map<number, Pose>();
+  private frame = 0;
   private readonly mat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.15, roughness: 0.5, side: THREE.DoubleSide });
+  /** Yakın gövde raydakiyle aynı malzemede (yazıları dokudan). */
+  private readonly nearMat = storeMaterial();
   private readonly jets: FlameJet[] = [];
   private readonly smoke = new SmokeRibbons();
   private readonly glints = new Glints();
@@ -396,17 +426,66 @@ export class MissileViews {
   private bodyOf(id: string) {
     let b = this.bodies.get(id);
     if (!b) {
-      const make = (q: number) => {
-        const m = new THREE.InstancedMesh(missileGeometry(id, q), this.mat, this.max);
+      const make = (q: number, part: 'all' | 'body' | 'canard' = 'all') => {
+        const m = new THREE.InstancedMesh(missileGeometry(id, q, part), q === 1 ? this.nearMat : this.mat, part === 'canard' ? this.max * 4 : this.max);
         m.count = 0;
         m.frustumCulled = false;
         m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
         this.group.add(m);
         return m;
       };
-      this.bodies.set(id, (b = { near: make(1), far: make(2), n: 0, f: 0 }));
+      this.bodies.set(id, (b = { near: make(1, 'body'), far: make(2), fins: make(1, 'canard'), shaft: canardShaft(id), n: 0, f: 0 }));
     }
     return b;
+  }
+
+  /** Füzenin bu karedeki duruşu (_q'ya yazar): ilk karede atan uçağın yatışında, sonra ekseniyle birlikte döner. */
+  private poseOf(m: Missile, time: number, up: THREE.Vector3 | null): Pose {
+    let p = this.poses.get(m.id);
+    if (!p) {
+      // Üst yönü: uçağınki (yoksa göğe); eksene dik bileşeni
+      const y = _v.copy(up ?? _y);
+      y.addScaledVector(m.axis, -y.dot(m.axis));
+      if (y.lengthSq() < 1e-4) y.set(0, 0, 1).addScaledVector(m.axis, -m.axis.z);
+      y.normalize();
+      p = { q: new THREE.Quaternion().setFromRotationMatrix(_f.makeBasis(_a.crossVectors(y, m.axis), y, m.axis)), axis: m.axis.clone(), time, wx: 0, wy: 0, seen: 0 };
+      this.poses.set(m.id, p);
+    }
+    const dt = time - p.time;
+    if (dt > 0) {
+      // Eksenin bu karedeki dönüşü gövde eksenlerinde: burun ne yana gidiyor
+      _v.subVectors(m.axis, p.axis).applyQuaternion(_r.copy(p.q).invert()).divideScalar(dt);
+      const k = 1 - Math.exp(-dt * 14);
+      p.wx += (_v.x - p.wx) * k;
+      p.wy += (_v.y - p.wy) * k;
+      p.q.premultiply(_r.setFromUnitVectors(p.axis, m.axis));
+      // Kanat uçlarındaki dümencikler dönüşü yavaşlatır, bitirmez
+      p.q.multiply(_r.setFromAxisAngle(_z, Math.min(dt, 0.1) * 0.55 * Math.sin(m.id * 2.4 + m.t * 0.7))).normalize();
+      p.axis.copy(m.axis);
+      p.time = time;
+    }
+    p.seen = this.frame;
+    _q.copy(p.q);
+    // Raydan çıkınca burun birkaç kez hafifçe salınır
+    const a = 0.03 * Math.min(1, m.t * 6) * Math.exp(-m.t * 1.5);
+    if (a > 5e-4) {
+      const w = m.t * 13 + m.id * 1.7;
+      _q.multiply(_r.setFromAxisAngle(_x, a * Math.sin(w))).multiply(_r.setFromAxisAngle(_y, a * 0.8 * Math.cos(w * 0.87)));
+    }
+    return p;
+  }
+
+  /** Yakındaki füzenin dört kumanda kanatçığı: hücum kenarı burnun gittiği yana kırılır; güdüm sürerken ince ince çalışır. */
+  private setFins(b: { fins: THREE.InstancedMesh; shaft: number; n: number }, m: Missile, p: Pose): void {
+    for (let k = 0; k < 4; k++) {
+      const a = FIN_AT[k];
+      let d = m.t > 0.3 ? FIN_GAIN * (p.wx * Math.cos(a) - p.wy * Math.sin(a)) : 0;
+      if (m.targetId >= 0 && m.t > 0.3) d += 0.022 * Math.sin(m.t * 38 + k * 1.9 + m.id);
+      d = THREE.MathUtils.clamp(d, -FIN_MAX, FIN_MAX);
+      _f.makeRotationZ(-a).multiply(_g.makeRotationY(d));
+      _f.elements[14] = b.shaft;
+      b.fins.setMatrixAt(b.n * 4 + k, _f.premultiply(_m));
+    }
   }
 
   clear(): void {
@@ -414,14 +493,16 @@ export class MissileViews {
     this.glints.begin();
     this.glints.end();
     skinFlash.skFl.value.w = 0;
-    for (const b of this.bodies.values()) b.near.count = b.far.count = 0;
+    for (const b of this.bodies.values()) b.near.count = b.far.count = b.fins.count = 0;
+    this.poses.clear();
     for (const j of this.jets) j.hide();
   }
 
   /** persist: kalitenin duman ömrü payı; steps: alevin adım sınırı; alpha: simülasyon adımının ara değeri; pxAngle: bir pikselin açısı (radyan). */
-  update(list: readonly Missile[], cam: THREE.Camera, time: number, alpha: number, o: { ms: number; vis: number; atmo: Atmosphere; pxAngle: number; pxRatio: number; steps: number; bloom: boolean; persist: number; effects: boolean; veil: (p: THREE.Vector3) => number }): void {
+  update(list: readonly Missile[], cam: THREE.Camera, time: number, alpha: number, o: { ms: number; vis: number; atmo: Atmosphere; pxAngle: number; pxRatio: number; steps: number; bloom: boolean; persist: number; effects: boolean; veil: (p: THREE.Vector3) => number; upOf: (id: number) => THREE.Vector3 | null }): void {
     let drawn = 0;
     let jet = 0;
+    this.frame++;
     for (const b of this.bodies.values()) b.n = b.f = 0;
     this.glints.begin();
     // Gövde uçaklarla aynı büyütmede: uçağının yanında oyuncak ya da kütük gibi durmasın
@@ -433,13 +514,16 @@ export class MissileViews {
     for (const m of list) {
       if (drawn++ >= this.max) break;
       _p.lerpVectors(m.prev, m.pos, alpha);
-      _q.setFromUnitVectors(_z, m.axis);
+      const pose = this.poseOf(m, time, this.poses.has(m.id) ? null : o.upOf(m.ownerId));
       _m.compose(_p, _q, _one.setScalar(sc));
       const dist = _p.distanceTo(cam.position);
       const px = (AIM9.L * sc) / Math.max(dist * o.pxAngle, 1e-6);
       const b = this.bodyOf(m.def.id);
-      if (px > 60) b.near.setMatrixAt(b.n++, _m);
-      else b.far.setMatrixAt(b.f++, _m);
+      if (px > 60) {
+        b.near.setMatrixAt(b.n, _m);
+        this.setFins(b, m, pose);
+        b.n++;
+      } else b.far.setMatrixAt(b.f++, _m);
       if (m.burn <= 0) continue;
       const tail = _tail.copy(_p).addScaledVector(m.axis, (-AIM9.L / 2) * sc);
       // Duman alevin içinden değil, ucuna yakın yerden başlar
@@ -476,7 +560,8 @@ export class MissileViews {
     }
     this.glints.end();
     for (let i = jet; i < this.jets.length; i++) this.jets[i].hide();
-    for (const b of this.bodies.values()) for (const [mesh, n] of [[b.near, b.n], [b.far, b.f]] as const) {
+    if (this.poses.size) for (const [id, p] of this.poses) if (p.seen !== this.frame) this.poses.delete(id);
+    for (const b of this.bodies.values()) for (const [mesh, n] of [[b.near, b.n], [b.far, b.f], [b.fins, b.n * 4]] as const) {
       mesh.count = n;
       if (n) mesh.instanceMatrix.needsUpdate = true;
     }

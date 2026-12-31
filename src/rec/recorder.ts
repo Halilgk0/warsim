@@ -23,7 +23,7 @@ const SR = 48000;
 
 /** Kayıtta kapalı katmanlar (oyun arayüzü öğeleri). */
 const CINEMA: Partial<Record<MapLayer, boolean>> = {
-  labels: false, icons: false, trails: false, dropLines: false, routes: false, aaRanges: false,
+  labels: false, icons: false, trails: false, dropLines: false, routes: false, aaRanges: false, lockCone: false,
   radarCoverage: false, contacts: false, fogOfWar: false, scenery: true, shadows: true, tracers: true, effects: true,
 };
 

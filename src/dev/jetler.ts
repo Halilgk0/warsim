@@ -63,6 +63,8 @@ export async function startJets(game: Game): Promise<void> {
   const watch = (a: Aircraft | undefined, distance: number, side = 0.5): void => {
     if (!a) return;
     seen = a.id;
+    // Seçilir: füzenin kilit alanı ve panelde uçağın bilgileri görünsün
+    game.selectAircraft(a.id);
     game.follow(a.id);
     // Uygulamanın Ultra'sında kamera daha yakına gelebilir: 4K doku görünsün
     rig.distance = RICH ? distance * 0.55 : distance;

@@ -33,6 +33,8 @@ export interface IrState {
   /** Başlığın hedefi kesintisiz gördüğü süre (s): "ton"; radar güdümlüde radarın hedefi tuttuğu süre. */
   tone: number;
   lock: number;
+  /** Tonun ya da radar kilidinin geldiği uçak (yalnız ekranda gösterilir; −1 yok). */
+  on: number;
   /** Son atılan füze ve atış anı. */
   shotId: number;
   shotAt: number;
@@ -43,7 +45,7 @@ export interface IrState {
 }
 
 export function newIrState(): IrState {
-  return { tone: 0, lock: 0, shotId: -1, shotAt: -1e9, threat: -1, seenAt: 0, react: 0 };
+  return { tone: 0, lock: 0, on: -1, shotId: -1, shotAt: -1e9, threat: -1, seenAt: 0, react: 0 };
 }
 
 const _rel = new Vector3();
@@ -93,6 +95,17 @@ function inbound(world: World, tgt: Aircraft, team: number): number {
 
 /** Pilotun atıştan önce tonu dinlediği süre (s). */
 const toneTime = (ac: Aircraft) => clamp(0.85 / ac.skill, 0.55, 1.7);
+/** Radar kilidinin oturması için beklediği süre (s). */
+const lockTime = (ac: Aircraft) => clamp(2 / ac.skill, 1.4, 3);
+
+/** Raydaki füzenin durumu, ekranda göstermek için (yalnız okur): tonun ya da radar kilidinin doluluğu (0–1) ve baktığı uçak. */
+export function lockState(ac: Aircraft): { def: MissileDef; fill: number; targetId: number } | null {
+  const ir = ac.brain.ir;
+  const def = (ir.lock > 0 ? ac.missileOf('sarh') : null) ?? ac.missileOf('ir') ?? ac.missileOf('sarh');
+  if (!def) return null;
+  const fill = Math.min(1, def.seeker === 'sarh' ? ir.lock / lockTime(ac) : ir.tone / toneTime(ac));
+  return { def, fill, targetId: fill > 0 ? ir.on : -1 };
+}
 
 /**
  * Fırsat atışı: liderini koruyan (ya da hedefi füzeye uygun olmayan) pilot, önünde egzozunu gördüğü sakin bir düşman varsa birkaç
@@ -133,7 +146,10 @@ export function missileSnap(ac: Aircraft, brain: Brain, world: World, dt: number
   cmd.turnGain = 3;
   cmd.speed = null;
   cmd.throttle = 0.9;
-  if (err < 4 * DEG) ir.tone += dt;
+  if (err < 4 * DEG) {
+    ir.tone += dt;
+    ir.on = best.id;
+  }
   brain.status = `${L('Fırsat: füze için nişan alıyor', 'Opportunity: lining up a missile shot')} (${best.callsign}, ${(R / 1000).toFixed(1)} km)`;
   if (ir.tone > toneTime(ac) && ac.n < g && err < 2.8 * DEG) {
     brain.fireMissile = best.id;
@@ -188,9 +204,12 @@ function radarRun(ac: Aircraft, brain: Brain, tgt: Aircraft, world: World, dt: n
   cmd.speed = null;
   cmd.throttle = 1;
   cmd.minAlt = 220;
-  if (err < 12 * DEG) ir.lock += dt;
+  if (err < 12 * DEG) {
+    ir.lock += dt;
+    ir.on = tgt.id;
+  }
   brain.status = `${L('Radar kilidi: füze için bekliyor', 'Radar lock: waiting to fire')} (${tgt.callsign}, ${km})`;
-  if (ir.lock > clamp(2 / ac.skill, 1.4, 3) && light > 0.45 && R < far * 0.92 && err < 7 * DEG && ac.n < shotG(ac, def!) && world.time - ir.shotAt > 3 && !friendAhead(ac, world, _los, R)) {
+  if (ir.lock > lockTime(ac) && light > 0.45 && R < far * 0.92 && err < 7 * DEG && ac.n < shotG(ac, def!) && world.time - ir.shotAt > 3 && !friendAhead(ac, world, _los, R)) {
     brain.fireMissile = tgt.id;
     brain.fireWith = def;
     ir.lock = 0;
@@ -260,6 +279,7 @@ export function missileRun(ac: Aircraft, brain: Brain, tgt: Aircraft, world: Wor
   if (sees && R < open && err < 4 * DEG) {
     // Ton: burun hedefte, yük az; yaklaşma hızı atış penceresini uzatacak kadar
     ir.tone += dt;
+    ir.on = tgt.id;
     cmd.dir.copy(_los);
     cmd.turnGain = 2.6 + 0.6 * ac.skill;
     cmd.maxG = g + 1.5;

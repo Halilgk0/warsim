@@ -6,6 +6,9 @@
 #   MO['bolme']: öbeğin bir bölümünü başka parçaya ayırır [(no, yüz merkezi, normal ve numaradan maske)]
 #   MO['govz'], MO['bol']: dış kabuğun arka sınırı, öne ve arkaya bölündüğü z'ler; MO['cift']: aynadaki eşinin dokusunu paylaşan eklemler
 #   MO['ic'](X, Y, Z, NX, NY): kabuğun içi (hava ağzı, lüle)
+#   MO['tup'] (isteğe bağlı): kanattaki motor kaportaları, bir yandakiler [dict(kes=[z, yarı en, üst, alt], cx=[z, |x|], bol=(z…))]; öbek numarası 22.
+#     Yüzleri MD (dış yan), MC (gövdeye bakan yan), MY (ikisi), MT (sırt, |x|), MB (karın, |x|), MG (bütün çevre)
+#   MO['ekyuz'](m, X, Y, Z, NX, NY, NZ, P, Yuz) (isteğe bağlı): uçağın kendi ek yüzleri {ad: Yuz}
 
 def mo_kes(q, i):
     # Kesit tablosunun i. sütunu
@@ -21,6 +24,18 @@ def mo_ara(q, pts):
 def mo_cy(q):
     # Gövde kesitinin ortası (y)
     return mo_ara(q, MO['cy'])
+
+
+def mo_tup(a, q):
+    # Motor kaportası: noktaya en yakın kaportanın ekseni (|x|), kesitinin ortası (y), yarı eni ve yarı yüksekliği
+    en, out = None, None
+    for t_ in MO['tup']:
+        cx_ = mo_ara(q, t_['cx'])
+        w_, u_, l_ = (mo_ara(q, [(r[0], r[i]) for r in t_['kes']]) for i in (1, 2, 3))
+        d_, y_ = np.abs(a - cx_), (cx_, (u_ + l_) / 2, w_, (u_ - l_) / 2)
+        out = y_ if out is None else tuple(np.where(d_ < en, n_, e_) for n_, e_ in zip(y_, out))
+        en = d_ if en is None else np.minimum(en, d_)
+    return out
 
 if ADIM == 'uv':
     # Doku yerleşimi (smart_project'ten sonra, paketlemeden önce): gövde kabuğu altı parçaya bölünüp silindir gibi açılır,
@@ -108,6 +123,15 @@ if ADIM == 'uv':
             sol_ = c[:, 0] > 0
             bol = np.where(c[:, 2] > MO['bol'][0], 0, np.where(c[:, 2] < MO['bol'][1], 2, 1))
             harita = np.where(gv, 1 + 1 * ~sol_ + 10 * bol, 0)
+            tuv = np.zeros(len(A), bool)
+            if MO.get('tup'):
+                # Motor kaportalarının dış yüzü de gövde gibi: dış ve iç yarı, boyuna bölünmüş adalar
+                cx_, cy_, tw_, th_ = mo_tup(axc, c[:, 2])
+                xl_, yl_ = axc - cx_, c[:, 1] - cy_
+                hy_ = np.maximum(np.hypot(xl_, yl_), 1e-6)
+                tuv = (prc == 22) & ((nn[:, 0] * np.sign(c[:, 0]) * xl_ + nn[:, 1] * yl_) / hy_ > 0.12) & (np.hypot(xl_ / tw_, yl_ / th_) > 0.8)
+                harita = np.where(tuv, 300 + 10 * np.searchsorted(sorted(MO['tup'][0]['bol']), c[:, 2]) + 2 * (xl_ > 0) + sol_, harita)
+                gv = gv | tuv
             kenar = {}
             for f, (a, b, d) in enumerate(tri.tolist()):
                 if gv[f]:
@@ -134,7 +158,7 @@ if ADIM == 'uv':
             ag = np.array([0.95, 1.0, 1.08, 1.05, 0.95, 0.8, 0.9, 0.95, 0.9, 0.95, 0.95, 0.9, 0.7, 0.85, 0.9, 0.9])[prc - 10]
             for k_, v_ in MO.get('ag', {}).items():
                 ag[prc == k_] = v_
-            ag = np.where(gv, np.where(bol == 0, 1.12, 1.05), np.where(kab, 0.62, ag))
+            ag = np.where(gv, np.where(tuv, MO.get('ag', {}).get('tup', 0.98), np.where(bol == 0, 1.12, 1.05)), np.where(kab, 0.62, ag))
             ag = np.where((prc == 11) & (nn[:, 1] <= 0), 0.76, ag)
         elif o.name.startswith('j:elevator'):
             prc = np.full(len(A), 3)
@@ -419,6 +443,7 @@ if ADIM == 'bolge':
         m = {ad: np.isin(P_, no) for ad, no in (('kan', (11, 2, 6)), ('dik', (12, 4)), ('sirt', (13,)), ('cit', (14,)), ('yat', (3, 15)), ('vent', (16,)), ('topk', (17, 19)), ('boru', (18, 21)), ('cam', (20,)),
                                                 ('kok', (23,)), ('ufak', (24, 25)), ('gov', (10,)), ('kapa', (30,)), ('kapo', (32,)), ('kapy', (33,)), ('kapn', (34,)), ('fren', (35,)))}
         m['kapak'] = m['kapa'] | m['kapo'] | m['kapy'] | m['kapn']
+        m['mot'] = (P_ == 22) if MO.get('tup') else np.zeros(np.shape(P_), bool)
         m['ic'] = m['gov'] & MO['ic'](X, Y, Z, NX, NY)
         return m
 
@@ -446,10 +471,21 @@ if ADIM == 'bolge':
         out['V'] = Yuz(m['vent'] & (np.abs(NX) > 0.4), Z, Y, NX)
         out['O'], out['P'] = Yuz(m['kapa'] & (np.abs(NX) > 0.4), Z, Y, NX), Yuz(m['kapo'], Z, Y, None)
         out['Q'], out['N'] = Yuz(m['kapy'] & (np.abs(NX) > 0.4), Z, Y, NX), Yuz(m['kapn'] & (np.abs(NX) > 0.4), Z, Y, NX)
+        if MO.get('tup'):
+            cx_, cy_, tw_, th_ = mo_tup(A, Z)
+            xl_ = A - cx_
+            cem = np.arctan2(Y - cy_, np.abs(xl_)) * np.maximum((tw_ + th_) / 2, 0.1)
+            for ad, t in (('L', X > 0), ('R', X < 0)):
+                out['MD' + ad], out['MC' + ad] = (Yuz(m['mot'] & t & k_ & (np.abs(NX) > 0.22), Z, Y, NX, cem) for k_ in (xl_ > 0, xl_ < 0))
+                out['MG' + ad] = Yuz(m['mot'] & t, Z, Y, None, cem)
+                out['MT' + ad], out['MB' + ad] = Yuz(m['mot'] & t & (NY > 0.2), Z, A, NY), Yuz(m['mot'] & t & (NY < -0.25), Z, A, NY)
+        if MO.get('ekyuz'):
+            out.update(MO['ekyuz'](m, X, Y, Z, NX, NY, NZ_, P_, Yuz))
         return out
 
     def yuz_(ad):
-        return {**{k_: (k_ + 'L', k_ + 'R') for k_ in 'YGDHEAWSR'}, 'CC': ('CL', 'CR'), 'WW': ('WL', 'WR', 'WA'), 'SS': ('SL', 'SR', 'SA')}.get(ad, (ad,))
+        return {**{k_: (k_ + 'L', k_ + 'R') for k_ in ('Y', 'G', 'D', 'H', 'E', 'A', 'W', 'S', 'R', 'MD', 'MC', 'MG', 'MT', 'MB')}, 'MY': ('MDL', 'MDR', 'MCL', 'MCR'),
+                'CC': ('CL', 'CR'), 'WW': ('WL', 'WR', 'WA'), 'SS': ('SL', 'SR', 'SA')}.get(ad, (ad,))
 
     # doku.py'nin genel maskeleri kendi bölgelerimizden
     mo_m = bolgeler(x, y, z, nx, ny, nz, PARCA)
@@ -610,9 +646,11 @@ if ADIM == 'son':
     F = yuzler(X, Y, Z, NX, NY, NZ2, PI2, M)
     gov, ic_h, sirt, dik, vent, kan, yat, cit, kapak, cam, topk, boru, kok, ufak, fren = (M[a_] for a_ in ('gov', 'ic', 'sirt', 'dik', 'vent', 'kan', 'yat', 'cit', 'kapak', 'cam', 'topk', 'boru', 'kok', 'ufak', 'fren'))
     kapn, kapo, kapa, kapy = M['kapn'], M['kapo'], M['kapa'], M['kapy']
+    mot = M['mot']
+    TUX = A - mo_tup(A, Z)[0] if MO.get('tup') else 0 * A  # motor ekseninden dışa uzaklık
     ust = NY > 0
     dis = gov & ~ic_h
-    gvd = dis | sirt | kapak | vent | topk | boru | cam | kok | ufak | fren
+    gvd = dis | sirt | kapak | vent | topk | boru | cam | kok | ufak | fren | mot
     kanU, kanA = kan & ust, kan & ~ust
 
     def yum(q):
@@ -788,8 +826,23 @@ if ADIM == 'son':
         K = K * (1 + (0.035 * (hr_ - 0.45) + 0.04 * b2)[:, None] * np.array([1, 0.15, -1.2], np.float32))
         # Dikey izler sütun sütun koyulaşır: yağmur ve elle silme
         iz1 = np.clip((fbm(Z * 11.5 + 9 * YAN, Y * 0.7 + 2, Z * 0 + 14, 3).astype(np.float32) - 0.47) / 0.17, 0, 1) * np.clip(1.3 - np.abs(NY) * 1.2, 0, 1)
-        iz1 = iz1 * np.clip((g_((0.9, 1.4, 0.8), 71) - 0.36) / 0.24, 0, 1) * dis
+        iz1 = iz1 * np.clip((g_((0.9, 1.4, 0.8), 71) - 0.36) / 0.24, 0, 1) * (dis | mot)
         boya(dikey * onk * iz1, lin(0x85796A)[None])
+
+    def tup_metal(renkler, onb_, cer_, cizgi_):
+        """Motor kaportalarının çıplak metali (taban_metal'den sonra): levha başına ton (cer_ çerçeve z'leri, cizgi_ boyuna dikişler [z, y]), dışta ve içte ayrı;
+        onb_ [z, güç]: kirin ve akıntının gücü."""
+        global K, onb, onk, hr_
+        iz_ = np.searchsorted(sorted(cer_), Z)
+        iy_ = sum((Y > mo_ara(Z, c_9)).astype(np.int64) for c_9 in cizgi_)
+        yn2 = (2 * YAN + (TUX > 0)).astype(np.int64)
+        h_, h2 = hash3(iz_ + 517, iy_ + 23, yn2 + 45).astype(np.float32), hash3(iz_ + 617, iy_ + 33, yn2 + 55).astype(np.float32)
+        ob_ = mo_ara(Z, onb_).astype(np.float32)
+        onb, onk, hr_ = np.where(mot, ob_, onb), np.where(mot, 0.6 * ob_, onk), np.where(mot, h2, hr_)
+        k_9 = renk_(Z, renkler) * (1 + 0.13 * (h_ - 0.5) + 0.12 * b1 + 0.09 * b2 + onk * (0.06 * cz + 0.24 * kol))[:, None]
+        k_9 = k_9 * (1 + (0.035 * (h2 - 0.45) + 0.04 * b2)[:, None] * np.array([1, 0.15, -1.2], np.float32))
+        K = np.where(mot[:, None], k_9, K)
+        boya(0.15 * onk * iz1 * mot, lin(0x85796A)[None])
 
     def is_lekesi(yer, rz_, ry_, z0_, y0_, renk, guc, tohum=0.0, m=None):
         # Yayvan is ya da ısı lekesi: kenarı dağınık, içi çizgi çizgi
@@ -926,24 +979,28 @@ if ADIM == 'son':
         # Levha kenarı sürtünmeden parlar
         K[...] = K * (1 + 0.06 * np.clip(ken, 0, 1) * (1 - boyl) * np.clip((n_bu - 0.35) / 0.2, 0, 1))[:, None]
 
-    def bulasik(cer_, cizgi_):
+    def bulasik(cer_, cizgi_, m=None):
         """Kir ve akıntı: çerçevelerin ardında yukarıdan aşağı bulaşık (cer_ [z, güç]), dikişlerin altından incelen izler (cizgi_ [y, z0, z1, boy])."""
         global K, sm_, dus
+        eski, yer_ = (0, dis | sirt | vent) if m is None else (sm_, m)  # m: başka bölge (motor kaportaları), öncekinin üstüne eklenir
         sm_ = np.zeros(len(X), np.float32)
         for z0_, gu_ in cer_:
             sm_ = np.maximum(sm_, gu_ * np.exp(-(np.abs(Z - z0_ + 0.014) / 0.055) ** 1.5))
         sm_ = sm_ * np.clip((g_((2.6, 1.7, 3.1), 9, 4) - 0.40) / 0.22, 0, 1) * np.clip(0.35 + 0.9 * fbm(Z * 26, Y * 2.2, YAN * 3 + 1, 3).astype(np.float32), 0, 1)
         sm_ = sm_ * (0.12 + 0.70 * onb)
-        boya(0.36 * sm_ * (dis | sirt | vent) * (1 - 0.6 * boyl), lin(0x5C5245)[None])
+        boya(0.36 * sm_ * yer_ * (1 - 0.6 * boyl), lin(0x5C5245)[None])
+        if m is not None:
+            sm_ = np.maximum(eski * ~m, sm_ * m)
         d1 = fbm(Z * 13.0 + 2 * YAN, Y * 0.9 + 5, Z * 0 + 4, 3).astype(np.float32)
         d2 = fbm(Z * 31.0 + 7 * YAN, Y * 1.6 + 1, Z * 0 + 8, 2).astype(np.float32)
-        dus = onk * np.clip((0.62 * d1 + 0.38 * d2 - 0.45) / 0.2, 0, 1) * (dis | sirt) * np.clip(1 - np.abs(NY) * 0.6, 0, 1) * (1 - 0.7 * boyl)
-        K = K * (1 - (0.11 * dus)[:, None] * np.array([0.90, 1.0, 1.14], np.float32))
+        du_ = onk * np.clip((0.62 * d1 + 0.38 * d2 - 0.45) / 0.2, 0, 1) * (dis | sirt if m is None else m) * np.clip(1 - np.abs(NY) * 0.6, 0, 1) * (1 - 0.7 * boyl)
+        K = K * (1 - (0.11 * du_)[:, None] * np.array([0.90, 1.0, 1.14], np.float32))
+        dus = du_ if m is None else np.maximum(dus, du_)
         ak_ = np.clip((fbm(Z * 21, Y * 1.1, YAN * 5 + 3, 3).astype(np.float32) - 0.5) / 0.16, 0, 1)
         sz_ = np.zeros(len(X), np.float32)
         for y0_, z0_, z1_, bo_ in cizgi_:
             sz_ = np.maximum(sz_, np.clip((y0_ - Y) / 0.012, 0, 1) * np.clip(1 - (y0_ - Y) / bo_, 0, 1) * np.clip((Z - z0_) / 0.05, 0, 1) * np.clip((z1_ - Z) / 0.05, 0, 1))
-        boya(0.32 * (0.1 + 0.9 * onb) * sz_ * ak_ * dis * (np.abs(NX) > 0.25) * (1 - 0.7 * boyl), lin(0x5F5545)[None])
+        boya(0.32 * (0.1 + 0.9 * onb) * sz_ * ak_ * (dis if m is None else m) * (np.abs(NX) > 0.25) * (1 - 0.7 * boyl), lin(0x5F5545)[None])
 
     def sizinti(yer):
         # Kapaklardan aşağı sızan ince yağ izleri (yandan): yüz, başı, boyu, eni, gücü

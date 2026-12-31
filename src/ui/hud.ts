@@ -11,6 +11,8 @@ import { FORMATION_NAMES } from '../sim/ai/formation';
 import { currentFuelFlow, iasOf, machOf, WEP_LIMIT } from '../sim/aircraft/flightModel';
 import { TECH_BY_ID } from '../sim/tech';
 import { lineDone } from '../sim/eras';
+import { lockState } from '../sim/ai/missiles';
+import { missileRange } from '../sim/missiles';
 import { fmtMoney } from '../sim/economy';
 import { techName } from './research';
 import { groundLevel } from '../sim/terrain';
@@ -19,7 +21,7 @@ import { sunAt, worldHour } from '../render/atmosphere';
 import { onSettingsChange, settings, type InfoField } from './settings';
 import { fullscreenSupported, toggleFullscreen } from './fullscreen';
 import { sound } from '../audio/sound';
-import { $, bar, esc, fmtStamp, fmtTime, hpColor, nf, pct } from './dom';
+import { $, bar, esc, fmtStamp, fmtTime, hpColor, nf, nf1, pct } from './dom';
 import { pressedIn } from './press';
 import { Placing } from './placing';
 import { L, lower } from '../i18n';
@@ -387,11 +389,33 @@ export class Hud {
         ${this.row('mass', L('Kütle', 'Mass'), `${nf.format(ac.mass)} kg`)}
         ${this.row('ammo', L('Mühimmat', 'Ammo'), ammo)}
         ${this.row('stores', L('Dış yük', 'Stores'), stores.join(', ') || '—')}
+        ${own ? this.missileRow(ac) : ''}
         ${this.row('damage', L('Hasar', 'Damage'), dmg.join(', ') || L('yok', 'none'))}
         ${this.row('pilot', L('Pilot', 'Pilot'), pilot)}
         ${this.row('kills', L('Düşürülen', 'Kills'), String(ac.kills + (ac.airframe?.kills ?? 0)))}
       </div>
       <div class="hp"><span>${L('Gövde sağlamlığı', 'Airframe integrity')}</span>${bar(hpPct, hpColor(hpPct))}</div>`;
+  }
+
+  /** Raydaki füzenin kilidi ve yoldaki füzenin kalan uçuşu (sim/ai/missiles.ts lockState). */
+  private missileRow(ac: Aircraft): string {
+    const w = this.game.world;
+    const km = (d: number) => `${nf1.format(d / 1000)} km`;
+    const m = ac.brain.ir.shotId >= 0 ? w.missileById(ac.brain.ir.shotId) : undefined;
+    if (m) {
+      const left = `${Math.max(0, Math.ceil(m.def.life - m.t))} ${L('sn', 's')}`;
+      const e = m.targetId >= 0 ? w.aircraftById(m.targetId) : undefined;
+      const to = e ? `${esc(e.callsign)} · ${km(e.pos.distanceTo(m.pos))}` : L('hedefini kaybetti', 'lost its target');
+      const motor = m.burn > 0 ? L('motoru yanıyor', 'motor burning') : L('süzülüyor', 'coasting');
+      return this.row('stores', L('Yoldaki füze', 'Missile in flight'), `${m.def.short} · ${to} · ${motor} · ${left}`);
+    }
+    const st = lockState(ac);
+    if (!st) return '';
+    const radar = st.def.seeker === 'sarh';
+    const state = st.fill >= 0.99 ? `<b class="lock">${L('kilitlendi', 'locked')}</b>`
+      : st.fill > 0 ? `${radar ? L('radar kilidi', 'radar lock') : L('ton geliyor', 'tone building')} ${pct(st.fill)}`
+        : L('hedef arıyor', 'searching');
+    return this.row('stores', L('Füze', 'Missile'), `${st.def.short} · ${state} · ${nf1.format(st.def.rangeMin / 1000)}–${km(missileRange(st.def, ac.pos.y))}`);
   }
 
   /** Noel Baba'nın kızağı (sim/santa.ts): ne yaptığı, izleme ve önleme planı, büyüsü (bitince kızak düşer, hediyeler yağar). */

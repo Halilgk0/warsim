@@ -30,7 +30,7 @@ export const INFO_FIELDS: { id: InfoField; name: string; desc: string }[] = [
 
 export type MapLayer =
   | 'scenery' | 'labels' | 'buildingLabels' | 'icons' | 'trails' | 'dropLines' | 'shadows' | 'tracers' | 'effects' | 'routes'
-  | 'aaRanges' | 'radarCoverage' | 'fogOfWar' | 'contacts';
+  | 'aaRanges' | 'radarCoverage' | 'fogOfWar' | 'contacts' | 'lockCone';
 
 export const MAP_LAYERS: { id: MapLayer; name: string; desc: string }[] = [
   { id: 'scenery', name: L('Ağaç, kaya ve yerleşimler', 'Trees, rocks and settlements'), desc: L('Orman, kaya, çiftlik ve köyler (yavaş cihazda kapat)', 'Forests, rocks, farms and villages (turn off on slow devices)') },
@@ -43,6 +43,7 @@ export const MAP_LAYERS: { id: MapLayer; name: string; desc: string }[] = [
   { id: 'tracers', name: L('Mermi izleri', 'Tracers'), desc: L('Uçak ve uçaksavar mermileri', 'Aircraft and flak rounds') },
   { id: 'effects', name: L('Duman ve patlamalar', 'Smoke and explosions'), desc: L('Kapalıyken duman, ateş ve patlama çizilmez (yavaş cihazda)', 'When off, smoke, fire and explosions are not drawn (for slow devices)') },
   { id: 'routes', name: L('Görev rotaları', 'Mission routes'), desc: L('Seçili kolun rotası ve hedefi', 'Route and target of the selected flight') },
+  { id: 'lockCone', name: L('Füze kilit alanı', 'Missile lock zone'), desc: L('Seçili uçağının füzesinin kilitlenebildiği alan ve kilitlendiği hedef', 'Where your selected aircraft\'s missile can lock, and the target it locks onto') },
   { id: 'aaRanges', name: L('Uçaksavar menzilleri', 'Flak ranges'), desc: L('Kendi mevzilerinin etkili menzili', 'Effective range of your own batteries') },
   { id: 'radarCoverage', name: L('Radar kapsaması', 'Radar coverage'), desc: L('Seçilen irtifada radarın görebildiği alan', 'The area radar can see at the chosen height') },
   { id: 'contacts', name: L('Radar temas işaretleri', 'Radar contact markers'), desc: L('Radarın gördüğü düşmanlar', 'Enemies seen by radar') },

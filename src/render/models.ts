@@ -1816,7 +1816,7 @@ const SKIN_KINDS = new Set([
   // Almanya, 1961 (2026-12-29)
   'f104g', 'g91', 'mig19',
   // Sovyetler Birliği, 1950'ler (2026-12-30)
-  'mig19pt', 'mig17', 'mig21', 'su7b', 'yak23',
+  'mig19pt', 'mig17', 'mig21', 'su7b', 'yak23', 'yak28',
 ]);
 interface SkinTex { albedo: THREE.Texture; normal: THREE.Texture; aos: THREE.Texture }
 /** Yüklenmiş tür: parçaları, şimdiki dokuları (4K gelince o), kendi 2K dokuları ve bu dokuları takan malzemeler. */
@@ -32839,6 +32839,7 @@ function y28Pods(): Geo[] {
   const Q = new SovHull(Y28_POD, (z) => hunAt(Y28_PCY, -z));
   const half: Geo[] = [];
   const one: Geo[] = [];
+  const sol: Geo[] = [];
   const Z = D ? [2.07, 2.0, 1.88, 1.75, 1.5, 1.25, 0.9, 0.5, 0.1, -0.3, -0.6, -0.8, -0.95, -1.1, -1.25, -1.5, -2, -2.4, -2.7, -3.0, -3.2, -3.45, -3.6, -3.75, -3.9, -4.0, -4.06] : [2.07, 1.75, 1.2, 0.3, -1, -2.4, -3.6, -4.06];
   const nj = D ? 22 : 7;
   const A = cruSpan(-ORN_HALF, ORN_HALF, nj);
@@ -32886,21 +32887,25 @@ function y28Pods(): Geo[] {
     one.push(...sovBump(Q, 1, (t) => [-3.02 - 0.5 * t, 1.36], 0.03, 0.036, (t) => Math.max(0.02, Math.sin(Math.PI * (0.04 + 0.92 * t))) ** 0.7, undefined, 12, 8));
     for (const s of [1, -1]) one.push(...sovBump(Q, s, (t) => [-3.12 - 0.46 * t, Q.angAt(-3.12 - 0.46 * t, -0.78)], 0.05, 0.042, (t) => Math.max(0.02, Math.min(1, t * 3.4) * (1 - Math.max(0, (t - 0.72) / 0.28) ** 2.4)), 1, 12, 8));
     // Dış yanda sac çerçeveli yuvarlak ağız
-    const port = (z: number, y: number, s: number, pipe = true) => {
+    // Yanda flanşlı, vidalı derin delik: iniş farının yuvası
+    const port = (z: number, y: number, s: number) => {
       const q = Q.on(z, y, 0, s);
       const [p, n] = [v(q[0], q[1], q[2]), v(q[3], q[4], q[5])];
       const at = (d: number) => p.clone().addScaledVector(n, d);
+      const f = v(0, 0, 1).addScaledVector(n, -n.z).normalize();
+      const t = n.clone().cross(f);
+      const ring = (d: number, r: number) => { const q = hunRing(at(d), n, r, 26); return [...q, q[0].clone()]; };
       return [
-        hunTint(hunTube([at(-0.01), at(0.008), at(0.012)], [0.126, 0.126, 0.116], 22), 0x8d918f, 0.7), hunTint(new HunMesh().fan(hunRing(at(0.0125), n, 0.116, 22), n).geo(), 0x7a7e7c, 0.6),
-        ...(!pipe ? [] : [
-        hunTint(hunTube([at(0.012), at(0.024), at(0.024)], [0.075, 0.071, 0.058], 16), 0x8f9492, 0.9), hunTint(new HunMesh().fan(hunRing(at(0.02), n, 0.059, 16), n).geo(), 0x070808, 0)]),
+        hunTint(new HunMesh().grid([ring(-0.01, 0.127), ring(0.009, 0.127), ring(0.014, 0.12), ring(0.014, 0.084)], (q) => q.clone().sub(p).add(n.clone().multiplyScalar(0.1))).geo(0.5), 0x9a9d99, 0.7),
+        hunTint(new HunMesh().grid([ring(0.014, 0.084), ring(0.003, 0.077)], (q) => p.clone().sub(q)).geo(1), 0x5d605e, 0.4), hunTint(new HunMesh().fan(hunRing(at(0.0045), n, 0.079, 22), n).geo(), 0x0b0d11, 0.1),
+        ...ornSteps(10, 0, Math.PI * 2).slice(0, -1).map((a) => hunTint(new HunMesh().fan(hunRing(at(0.0155).addScaledVector(f, 0.102 * Math.cos(a)).addScaledVector(t, 0.102 * Math.sin(a)), n, 0.0065, 6), n).geo(), 0x3c3f3d, 0.4)),
       ];
     };
-    one.push(...port(0.67, -0.4, 1), ...port(0.6, -0.7, 1, false));
-    // Yanda iki kepçe: köşeli saca oturur, koyu ağzı öne bakar
-    for (const [z0, y] of [[-0.12, -0.375], [-1.36, -0.24]]) for (const s of [1, -1]) {
-      const g = new HunMesh().fan(ornSteps(20, 0, Math.PI * 2).slice(0, -1).map((t) => { const q = Q.on(z0 - 0.17 + 0.27 * spow(Math.cos(t), 0.3), y + 0.125 * spow(Math.sin(t), 0.3), 0.003, s); return v(q[0], q[1], q[2]); }), v(s, 0, 0)).geo(1);
-      one.push(hunTint(g, 0x8b8f8c, 0.7), ...sovBump(Q, s, (t) => [z0 - 0.34 * t, Q.angAt(z0 - 0.34 * t, y)], 0.082, 0.05, (t) => Math.max(0.02, Math.min(1, 0.72 + t * 1.6)) * (t > 0.55 ? 1 - ((t - 0.55) / 0.45) ** 2.2 * 0.97 : 1), 0, 14, 10));
+    one.push(...port(0.62, -0.68, 1));
+    sol.push(...port(0.64, -0.4, 1)); // üstteki yalnız soldaki motorda
+    // Yanda iki kabartma: çerçevesi dokuda, sacdan bombeli kapak
+    for (const [z0, y] of [[-0.315, -0.383], [-1.495, -0.236]]) for (const s of [1, -1]) {
+      one.push(...sovBump(Q, s, (t) => [z0 - 0.27 * t, Q.angAt(z0 - 0.27 * t, y)], 0.066, 0.042, (t) => Math.max(0.02, 1 - Math.abs(2 * t - 1) ** 5) ** 0.45, undefined, 18, 12));
     }
   }
   const pod = [...half, ...half.map(cruMir), ...one];
@@ -32920,11 +32925,11 @@ function y28Pods(): Geo[] {
   };
   const left = pod.map(shift).map(front);
   // İniş farları: motorun altında öne bakan yuvarlak lamba; soldakinde dışta tek, sağdakinde iki yanda
-  const lamp = (x: number): Geo[] => {
-    const at = (d: number) => v(x, -0.708 - 0.02 * d, 0.57 + d);
-    return [hunTint(hunTube([at(-0.3), at(-0.24), at(-0.1), at(0), at(0.004)], [0.012, 0.032, 0.06, 0.068, 0.06], D ? 18 : 8), 0x7f8481, 0.7), hunTint(new THREE.SphereGeometry(1, D ? 18 : 8, D ? 8 : 4).scale(0.06, 0.06, 0.014).translate(x, -0.708, 0.572), 0xd9dedd, 2.6)];
+  const lamp = (x: number, y = -0.708, z = 0.57): Geo[] => {
+    const at = (d: number) => v(x, y, z + d);
+    return [hunTint(hunTube([at(-0.085), at(-0.08), at(-0.02), at(0), at(0.004)], [0.026, 0.034, 0.063, 0.068, 0.061], D ? 20 : 8), 0x9ca09d, 0.9), hunTint(new THREE.SphereGeometry(1, D ? 18 : 8, D ? 8 : 4).scale(0.061, 0.061, 0.013).translate(x, y, z + 0.002), 0x97a2a6, 2.6)];
   };
-  return [...left, ...left.map(cruMir), ...lamp(2.57), ...lamp(-2.556), ...lamp(-1.782)];
+  return [...left, ...left.map(cruMir), ...sol.map(shift).map(front), ...lamp(2.57), ...lamp(-2.556), ...lamp(-1.782), ...(D ? lamp(2.672, -0.395, 0.625) : [])];
 }
 /** Merkezi c, normali n olan çember noktaları. */
 const hunRing = (c: THREE.Vector3, n: THREE.Vector3, r: number, k: number): THREE.Vector3[] => {
@@ -33129,12 +33134,13 @@ function y28Small(H: SovHull): Geo[] {
   out.push(...sovBump(H, 1, (t) => [-0.62 - 0.5 * t, H.angUp(-0.62 - 0.5 * t, 0.36)], 0.07, 0.07, (t) => Math.max(0.03, Math.min(1, t * 4) * (1 - Math.max(0, (t - 0.45) / 0.55) ** 1.7)), undefined, 14, 10));
   out.push(...sovBump(H, -1, (t) => [-2.05 - 0.3 * t, H.angUp(-2.05 - 0.3 * t, 0.4)], 0.045, 0.04, (t) => (t < 0.25 ? 1 : Math.max(0.03, 1 - ((t - 0.25) / 0.75) ** 1.6)), 0, 12, 8));
   // ---- Kuyruk: lamba kaportası, iki yeşil cam; altta yan yarıklar; kuyruğun dibinde iki iğ
-  const boat: [number, number, number][] = [[-9.02, 0.05, 0.01], [-9.12, 0.13, 0.034], [-9.25, 0.18, 0.045], [-9.45, 0.2, 0.046], [-9.62, 0.195, 0.042], [-9.68, 0.185, 0.036]];
+  const boat: [number, number, number][] = [[-9.02, 0.05, 0.01], [-9.12, 0.13, 0.034], [-9.25, 0.175, 0.045], [-9.45, 0.175, 0.046], [-9.6, 0.142, 0.042], [-9.665, 0.112, 0.038]];
   const el = (z: number, w: number, h: number) => ornSteps(24, 0, Math.PI * 2).map((a) => v(w * spow(Math.cos(a), 0.6), 0.0 + h * spow(Math.sin(a), 0.8), z));
-  out.push(new HunMesh().grid(boat.map(([z, w, h]) => el(z, w, h)), (p) => v(p.x * 0.2, p.y, 0)).geo(0.9), hunTint(new HunMesh().fan(el(-9.6805, 0.185, 0.036).slice(0, -1), v(0, 0, -1)).geo(), 0x4d5150, 0.4));
+  out.push(new HunMesh().grid(boat.map(([z, w, h]) => el(z, w, h)), (p) => v(p.x * 0.2, p.y, 0)).geo(0.9), hunTint(new HunMesh().fan(el(-9.6655, 0.112, 0.038).slice(0, -1), v(0, 0, -1)).geo(), 0x4d5150, 0.4));
   for (const s of [1, -1]) {
-    out.push(hunTint(new THREE.SphereGeometry(1, 14, 10).scale(0.055, 0.03, 0.04).translate(s * 0.11, 0, -9.68), 0x4f8f4c, 1.8));
-    const slot = new HunMesh().fan(ornSteps(16, 0, Math.PI * 2).slice(0, -1).map((t) => { const q = H.on(-8.55 + 0.085 * spow(Math.cos(t), 0.7), -0.18 + 0.03 * spow(Math.sin(t), 0.7), 0.003, s); return v(q[0], q[1], q[2]); }), v(s, 0, -0.3)).geo(1);
+    // Köşeli yeşil camlar yan yana
+    out.push(hunTint(new HunMesh().grid([[0, 1], [0.022, 1], [0.034, 0.9], [0.039, 0.72], [0.041, 0.02]].map(([d, k]) => ornSteps(20, 0, Math.PI * 2).map((a) => v(s * 0.0535 + 0.05 * k * spow(Math.cos(a), 0.4), 0.036 * k * spow(Math.sin(a), 0.4), -9.665 - d))), (p) => v(p.x - s * 0.0535, p.y, -0.02 - (-9.68 - p.z))).geo(0.9), 0x4f8f4c, 1.8));
+    const slot = new HunMesh().fan(ornSteps(16, 0, Math.PI * 2).slice(0, -1).map((t) => { const q = H.on(-8.44 + 0.075 * spow(Math.cos(t), 0.6), -0.2 + 0.026 * spow(Math.sin(t), 0.6), 0.003, s); return v(q[0], q[1], q[2]); }), v(s, 0, -0.3)).geo(1);
     out.push(hunTint(slot, 0x0c0d0d, 0.1));
     out.push(sovDrop([[-8.26, s * 0.15, 0.475, 0.012], [-8.3, s * 0.15, 0.475, 0.032], [-8.38, s * 0.15, 0.474, 0.045], [-8.5, s * 0.15, 0.472, 0.045], [-8.6, s * 0.15, 0.47, 0.036], [-8.66, s * 0.15, 0.469, 0.012]], 16), hunTint(hexa([[s * 0.07, 0.4, -8.6], [s * 0.15, 0.38, -8.6], [s * 0.15, 0.38, -8.32], [s * 0.07, 0.4, -8.32], [s * 0.07, 0.48, -8.6], [s * 0.15, 0.45, -8.6], [s * 0.15, 0.45, -8.32], [s * 0.07, 0.48, -8.32]].map((q) => q as V3)), 0x8a8e8b, 0.5));
   }

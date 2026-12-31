@@ -180,13 +180,14 @@ export const BOMBS: Record<string, BombDef> = {
   b3000: { name: '3000 kg', mass: 3000, blastRadius: 122, damage: 740 },
 };
 
+// Yanma süreleri: RP-3 ~1,6 sn, RS-82 0,7 sn; HVAR, S-5 ve SNEB'inki yaklaşık. dragK çap, ağırlık ve kanatlı roketin direncinden (cd ~0,4–0,5)
 export const ROCKETS: Record<string, RocketDef> = {
-  r82: { name: 'RS-82', damage: 60, blastRadius: 16, speed: 360, mass: 7 },
-  rp3: { name: 'RP-3 (60 lb)', damage: 110, blastRadius: 22, speed: 430, mass: 36 },
-  hvar: { name: L('HVAR (5 inç)', 'HVAR (5 in)'), damage: 95, blastRadius: 20, speed: 420, mass: 64 },
+  r82: { id: 'rs82', name: 'RS-82', damage: 60, blastRadius: 16, speed: 360, burn: 0.7, dragK: 2.8e-4, mass: 7 },
+  rp3: { id: 'rp3', name: 'RP-3 (60 lb)', damage: 110, blastRadius: 22, speed: 430, burn: 1.6, dragK: 1.3e-4, mass: 36 },
+  hvar: { id: 'hvar', name: L('HVAR (5 inç)', 'HVAR (5 in)'), damage: 95, blastRadius: 20, speed: 420, burn: 1.1, dragK: 6e-5, mass: 64 },
   // Gondoldan salvo atılan küçük kanatlı roketler: 57 mm S-5 (~4 kg), 68 mm SNEB (6,8 kg)
-  s5: { name: 'S-5', damage: 32, blastRadius: 10, speed: 450, mass: 4 },
-  sneb: { name: 'SNEB', damage: 40, blastRadius: 12, speed: 450, mass: 6.8 },
+  s5: { id: 's5', name: 'S-5', damage: 32, blastRadius: 10, speed: 450, burn: 0.9, dragK: 2.6e-4, mass: 4 },
+  sneb: { id: 'sneb', name: 'SNEB', damage: 40, blastRadius: 12, speed: 450, burn: 0.8, dragK: 2.4e-4, mass: 6.8 },
 };
 
 /**

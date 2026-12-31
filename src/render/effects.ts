@@ -28,7 +28,7 @@
 // biraz büyür (strateji görünümünde birkaç piksellik leke kalıyordu). Çakılan uçağın yangını yoğun kara duman verir.
 
 import * as THREE from 'three';
-import type { Bullet, Parachute, Rocket } from '../sim/world';
+import type { Bullet, Parachute } from '../sim/world';
 import type { MuzzleDevice } from './structures';
 import { PALETTE } from './palette';
 import { groundLevel, terrainHeight, terrainMap } from '../sim/terrain';
@@ -37,7 +37,7 @@ import { G, rand, smoothstep } from '../core/math';
 import { WIND, linkAtmosphere } from './atmosphere';
 import { snowU } from './snow';
 import { muzzleGlow } from './arch';
-import { canopyGeometry, jumperGeometry, rocketGeometry } from './munitions';
+import { canopyGeometry, jumperGeometry } from './munitions';
 import { GroundGlow, Scorch } from './scorch';
 import { glowTwin, glowTwinMaterial } from './bloom';
 import flameAtlasUrl from './doku/namlu_alevi.webp';
@@ -329,7 +329,12 @@ class PuffLayer {
         const n = dv.length();
         if (n > 1e-4) {
           _dir.copy(dv).applyQuaternion(_qi);
-          const l = Math.hypot(_dir.x, _dir.y) / n;
+          // Perspektif: ekranın kenarına yakın çizgi kendi kaçış noktasına yönelir (yoksa izler roketine göre yamuk duruyordu)
+          _d.applyQuaternion(_qi);
+          const z = _dir.z / Math.max(_d.z, dist * 0.25);
+          _dir.x -= _d.x * z;
+          _dir.y -= _d.y * z;
+          const l = Math.min(Math.hypot(_dir.x, _dir.y) / n, 1.6);
           if (l > 1e-3) {
             ang = Math.atan2(_dir.y, _dir.x);
             sx = sc * (1 + (p.stretch - 1) * l);
@@ -1589,83 +1594,6 @@ export class Tracers {
     this.mesh.count = n;
     this.twin.count = n;
     markUsed(this.mesh, n);
-  }
-}
-
-/** Küçük roketin motor alevi: kuyruktan geriye uzanan, ucunda sönen dar dil (roketle aynı ölçüde, z = uçuş yönü). */
-function rocketFlameGeometry(): THREE.BufferGeometry {
-  const rows = [
-    [-0.92, 0.07, 2.0, 1.75, 1.2, 1],
-    [-1.5, 0.19, 1.9, 1.25, 0.6, 0.95],
-    [-2.8, 0.15, 1.6, 0.75, 0.24, 0.75],
-    [-5.2, 0.03, 1.1, 0.4, 0.12, 0],
-  ];
-  const N = 6;
-  const pos: number[] = [];
-  const col: number[] = [];
-  const idx: number[] = [];
-  rows.forEach(([z, r, cr, cg, cb, a], i) => {
-    for (let j = 0; j < N; j++) {
-      const t = (j / N) * Math.PI * 2;
-      pos.push(Math.cos(t) * r, Math.sin(t) * r, z);
-      col.push(cr, cg, cb, a);
-      if (i === 0) continue;
-      const p = (i - 1) * N + j, q = (i - 1) * N + ((j + 1) % N);
-      idx.push(p, p + N, q, q, p + N, q + N);
-    }
-  });
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
-  g.setIndex(idx);
-  return g;
-}
-
-/** Roketler: RP-3 gövdesi (munitions.ts) + duman izi; gondoldan atılanlar küçük, motoru yanarken kuyruğunda alev. */
-export class RocketViews {
-  readonly mesh: THREE.InstancedMesh;
-  private readonly flame: THREE.InstancedMesh;
-
-  constructor(private readonly max = 400) {
-    this.mesh = new THREE.InstancedMesh(
-      rocketGeometry(),
-      new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.2, roughness: 0.6 }),
-      max,
-    );
-    this.mesh.count = 0;
-    this.mesh.frustumCulled = false;
-    this.flame = new THREE.InstancedMesh(
-      rocketFlameGeometry(),
-      new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }),
-      max,
-    );
-    this.flame.count = 0;
-    this.flame.frustumCulled = false;
-    this.flame.visible = false;
-    this.mesh.add(this.flame);
-  }
-
-  update(rockets: Rocket[], vis: number, effects: Effects, emit: boolean): void {
-    let fl = 0;
-    const n = Math.min(rockets.length, this.max);
-    for (let i = 0; i < n; i++) {
-      const r = rockets[i];
-      _dir.copy(r.vel).normalize();
-      _q.setFromUnitVectors(_z, _dir);
-      const sc = Math.min(Math.max(vis, 1), 12) * (r.pod ? 0.65 : 1);
-      _s.set(sc, sc, sc);
-      _m.compose(r.pos, _q, _s);
-      this.mesh.setMatrixAt(i, _m);
-      if (r.pod && r.burn > 0) this.flame.setMatrixAt(fl++, _m);
-      if (!emit) continue;
-      if (!r.pod) effects.trail(r, 0, r.pos, Math.min(vis, 5), 'rocket', r.vel);
-      else if (r.burn > 0) effects.streak(r, r.pos, Math.min(vis, 4));
-    }
-    this.mesh.count = n;
-    markUsed(this.mesh, n);
-    this.flame.count = fl;
-    this.flame.visible = fl > 0;
-    if (fl) markUsed(this.flame, fl);
   }
 }
 
