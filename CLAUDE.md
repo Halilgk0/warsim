@@ -2464,7 +2464,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
 - **İnternetsiz oyun** (2026-11-19):
   - Service worker derlemede üretilir (`tools/sw/vite.ts` → `dist/sw.js`; `main.ts` yalnız derlenmiş sürümde, sahne kurulduktan
     sonra kaydeder; `public/_headers` `no-cache`). Önbelleğe oyunun sayfası, `assets`, `sounds`, `uretim`, `ogretici`, `acilis` ve
-    kökteki simgeler girer (~15 MB); ansiklopedi, haber görselleri, yasal sayfalar ve `/api` girmez. Oyunun sayfası önce ağdan
+    kökteki simgeler girer (~19 MB); ansiklopedi, haber görselleri, yasal sayfalar ve `/api` girmez. Oyunun sayfası önce ağdan
     (4 sn), öbürleri önce önbellekten. Oyunun çalışması için yeni bir klasör gerekirse `DIRS`'e ekle.
   - Güncelleme yalnız değişen dosyaları indirir (2026-12-31): tek önbellek `warsimbox-dosya`, anahtar adres ve içeriğin özeti
     (`<adres>?h=<özet>`), sürümün listesi `__liste/<sürüm>`. Kurulumda yalnız sayfa ve kod iner; sesler ve görseller oyun hazır olunca
@@ -2580,9 +2580,10 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       Özeti tutmayan ya da eksik dilimde baştan üretilir. Süren yükleme bırakılabilir (menüde başka harita seçilince).
     - Uçakların türetilen başarımı derlemede hesaplanıp pakete tablo olarak girer (`derived.ts`, `tools/turetim/vite.ts`; geliştirmede ve
       Node'da tablo boş, `derive` kendisi hesaplar). `derive`'a yeni bir sonuç alanı eklenince `derived.ts` `KEYS`'e de yazılır. İrtifa
-      eğrileri istenince kurulur (`specs.ts` `perfCurve`; menü açıldıktan sonra `readyCurves`).
+      eğrileri istenince kurulur (`specs.ts` `perfCurve`; art yakıcılı uçakta kuru eğri `perfDry` de; menü açıldıktan sonra `readyCurves`).
     - Üretilen dokuların pikselleri iki işçide (`pixels.ts`, `pixelWorker.ts`, `pixelLoad.ts`; işçi yoksa aynı işlev o an çalışır).
-      `pixels.ts` ve işçilerin okuduğu modüller three.js ve DOM istemez (sayı yardımcıları `core/pure.ts`).
+      `pixels.ts` ve işçilerin okuduğu modüller three.js ve DOM istemez (sayı yardımcıları `core/pure.ts`). Zemin dokularının süzmesi
+      `anisoTexture` ile (Ultra ayarı).
     - Menüdeki harita resimleri hazır dosya: `node tools/uretim/harita.mjs` → `src/ui/harita` (`--denetle` kaynakla karşılaştırır).
       Arazi üretimi ya da `ui/mapColors.ts` değişince yeniden üretilir.
     - three.js ayrı pakette (`vite.config.ts` `manualChunks`): oyun güncellenince oyuncu onu yeniden indirmez.
