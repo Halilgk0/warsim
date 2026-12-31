@@ -2398,7 +2398,7 @@ const DEFS: AircraftDef[] = [
   {
     // Tu-4 (en wikipedia): B-29'un Sovyet kopyası; ilk uçuş 19 Mayıs 1947, 1949'da hizmette. Boş 36.850, normal 47.850, azami 63.600 kg; açıklık
     // 43,05, boy 30,18 m, kanat 161,7 m². Dört Shvetsov ASh-73TK (kalkışta 2.400 bg, 1.790 kW). 10.250 m'de 558 km/sa, tavan 11.200 m, menzil
-    // 5.400 km; 1.000 m'de 4,6 m/sn, 5.000 m'ye 18,2 dk. On NS-23, 6 × 1.000 kg'a dek bomba. İç yakıt B-29'unki gibi (menzile göre eksiltilmiş yük).
+    // 5.400 km; 1.000 m'de 4,6 m/sn, 5.000 m'ye 18,2 dk. Beş tarette on NR-23 (ru wikipedia: 32. seriden sonra PV-23 düzeni), 6 × 1.000 kg'a dek bomba. İç yakıt B-29'unki gibi (menzile göre eksiltilmiş yük).
     id: 'tu4', name: 'Tupolev Tu-4', abbr: 'Tu-4', origin: 'Sovyetler Birliği', year: 1949,
     generation: 'P2', role: 'bomber', model: 'tu4',
     description: 'Uzak Doğu’ya zorunlu iniş yapan B-29’ların incelenip birebir kopyalanmasıyla doğan Sovyet stratejik bombardıman uçağı. Basınçlı kabini, uzaktan kumandalı taretleri ve turbo beslemeli dört yıldız motoru vardır; taretlerinde ikişer 23 mm top taşır. İki bölmesinde 6 tona kadar bomba.',
@@ -2407,11 +2407,11 @@ const DEFS: AircraftDef[] = [
     roll: [15, 280, 280], tactic: 'turn', tailDragger: false, gOnset: 1.8, visualRange: 6500,
     guns: [],
     turrets: [
-      turret('Ön sırt (çift)', [0, 1.6, 10.45], 0, 180, [3, 85], gun('ns23', 2, 300), true),
-      turret('Arka sırt (çift)', [0, 1.55, -3.72], 180, 180, [3, 85], gun('ns23', 2, 300), true),
-      turret('Ön karın (çift)', [0, -1.6, 9.67], 0, 180, [-85, -3], gun('ns23', 2, 300), true),
-      turret('Arka karın (çift)', [0, -0.4, -9.07], 180, 180, [-85, -3], gun('ns23', 2, 300), true),
-      turret('Kuyruk (çift)', [0, 1.09, -14.86], 180, 40, [-35, 35], gun('ns23', 2, 300), true),
+      turret('Ön sırt (çift)', [0, 1.6, 10.45], 0, 180, [3, 85], gun('nr23', 2, 300), true),
+      turret('Arka sırt (çift)', [0, 1.55, -3.72], 180, 180, [3, 85], gun('nr23', 2, 300), true),
+      turret('Ön karın (çift)', [0, -1.6, 9.67], 0, 180, [-85, -3], gun('nr23', 2, 300), true),
+      turret('Arka karın (çift)', [0, -0.4, -9.07], 180, 180, [-85, -3], gun('nr23', 2, 300), true),
+      turret('Kuyruk (çift)', [0, 1.09, -14.86], 180, 40, [-35, 35], gun('nr23', 2, 300), true),
     ],
     loadouts: [STD],
     buildTime: 600, cruiseAlt: 8500, vmaxKmh: 558, vmaxAlt: 10250,

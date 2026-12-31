@@ -130,6 +130,8 @@ export interface Hardpoint {
   cap: number;
   /** Ağır bomba askısı araştırılınca askı başına kg. */
   heavyCap?: number;
+  /** Tek mühimmatın en çok kg'ı (yan yana iki askı tek yer sayılınca: Su-7B'nin gövde altı); yoksa `cap`. */
+  each?: number;
   accepts: StoreKind[];
   /** Görsel yerleşim: kanat açıklığı oranı (kanat, ray). */
   at?: number;
@@ -579,9 +581,10 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
     ],
   },
   // Su-7B: kanat altında iki, gövde altında yan yana iki askı; toplam 2.000 kg (ru ve en wikipedia)
+  // (2 × FAB-500 ile iki dolu gövde tankı 2.150 kg: sınır buna göre)
   su7b: {
-    maxLoad: 2000,
-    hardpoints: [W(500, ['bomb', 'rocket'], 1, { at: 0.56 }), C(580, ['bomb', 'tank'], 2)],
+    maxLoad: 2150,
+    hardpoints: [W(500, ['bomb', 'rocket'], 1, { at: 0.56 }), C(1160, ['bomb', 'tank'], 2, { each: 580 })],
     presets: [
       { id: 'fbt', name: '2 × FAB-500 + iki gövde tankı', place: [P('w', 'fab500'), P('c', 'tank510', 2)] },
       { id: 'fb4', name: '4 × FAB-500', place: [P('w', 'fab500'), P('c', 'fab500', 2)] },
@@ -1450,7 +1453,7 @@ export function fits(spec: AircraftSpec, h: Hardpoint, s: StoreDef): boolean {
   if (!s.mounts && h.kind === 'tip' && s.kind !== 'missile') return false;
   if (s.families && !s.families.includes(spec.family)) return false;
   if (s.carriers && !s.carriers.includes(spec.id)) return false;
-  return (h.heavyCap ?? h.cap) >= s.mass;
+  return (h.each ?? h.heavyCap ?? h.cap) >= s.mass;
 }
 
 export interface LoadCheck {

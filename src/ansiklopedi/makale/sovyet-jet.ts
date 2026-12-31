@@ -1,5 +1,5 @@
-// Sovyet jetleri, 1949–1961 (Yak-23, MiG-17F, MiG-19PT, MiG-21F-13, Su-7B): ansiklopedi makaleleri (biçim ../tur.ts).
-// Kaynaklar: en.wikipedia ve ru.wikipedia (Yak-23, MiG-17, MiG-19, MiG-21, Su-7, K-13), airwar.ru.
+// Sovyet uçakları, 1949–1961 (Yak-23, MiG-17F, MiG-19PT, MiG-21F-13, Su-7B, Yak-28B, Tu-4): ansiklopedi makaleleri (biçim ../tur.ts).
+// Kaynaklar: en.wikipedia ve ru.wikipedia (Yak-23, MiG-17, MiG-19, MiG-21, Su-7, K-13, Yak-28, Tu-4), airwar.ru.
 
 import { K, t, type Article } from '../tur';
 
@@ -311,6 +311,129 @@ export const SU7B: Article = {
     t(
       'Dört askısına dört FAB-500 bombası, iki UB-16 roket gondolu ile iki bomba ya da gövde altına iki tank takılır. Kanat köklerindeki iki 30 mm topun 70’er mermisi vardır. Çok yakıt yakar: uzak hedefte tank gerekir ve kalkış koşusu uzundur. Güdümlü füze, flare ve chaff taşımaz.',
       'Its four pylons take four FAB-500 bombs, two UB-16 rocket pods with two bombs, or two tanks under the fuselage. The two 30 mm cannon in the wing roots have 70 rounds each. It burns a great deal of fuel: distant targets need the tanks, and its take-off run is long. It carries no guided missiles, flares or chaff.',
+    ),
+  ],
+};
+
+export const YAK28B: Article = {
+  id: 'yak28b',
+  summary: t(
+    'Ses hızını aşan ilk seri Sovyet cephe bombardıman uçağı: iki kişilik, art yakıcılı iki motorlu, tekerleri gövdenin altında art arda.',
+    'The first mass-produced Soviet tactical bomber to pass the speed of sound: a crew of two, two afterburning engines and wheels one behind the other under the fuselage.',
+  ),
+  lead: t(
+    'Yak-28, Yakovlev’in iki motorlu jet ailesinin en çok yapılan üyesidir. Geri çekik kanadının altındaki iki motor, MiG-21’inkiyle aynı aileden art yakıcılı R-11’lerdir. Bombardıman sürümünde navigatör camlı burunda, pilot onun arkasındaki kabarcık kanopinin altında oturur; bombalar gövdenin ortasındaki bölmede taşınır. 1960’tan 1971’e dek bütün sürümlerinden 1.180 tane yapıldı ve hiçbiri dışarıya satılmadı.',
+    'The Yak-28 was the most widely built of Yakovlev’s twin-engined jets. The two engines under its swept wing are afterburning R-11s, from the same family as the engine of the MiG-21. In the bomber version the navigator sits in the glazed nose and the pilot behind, under a bubble canopy; the bombs are carried in a bay in the middle of the fuselage. From 1960 to 1971 a total of 1,180 of all versions were built, and none was sold abroad.',
+  ),
+  facts: [
+    { k: K.first, v: t('5 Mart 1958', '5 March 1958') },
+    { k: K.service, v: t('1960’ların başı (seri üretim 1960’ta başladı)', 'Early 1960s (production began in 1960)') },
+    { k: K.designer, v: t('Aleksandr Yakovlev’in tasarım bürosu', 'Alexander Yakovlev’s design bureau') },
+    { k: K.maker, v: t('İrkutsk’taki uçak fabrikası', 'Aircraft factory in Irkutsk') },
+    { k: K.built, v: t('Bütün sürümler 1.180 (1960–1971)', '1,180 of all versions (1960–1971)') },
+    { k: K.engine, v: t('2 × Tumansky R-11AF2-300, her biri 46,0 kN, art yakıcıyla 59,8 kN', '2 × Tumansky R-11AF2-300, 46.0 kN each, 59.8 kN with afterburner') },
+    { k: K.speed, v: t('1.830 km/sa, yüksek irtifada', '1,830 km/h at high altitude') },
+    { k: K.guns, v: t('1 × 23 mm NR-23 (50 mermi); bölmede genellikle 1.200, en çok 3.000 kg bomba', '1 × 23 mm NR-23 (50 rounds); usually 1,200 kg and at most 3,000 kg of bombs in the bay') },
+    { k: K.crew, v: t('2', '2') },
+    { k: K.size, v: t('11,78 m / 20,02 m', '11.78 m / 20.02 m') },
+  ],
+  sections: [
+    {
+      h: t('Bisiklet gibi bir takım', 'Landing gear like a bicycle'),
+      p: [
+        t(
+          'İnce kanatta tekerlere, gövdede ise iki takımın arasında bomba bölmesine yer gerekiyordu. Yakovlev çözümü art arda dizilen iki ayakta buldu: biri burnun arkasında, öteki bölmenin arkasında, ikisi de çift tekerli. Uçağı yana devrilmekten kanat uçlarındaki kılıflara katlanan iki ince destek koruyordu; aralarındaki uzaklık 10,7 metreydi.',
+          'The thin wing had no room for wheels, and the fuselage needed space for a bomb bay. Yakovlev’s answer was two legs in line: one behind the nose and one behind the bay, each with a pair of wheels. Two slim outriggers, folding into fairings at the wingtips and standing 10.7 m apart, kept the aircraft from tipping over.',
+        ),
+        t(
+          'Arka ayak önden kısa olduğu için uçak yerde burnu 6 derece yukarıda dururdu, böylece kalkışta burnu ayrıca kaldırmaya pek gerek kalmazdı. İnince kuyruktan açılan fren paraşütü koşuyu kısaltırdı.',
+          'The rear leg was shorter than the front one, so the aircraft stood with its nose 6 degrees up and hardly had to be rotated for take-off. After landing, a braking parachute from the tail shortened the roll.',
+        ),
+      ],
+    },
+    {
+      h: t('Bir uçak, birçok görev', 'One aircraft, many jobs'),
+      p: [
+        t(
+          'Yak-28B Batı’da ilk kez 1961’de Tuşino’daki hava geçidinde görüldü ve önce avcı sanıldı. Onu yer vericilerinin yönlendirdiği Yak-28L ile haritalama radarlı Yak-28I izledi. Ailede keşif, radar karıştırma ve eğitim sürümleri de vardı; en çok yapılan ise füzeli önleme uçağı Yak-28P oldu.',
+          'The West first saw the Yak-28B at the 1961 Tushino air display and took it for a fighter. It was followed by the Yak-28L, guided by transmitters on the ground, and the Yak-28I with a mapping radar. The family also had reconnaissance, radar-jamming and training versions, but the most numerous was the missile-armed Yak-28P interceptor.',
+        ),
+        t(
+          '6 Nisan 1966’da motorları arızalanan bir Yak-28 Berlin’in üstünde düştü. Mürettebatı Boris Kapustin ile Yuri Yanov, atlamak yerine uçağı evlerin ötesindeki göle yöneltti ve ikisi de öldü. Bombardıman ve keşif sürümlerinin yerini zamanla Su-24 aldı; son Yak-28’ler 1990’ların başına dek uçtu.',
+          'On 6 April 1966 a Yak-28 with failed engines came down over Berlin. Its crew, Boris Kapustin and Yuri Yanov, stayed with the aircraft and steered it past the houses into a lake; both were killed. The Su-24 gradually replaced the bomber and reconnaissance versions, and the last Yak-28s flew until the early 1990s.',
+        ),
+      ],
+    },
+  ],
+  inGame: [
+    t(
+      'Oyunda Sovyetler Birliği’nin en hızlı bombardıman uçağıdır: yüksekte art yakıcısıyla 1.800 km/sa’i aşar, ses altı avcılar ona yetişemez. Bölmesinde en çok 3 ton taşır: sekiz FAB-250, altı FAB-500, iki FAB-1500 ya da tek FAB-3000. Bomba koşusunda bölmenin kapakları açılır, sonra kapanır.',
+      'In the game it is the fastest Soviet bomber: up high with its afterburners it passes 1,800 km/h, and subsonic fighters cannot catch it. The bay takes up to 3 tonnes: eight FAB-250s, six FAB-500s, two FAB-1500s or a single FAB-3000. Its doors open for the bomb run and close again afterwards.',
+    ),
+    t(
+      'Savunma tareti yoktur; tek silahı öne bakan, 50 mermili 23 mm toptur. Onu hızı korur, o yüzden yüksekten girip oyalanmadan çıkması iyidir. Art yakıcı yakıtı çabuk bitirir. Chaff atabilir, güdümlü füze taşımaz.',
+      'It has no defensive turret; its only gun is a single forward-firing 23 mm cannon with 50 rounds. Speed is its protection, so it does best coming in high and leaving without delay. The afterburners empty the tanks quickly. It can drop chaff but carries no guided missiles.',
+    ),
+  ],
+};
+
+export const TU4: Article = {
+  id: 'tu4',
+  summary: t(
+    'Sibirya’ya inen B-29’lardan parça parça kopyalanan, 23 mm toplu Sovyet stratejik bombardıman uçağı.',
+    'The Soviet strategic bomber copied part by part from B-29s that landed in the Soviet Far East, armed with 23 mm cannon.',
+  ),
+  lead: t(
+    'Tu-4, Boeing B-29’un Sovyet kopyasıdır. 1944’te Japonya akınlarından dönemeyen birkaç B-29 Sovyet topraklarına indi; uçaklar geri verilmedi ve Stalin, Tupolev’e birinin aynısını yapmasını buyurdu. Ölçüleri inçten milimetreye çevirmek, yeni alaşımlar ve yüzlerce cihaz üretmek gerekti. Yaklaşık üç yıl sonra uçan Tu-4, Sovyet havacılık sanayiini bir kuşak ileri taşıdı. 1952’ye dek 847 tane yapıldı.',
+    'The Tu-4 was the Soviet copy of the Boeing B-29. In 1944 several B-29s that could not get home from raids on Japan came down on Soviet territory; they were not handed back, and Stalin ordered Tupolev to build an exact copy. Dimensions had to be turned from inches into millimetres, and new alloys and hundreds of instruments put into production. The Tu-4 flew about three years later and carried the Soviet aircraft industry forward by a generation. By 1952 a total of 847 had been built.',
+  ),
+  facts: [
+    { k: K.first, v: t('19 Mayıs 1947', '19 May 1947') },
+    { k: K.service, v: t('1949', '1949') },
+    { k: K.designer, v: t('Andrey Tupolev’in tasarım bürosu (B-29’dan)', 'Andrei Tupolev’s design bureau (from the B-29)') },
+    { k: K.built, v: t('847 (1947–1952)', '847 (1947–1952)') },
+    { k: K.engine, v: t('4 × Shvetsov ASh-73TK, 18 silindirli, turbo kompresörlü, her biri 2.400 bg', '4 × Shvetsov ASh-73TK, 18-cylinder, turbo-supercharged, 2,400 hp each') },
+    { k: K.speed, v: t('558 km/sa, 10.250 m’de', '558 km/h at 10,250 m') },
+    { k: K.guns, v: t('Uzaktan kumandalı beş tarette 10 × 23 mm top (ilk serilerde 20 mm); 6.000 kg bomba', '10 × 23 mm cannon in five remotely controlled turrets (20 mm in the first series); 6,000 kg of bombs') },
+    { k: K.crew, v: t('11', '11') },
+    { k: K.size, v: t('43,05 m / 30,18 m', '43.05 m / 30.18 m') },
+  ],
+  sections: [
+    {
+      h: t('Bir uçağı sökmek', 'Taking an aircraft apart'),
+      p: [
+        t(
+          'Moskova’ya uçurulan üç B-29’dan biri sökülüp ölçüldü, ikincisiyle deneme ve eğitim uçuşları yapıldı, üçüncüsü örnek olarak kenarda bekletildi. Aynısını yapma buyruğu sıkıydı: Sovyet paraşütü kullanmak için bile yüksek rütbeli bir generalden izin almak gerekiyordu.',
+          'Of the three B-29s flown to Moscow, one was taken apart and measured, the second was used for test and training flights, and the third was kept as the pattern. The order to copy exactly was strict: even using Soviet parachutes needed permission from a high-ranking general.',
+        ),
+        t(
+          'Yine de her şey aynı değildi. Motor Amerikan R-3350 değil, Shvetsov’un ASh-73TK’sıydı; saclar metrik ölçülerde yapıldığı için kalınlıkları biraz farklıydı; makineli tüfeklerin yerini toplar, telsizin yerini başka bir telsiz aldı.',
+          'Not everything was the same, though. The engine was not the American R-3350 but Shvetsov’s ASh-73TK; the sheet metal came in metric gauges, so its thickness differed slightly; cannon took the place of the machine guns, and a different radio was fitted.',
+        ),
+      ],
+    },
+    {
+      h: t('Dördüncü uçak', 'The fourth aircraft'),
+      p: [
+        t(
+          '3 Ağustos 1947’de Tuşino’daki geçitte önce üç uçak göründü. Yabancı gözlemciler bunları el konulan B-29’lar sandı; arkadan dördüncü uçak gelince kopyanın yapıldığını anladılar. Tu-4 tek yönlü bir uçuşla Amerikan şehirlerine varabiliyordu, bu da ABD’nin hava savunmasına bakışını değiştirdi.',
+          'At the Tushino parade on 3 August 1947 three aircraft appeared first. Foreign observers took them for the interned B-29s; when a fourth followed, they understood that the copy had been built. On a one-way flight the Tu-4 could reach American cities, and that changed how the United States looked at its air defence.',
+        ),
+        t(
+          'Bir Tu-4A, Sovyetler Birliği’nin uçaktan attığı ilk atom bombasını bıraktı. Jet avcıların çağında ömrü kısa oldu: 1954’ten sonra yerini Tu-16’ya, ardından Tu-95’e bıraktı. Kalanlar 1960’larda yük taşıdı ve motor denemelerinde kullanıldı; bir bölümü Çin’e verildi.',
+          'A Tu-4A dropped the first Soviet nuclear weapon to be released from an aircraft. In the age of jet fighters its career was short: from 1954 it gave way to the Tu-16 and then to the Tu-95. The remaining aircraft carried cargo and tested engines into the 1960s, and some went to China.',
+        ),
+      ],
+    },
+  ],
+  inGame: [
+    t(
+      'Oyunda Sovyetler Birliği’nin en büyük bombardıman uçağıdır. İki bölmesinde 6 tona kadar bomba taşır: kırk FAB-100, on iki FAB-500, altı FAB-1000 ya da iki FAB-3000. Bomba koşusunda bölmelerin kapakları açılır, son bombadan sonra kapanır. Yavaş tırmanır ve uzun pist koşusu ister.',
+      'In the game it is the largest Soviet bomber. Its two bays take up to 6 tonnes of bombs: forty FAB-100s, twelve FAB-500s, six FAB-1000s or two FAB-3000s. The bay doors open for the bomb run and close after the last bomb. It climbs slowly and needs a long take-off run.',
+    ),
+    t(
+      'Sırtındaki ve karnındaki dört taretle kuyruk taretinde ikişer 23 mm top vardır; taretler nişancının hedefine döner. Topları B-29’un makineli tüfeklerinden ağır vurur, yine de jet avcılara karşı eskortla uçması iyidir.',
+      'The four turrets above and below the fuselage and the one in the tail have two 23 mm cannon each, and they swing towards the gunner’s target. The cannon hit harder than the machine guns of the B-29, but against jet fighters it is still best flown with an escort.',
     ),
   ],
 };

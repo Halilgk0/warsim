@@ -701,7 +701,8 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       uçakta eski burun parlaması.
     - Ses duvarı: buhar konisi `render/transonic.ts` (Mach 0,955–1,04; nem irtifa ve yere göre), patlaması Mach konisi kameradan geçince.
     - Füzenin çizimi `render/missiles.ts`: gövde (tür başına yakın ve uzak ağ), alev, duman şeridi (kameraya dönük, gürültüyle yırtılan), uzakta parıltı. Çıkış
-      (2026-12-26, kullanıcının örnek videosuna göre): tutuşma parlaması füzenin kuyruğuyla gider (parçacıkla yapılınca birkaç metre önde
+      (2026-12-26, kullanıcının örnek videosuna göre; R-3S'in kendi modeli ve duruşu 2026-12-31: raydan uçağının yatışıyla çıkar, burnu iki saniye
+      hafifçe salınır, kanatçıkları dönüşe kırılır, motor bitince alev ve duman kesilir; yalnız görüntü): tutuşma parlaması füzenin kuyruğuyla gider (parçacıkla yapılınca birkaç metre önde
       kalıyordu: uçaklar ara değerle çizilir), alev yanındaki gövdeyi ve kanadı aydınlatır (`skin.ts` `skinFlash`), duman ilk andan gövde kadar
       kalın ve beyaz (atan uçağın yanından geçen duman daha 0,1 sn'liktir; opaklığı 0,78: 0,96 "fazla opak" bulundu). İz boyunca bulut
       perdesi sırayla, karede noktaların onda birinde sorulur (telefonda milisaniyeler tutuyordu).
@@ -817,8 +818,8 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
         F-104G'de 491 → 44 m. Ses altı jetler ve pervaneliler aynı kaldı.
       - Araştırma panosunda (3. aşama) halef, yeri boşsa öncülünün satırında durur (`research.ts` `own`): çizgisi başka kartın ardından geçmesin.
     - Sovyetler'in beşi (2026-12-31; kullanıcının listesi ve görselleri, kaynaklar `specs.ts` ve `stores.ts` tanımlarının üstünde): Yak-23 (`yak23`),
-      MiG-17F (`mig17`), MiG-19PT (`mig19pt`), MiG-21F-13 (`mig21`, eski uçurulamayan taslağın yerine), Su-7B (`su7b`). Listede kalanlar Tu-4 ve
-      Yak-28B, görsellerini bekliyor. Ansiklopedide gizliler (`ENCYCLOPEDIA_SECRET`, makaleler `makale/sovyet-jet.ts`); 4K'ları tamam.
+      MiG-17F (`mig17`), MiG-19PT (`mig19pt`), MiG-21F-13 (`mig21`, eski uçurulamayan taslağın yerine), Su-7B (`su7b`). Listenin son ikisi
+      Yak-28B ve Tu-4 aşağıda. Ansiklopedide gizliler (`ENCYCLOPEDIA_SECRET`, makaleler `makale/sovyet-jet.ts`); 4K'ları tamam.
       - Araştırma: MiG-15bis → MiG-17F → MiG-19PT → MiG-21F-13, Yak-9P → Yak-23, Il-10 → Su-7B; motor ve füze düğümleri `nationTech.ts` `su_*`
         (VK-1F, RD-9B, R-11F, AL-7F, R-3S). R-3S, AIM-9B'nin aynı sayılarıyla (gerçekte kopyası).
       - Modeller `models.ts` "sovyet ortak" bölümündeki işlevleri paylaşır (kesitten gövde, kökten uca kanat, içe katlanan takım). MiG-19PT, MiG-19S'in
@@ -831,6 +832,13 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       - Hız ve tavan belgeye göre; art yakıcılı uçağın tavanı artık alevle hesaplanır (`tools/sim/tavan.ts`). Dalaş (4'e 4, 16 koşu): MiG-17F–F-86F 24–0,
         MiG-15'e 20–8, F-100D ile 2–3; MiG-19PT–F-104A 4–1, F8U-2'ye 3–38; MiG-21–F-104A 3–11, F8U-2 ile 16–14, F-100D'ye 13–24; Yak-23–F-80C 0–10,
         F-84G'ye 0–14 (iki 23 mm topu, 90'ar mermi). CL-13'ün füzeleri flare'i olmayan her jete ~60–3 (eskiden beri).
+      - Yak-28B (`yak28b`, model `yak28`; 2026-12-31): art arda iki ana takım ve kanat ucu destekleri (yerde burnu yukarıda durur, tekerler ~3°'de kesilir),
+        R-11'in `nozzle.ts` `r11` alevi, tek bölme (en çok 3 ton), taret ve füze yok, chaff var. Boyası `ozel_yak28.py`. Araştırma Il-28'den sonra (`su_r11`).
+      - Tu-4 (`tu4`) ve B-29 (`b29`) aynı modelden (2026-12-31, `models.ts` "b29yeni" bölümü, `superfort(tu)`; kullanıcı: "oyunda B-29 varsa onun da modelini
+        güncelle"): fark top namluları, arma ve veri. Dört taret eklemi (`kule0–3`, `t.aim`e döner), iki bomba bölmesi (`bayL/R`, `bay2L/R`), Fowler flapları,
+        öne katlanan ana takım (`gearTuck.ts`, `gearMotion.ts`). Boya ortak: `ozel_tu4.py` (`doku.py` `STYLES` 'b29' ve 'tu4'); geometrileri bir olduğu için
+        ikinci uçak birincinin saklanan haritalarıyla pişer. `MO['percin']`: büyük uçakta perçinin izi piksele göre soluklaşır (yoksa "fermuar" gibi).
+        Tu-4'ün taretlerinde NR-23. Ağaçta Pe-8'den sonra; `tech.ts` `PATH_PARENT` Il-28'in öncülünü Tu-2'de tutar.
     - Kolun yoldaki tırmanışı ve devriye (2026-12-25, yeni jetler; ölçüm `tools/sim/devriye_jet`):
       - Lider en iyi tırmanma hızının biraz üstünde tırmanır (`perf.vy` + 0,06 Mach; `groupClimb`), gazı %95'te tutar ve kol dağılınca kısar;
         kanat adamı liderden dik tırmanmaz, önce hızlanır (`limitFollow`). Yavaş tiplerle giden jet onların temposunda tırmanır (`jetsOnly`).
@@ -1128,12 +1136,12 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       `rails`, camlı burun `noseGlass`, taret `turretDome`, alt renkli parça `underPaint`, takım `propGear`, `noseWheel`,
       `retractTailWheel`, `fixedTailWheel`. Sim'deki `turret` konumları modeldeki yerle uyuşmalı.
     - Camlı burun tek parça cam balon olmaz (2026-12-09, kullanıcı: "gerçekte neredeyse hiçbirinde yok"): `noseGlass(rows, [], [])`
-      yalnız camı çizer, üstüne `glazedNose` çerçeveleri ve metal kısımları koyar (He 111, Ju 88, B-25, B-29, Lancaster; G4M'nin burnu
+      yalnız camı çizer, üstüne `glazedNose` çerçeveleri ve metal kısımları koyar (He 111, Ju 88, B-25, Lancaster; B-29 2026-12-31'den beri kendi modelinde; G4M'nin burnu
       kendi kodunda). Sık çerçeveli kokpit serası da aynı yolla: `jetCanopy` `frames: []` ile camı çizer, `glazedNose` camın kesitleri
       üstüne çizimdeki bölmeleri koyar (G4M `G4M_CAB`, `G4M_SCREEN`). Çerçeveler yüzeye yatan yassı şerit; metal ve pencere yamaları kenar boyuna göre bölünür ve camın 12–14 mm dışında
-      durur (iri üçgenin ortası yüzeye sarkıp camı dışarı taşırıyordu). Küt kubbe burunda (B-29) çerçeve ve metal önden görünüşte
+      durur (iri üçgenin ortası yüzeye sarkıp camı dışarı taşırıyordu). Küt kubbe burunda çerçeve ve metal önden görünüşte
       verilir (`front`, `frontMetal`), kubbenin yan kenarına yakın çizgi `zLines` ile (önden izdüşüm orada kırılıyor). Cam ile gövdenin
-      birleştiği yere halka (`rings`) konur, yoksa gövdenin koyu kapağı görünür. Burun üçgeni +300–700, B-29 +3 bin; çerçeveler gövde
+      birleştiği yere halka (`rings`) konur, yoksa gövdenin koyu kapağı görünür. Burun üçgeni +300–700; çerçeveler gövde
       parçası olduğu için Blender dokusu yeniden pişirilir.
       2026-12-10: Blenheim IV (burnun üçte ikisi camdı; alt yarı metal, üstte çerçeveli şerit, önde iki pencere: `jetCanopy`
       `frames: []` + iki `glazedNose`), Il-28 ve Tu-14 (eski `glassFrames`: dört çubuk, iki halka → sık kafes, metal uç; Il-28 2026-12-27'de baştan kuruldu, `ilyNose`). Halifax
@@ -1244,6 +1252,10 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       gondolu sayar (`aircraft.ts` `rocketSlot`, model `ROCKET_PODS` / `rocketPod`, boş gondol askıda kalır). 0,1 sn'de bir çift
       (`attack.ts`; rayda 0,3): gondol erken boşalsın, bomba nişanına süre kalsın. İz `effects.ts` `streak` (ince şerit; raydaki
       roketin topaklı dumanı salvoda uçağı örtüyordu), ses saniyede en çok 10 (`battle.ts` `lastSalvo`). Deneme sayfasında "Roket at".
+      Havadaki roket (2026-12-31): her türün kendi motoru, son hızı ve sürüklemesi (`sim/rocketFlight.ts`, değerleri `RocketDef`), pilot düşüş payını hesaba
+      katar; çizimi `render/rockets.ts` (türün kendi gövdesi, açılan kanatçıklar, motor yandıkça alev ve duman). Ölçüm `tools/sim/roket_isabet`.
+    - Füze kilit alanı (2026-12-31, `render/lockCone.ts`; Ayarlar → Harita → Füze kilit alanı): seçili uçağın önünde füzenin kilitlenebildiği koni ve
+      hedefin çevresinde kapanan köşeler; durum `ai/missiles.ts` `lockState`'ten okunur, simülasyonu değiştirmez. Kalan uçuş süresi panelde.
       Uzakta seyrek kopya (`model.lods`). Denetim: `tools/ucak/yakin.mjs --yuk` (görüntü), `--yer` (duruşta ve kuyruk
       kalkınca yerden yükseklik, 5 cm altı işaretli).
     - Soğutucu yüzleri (2026-12-19, `radFace`, elips ağızlarda `ellipseRad`): kanalın dibindeki koyu disk yerine petek: dikey

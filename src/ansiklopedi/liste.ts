@@ -132,6 +132,8 @@ export const ENCYCLOPEDIA_SECRET: Record<string, string> = {
   mig19pt: 'mikoyan-gurevich-mig-19pt',
   mig21: 'mikoyan-gurevich-mig-21f-13',
   su7b: 'sukhoi-su-7b',
+  yak28b: 'yakovlev-yak-28b',
+  tu4: 'tupolev-tu-4',
 };
 
 export const ENC_TR = '/ansiklopedi/';
