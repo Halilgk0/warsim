@@ -1000,43 +1000,6 @@ function tailWheelParts(z: number, y: number, r: number, w: number, topY: number
   ].map((g) => tag(g, 'dark'));
 }
 
-/** B-29'un camlı burnu (çizimden). */
-const B29_NOSE: JetSec[] = [[15.029, 0.05, 0.428, -0.463, 0], [14.637, 0.7, 0.784, -0.82, 0], [13.745, 1.05, 1.141, -1.07, 0], [12.676, 1.2, 1.212, -1.283, 0]];
-
-/**
- * B-29'un burun çerçeveleri (önden fotoğraftan, metre): ortada anahtar deliği biçimli kalın çerçeve, iki yanda çapraz
- * çerçeve, camın altı ve yanları metal; üstte kokpitin küçük camları burnun arkasına dek sürer.
- */
-const B29_FRAMES = (() => {
-  const SIDE = 0.5; // üst camların yan sınırı (halka açısı)
-  // z 14,0 kesitinin biraz dışı: önden metal bölge oraya dek, arkası [z, a] yaması (üst üste biner, boşluk kalmaz)
-  const rim = (a: number): [number, number] => [
-    1.0 * Math.cos(a) ** (1 / 1.1),
-    Math.sign(a) * (a < 0 ? 1.06 : 1.1) * Math.abs(Math.sin(a)) ** (1 / 1.1),
-  ];
-  const outline: [number, number][] = [[0, -0.4], [0.5, -0.37], [0.72, -0.17], [0.82, 0.1], [0.83, 0.36], [0.86, 0.54]];
-  const rimPts = Array.from({ length: 9 }, (_, i) => rim(-Math.PI / 2 + ((SIDE + Math.PI / 2) * i) / 8));
-  return {
-    rings: [12.71], ribs: [], ribZ: [0, 0] as [number, number], r: 0.03, w: 0.03,
-    metal: [[14.0, 12.64, -Math.PI / 2, SIDE]] as [number, number, number, number][], frontClip: 14.0,
-    frontMetal: [[...rimPts, ...outline.slice().reverse()]],
-    front: [
-      outline,
-      [[0.11, -0.39], [0.17, 0], [0.24, 0.3], [0.31, 0.52], [0.31, 0.7], [0.22, 0.84], [0, 0.9]],
-      [[0, 0.9], [0, 1.0]],
-      [[0.25, 0.33], [0.76, -0.06]],
-      [[0.31, 0.7], [0.78, 0.72]],
-    ] as [number, number][][],
-    zLines: [
-      [[14.0, SIDE], [12.72, SIDE]],
-      [[13.55, SIDE], [13.55, Math.PI / 2]],
-      [[13.12, SIDE], [13.12, Math.PI / 2]],
-      [[14.15, Math.PI / 2], [12.74, Math.PI / 2]],
-      [[13.75, 1.0], [12.74, 1.0]],
-    ] as [number, number][][],
-  };
-})();
-
 /** Lancaster'ın tek parça nişancı kabarcığı (çizimden; arka kesiti gövdenin ilk kesiti). */
 const LANC_NOSE: JetSec[] = [[10.48, 0.06, -0.48, -0.62, -0.55], [10.42, 0.3, -0.26, -0.84, -0.55], [10.3, 0.42, -0.12, -0.96, -0.53], [10.12, 0.5, 0.02, -1.03, -0.5]];
 
@@ -7957,57 +7920,11 @@ function defineModel(key: string): ModelDef {
         ],
       };
     }
-    case 'b29': {
-      // B-29 Superfortress, üç görünüş çiziminden (28 piksel/m). Silindir gövde, kokpitsiz yuvarlak camlı burun, uzaktan kumandalı dört taret ve kuyruk nişancısı, çok ince uzun kanat ve dört R-3350 motoru. Burun tekerlekli çift lastikli takım.
-      const H = new JetHull([[12.68,1.2,1.212,-1.283,-0.035],[10.54,1.402,1.497,-1.47,0.013],[-0.16,1.47,1.497,-1.426,0.036],[-3.72,1.47,1.497,-1.07,0.214],[-7.29,1.257,1.414,-0.713,0.351],[-14.95,0.121,0.965,0.428,0.696]] as JetSec[], 2.05, true, 2.05);
-      const WR = [[1.4,-0.1,6.294,5.347,1.05],[7,0.32,5.724,4.528,0.75],[13,0.77,4.833,3.28,0.5],[18,1.145,4.298,2.674,0.3],[20.8,1.355,3.977,2.246,0.18],[21.4,1.4,3.514,1.426,0.08],[21.53,1.41,2.801,0.179,0.015]] as WingRow[];
-      const TR = [[0.7,1.212,-10.319,3.351,0.3],[2.5,1.212,-10.854,2.673,0.24],[4.5,1.212,-11.281,2.068,0.18],[5.8,1.212,-11.567,1.568,0.1],[6.6,1.212,-12.422,0.143,0.02]] as WingRow[];
-      const NR = [[8.612,0.6,0.6,-0.6,0],[7.97,0.82,0.8,-0.8,0],[6.187,0.82,0.8,-0.8,0],[4.761,0.4,0.45,-0.45,0],[4.227,0.04,0.08,-0.08,0]] as JetSec[];
-      const pod = new JetHull(NR, 2.2);
-      const podAt = (x: number, dy: number, dz: number): Geo[] => [1, -1].flatMap((s) => [
-        pod.geo(12, [false, true]).translate(s * x, dy, dz),
-        tag(pod.disc(8.612, 1, 12).translate(s * x, dy, dz + -0.08), 'dark'),
-        spinnerRows([[9.218,0],[8.968,0.16],[8.612,0.25]], 0, s * x).translate(0, dy, dz),
-        ...[new THREE.TorusGeometry(0.48, 0.035, sg(4), sg(10)).translate(s * x, 0 + dy, 8.592 + dz)],
-        ...[],
-      ]);
-      return {
-        solids: [
-          H.geo(16, [true, true]),
-          
-          ...podAt(4.38, 0, 0),
-          ...podAt(9.5, 0.38, -0.64),
-          ...planWing(WR, { xh: 0.76, span: [13,20.5] }),
-          ...rowFlap(WR, 1.6, 12.8, 0.74),
-          // Camlı burun kalın çerçeveli çok panelli; alt yanlar ve arka alt yarı metal, altta önde nişancının düz camı (fotoğraflar)
-          ...noseGlass(B29_NOSE, [], [], { z: 13.211, len: 1.5, h: 0.42, y: 0.606, w: 0.7 }),
-          ...glazedNose(B29_NOSE, B29_FRAMES),
-          tag(H.disc(12.68, 1, 16), 'dark'),
-          // Dört taret, kuyruk ve gözetleme kubbeleri
-          ...turretDome(1.533, 10.644, 0.48, 0.55, [0, 1.711, 9.289], 0.07),
-          ...turretDome(1.533, -3.117, 0.48, 0.55, [0, 1.711, -4.508], 0.07),
-          ...turretDome(-1.604, 10.323, 0.48, 0.5, [0, -1.711, 8.932], 0.07),
-          ...turretDome(-0.499, -8.822, 0.48, 0.5, [0, -0.642, -10.212], 0.07),
-          ...[0.08, -0.08].map((x) => tag(rod(new THREE.Vector3(x, 0.927, -14.847), new THREE.Vector3(x, 0.927, -15.773), 0.018, 5), 'dark')),
-          tag(new THREE.SphereGeometry(0.25, sg(8), sg(5)).translate(0, 1.462, 7.328), 'glass'),
-          ...planWing(TR, { xh: 0.62, span: [0.7,5.8], name: 'elevator' }),
-          ...hingedFin(H, [[1.497,-4.258],[2.032,-7.289],[3.458,-9.428],[5.241,-10.497],[6.667,-11.21],[7.166,-12.28]], [[0.963,-12.636],[1.319,-14.526],[3.636,-14.24],[6.132,-13.706],[7.166,-12.636]], -12.458, 0.3, 0.1),
-          
-          ...noseWheel(-1.05, 13.567, -2.55, 14.03, 0.45, 0.18, 0.22),
-        ],
-        props: [{ z: 8.861, x: 4.38, y: 0, r: 2.52, blades: 4 }, { z: 8.861, x: -4.38, y: 0, r: 2.52, blades: 4 }, { z: 8.221, x: 9.5, y: 0.38, r: 2.52, blades: 4 }, { z: 8.221, x: -9.5, y: 0.38, r: 2.52, blades: 4 }],
-        markZ: -6,
-        markR: 0.75,
-        soot: [[5.2,0,7,4]],
-        ownMast: true,
-        flushGuns: true,
-        lights: [
-          { p: [21.55, 1.41, 2.712], kind: 'red' },
-          { p: [-21.55, 1.41, 2.712], kind: 'green' },
-          { p: [0,4.349,-14.49], kind: 'white' },
-        ],
-      };
-    }
+    // B-29 ve Tu-4: aynı hücre (2026-12-31)
+    case 'b29':
+      return superfort(false);
+    case 'tu4':
+      return superfort(true);
     case 'canberra': {
       // Canberra B.2, ölçüler üç görünüş siluetinden. Yuvarlak, kalın gövde; alçak, sivri burun ve ucunda bomba nişancısının
       // saydam konisi; önde damla kanopi. Çok geniş kök veterli kanat, kalın Avon naselleri kanadın ortasından geçer:
@@ -33299,6 +33216,710 @@ function y28Gear(gh: number): Geo[] {
   return out;
 }
 // <<< yak28
+// >>> b29yeni
+// ================================================================ Boeing B-29 ve Tupolev Tu-4: ortak gövde (2026-12-31)
+// Ölçüler kullanıcının dört görselinden (kameraları çözülü: burnun ucu z 15,03, kuyruğun ucu −15,15; boy 30,18, açıklık 43,05 m) ve takım, bomba
+// bölmesi, taret videosundan. Görselde ölçülen yükseklik Y; modelde y = Y + SF_Y (silindirin ekseni 0'a gelir).
+const SF_Y = 0.15;
+const SF_D2R = Math.PI / 180;
+
+/** Gövde: z, yarı en, üst Y, alt Y. Kesit daire. */
+const SF_RAW = [
+  [15.03, 0.004, -0.056, -0.064], [15.028, 0.05, -0.01, -0.11], [15.02, 0.116, 0.054, -0.176], [15.0, 0.2, 0.135, -0.262], [14.93, 0.37, 0.3, -0.435], [14.8, 0.585, 0.503, -0.64], [14.65, 0.73, 0.618, -0.79],
+  [14.5, 0.845, 0.71, -0.93], [14.25, 0.97, 0.845, -1.06], [14, 1.065, 0.95, -1.16], [13.5, 1.215, 1.13, -1.3], [13, 1.305, 1.23, -1.385], [12.5, 1.36, 1.275, -1.45], [12, 1.405, 1.306, -1.505], [11, 1.455, 1.32, -1.59],
+  [10, 1.46, 1.312, -1.61], [2, 1.46, 1.31, -1.598], [1, 1.452, 1.3, -1.596], [0, 1.43, 1.285, -1.57], [-1, 1.375, 1.28, -1.49], [-2, 1.31, 1.275, -1.38], [-3, 1.25, 1.27, -1.255], [-4, 1.195, 1.265, -1.14],
+  [-5, 1.11, 1.255, -1.0], [-6, 1.03, 1.24, -0.86], [-7, 0.96, 1.225, -0.72], [-8, 0.888, 1.21, -0.58], [-9, 0.825, 1.2, -0.445], [-10, 0.765, 1.185, -0.3], [-11, 0.7, 1.175, -0.16], [-12, 0.63, 1.17, -0.01],
+  [-13, 0.565, 1.165, 0.133], [-14, 0.5, 1.15, 0.267], [-14.5, 0.465, 1.13, 0.335], [-14.8, 0.41, 1.1, 0.41], [-15, 0.3, 1.02, 0.53], [-15.1, 0.175, 0.92, 0.64], [-15.15, 0.02, 0.795, 0.765],
+];
+const SF_HULL = SF_RAW.map(([z, w, t, b]) => [z, w, t + SF_Y, b + SF_Y, (t + b) / 2 + SF_Y, 2, 2]);
+const SF_CY = new CruTab(SF_RAW.map(([z, , t, b]) => [z, (t + b) / 2 + SF_Y]));
+const sfHull = (): SovHull => new SovHull(SF_HULL, (z) => SF_CY.at(z)[1]);
+/** Bomba bölmeleri [ön z, arka z] ve kapağın gövdedeki kenarı. */
+const SF_BAY: [number, number][] = [[8.4, 4.4], [2.3, -2.1]];
+const SF_BE = -49 * SF_D2R;
+/** Kokpitin yan pencereleri: [z0, z1, açı0, açı1] (derece, yandan yukarı). */
+const SF_PANE: [number, number, number, number][] = [
+  [14.46, 14.02, 28, 47], [13.95, 13.5, 28, 47], [13.42, 13.05, 28, 47], [12.97, 12.64, 28, 47],
+  [14.46, 14.02, 52, 71.5], [13.95, 13.5, 52, 71.5], [13.42, 13.05, 52, 71.5],
+  [14.46, 14.02, 74.5, 88.3], [13.95, 13.5, 74.5, 88.3],
+];
+/** Camlı burnun başladığı yer. */
+const SF_NZ = 14.6;
+
+/** Önden görünüşteki (x, Y) noktasının burun yüzeyindeki yeri ve normali. */
+function sfFront(H: SovHull, x: number, Y: number): CruV {
+  const y = Y + SF_Y;
+  let lo = 13.5;
+  let hi = 15.0299;
+  for (let k = 0; k < 40; k++) {
+    const m = (lo + hi) / 2;
+    const c = H.cy(m);
+    if (H.r(m, Math.atan2(y - c, Math.abs(x))) > Math.hypot(x, y - c)) lo = m;
+    else hi = m;
+  }
+  const c = H.cy(lo);
+  return H.v(lo, Math.atan2(y - c, Math.abs(x)), 0, x < 0 ? -1 : 1);
+}
+
+/** Yüzey noktalarından geçen kabarık şerit; w yarı en, off kabarıklık. */
+function sfRib(P: CruV[], w: number, off: number, deep = 0.006): Geo {
+  const at = P.map((q) => ornP(q[0], q[1], q[2]));
+  const n = P.map((q) => ornP(q[3], q[4], q[5]));
+  const rows = at.map((p, i) => {
+    const t = at[Math.min(at.length - 1, i + 1)].clone().sub(at[Math.max(0, i - 1)]);
+    const e = n[i].clone().cross(t).normalize();
+    return ([[-1, -deep], [-0.93, off], [0.93, off], [1, -deep]] as [number, number][]).map(([k, o]) => p.clone().addScaledVector(e, k * w).addScaledVector(n[i], o));
+  });
+  const c = (p: THREE.Vector3) => n[at.reduce((b, q, i) => (q.distanceToSquared(p) < at[b].distanceToSquared(p) ? i : b), 0)];
+  return new HunMesh().grid(rows, c).geo(0.5);
+}
+
+/** Yuvarlak köşeli pencerenin çevresi: (z, açı) düzleminde kapalı çizgi, r köşe yarıçapı (m). */
+function sfPaneLine(H: SovHull, [z0, z1, a0, a1]: [number, number, number, number], r: number, n: number): [number, number][] {
+  const m = H.arc((z0 + z1) / 2, ((a0 + a1) / 2) * SF_D2R);
+  const [A0, A1] = [a0 * SF_D2R, a1 * SF_D2R];
+  const ra = r / m;
+  const out: [number, number][] = [];
+  const corner = (z: number, a: number, q0: number) => {
+    for (const t of ornSteps(n)) {
+      const q = q0 + t * ORN_HALF;
+      out.push([z + r * Math.cos(q), a + ra * Math.sin(q)]);
+    }
+  };
+  corner(z0 - r, A1 - ra, 0);
+  corner(z1 + r, A1 - ra, ORN_HALF);
+  corner(z1 + r, A0 + ra, Math.PI);
+  corner(z0 - r, A0 + ra, Math.PI * 1.5);
+  return out;
+}
+
+/** Gövdenin kabuğu, camlı burun, kokpit pencereleri ve içi, bomba bölmeleri. */
+function sfBody(H: SovHull, tu: boolean): Geo[] {
+  const D = DETAIL > 0;
+  const v = ornP;
+  const out: Geo[] = [];
+  const both = (...g: Geo[]) => out.push(...g, ...g.map(cruMir));
+  const deg = D
+    ? [-90, -81.8, -73.6, -65.4, -57.2, -49, -40, -31, -22, -13, -4, 5, 13, 21, 28, 37.5, 47, 52, 61.75, 71.5, 74.5, 81.3, 88.3, 90]
+    : [-90, -70, -49, -28, -8, 12, 32, 52, 72, 90];
+  const A = deg.map((d) => d * SF_D2R);
+  const nj = A.length - 1;
+  const Z = D
+    ? [SF_NZ, 14.46, 14.24, 14.02, 13.95, 13.72, 13.5, 13.42, 13.235, 13.05, 12.97, 12.64, 12.4, 12, 11.5, 10.9, 10.2, 9.4, 8.4, 7.4, 6.4, 5.4, 4.4, 3.35, 2.3, 1.7, 1.0, 0.3, -0.4, -1.2, -2.1, -2.9, -3.7, -4.5, -5.4, -6.4, -7.4, -8.4, -9.4, -10.4, -11.4, -12.4, -13.2, -14, -14.35, -14.6, -14.8, -14.93, -15.03, -15.1, -15.135, -15.15]
+    : [SF_NZ, 14.2, 13.5, 12.6, 11, 8.4, 4.4, 2.3, 0.3, -2.1, -4.5, -7.4, -10.4, -13, -14.5, -14.95, -15.15];
+  const inBay = (i: number, j: number) => deg[j + 1] <= -48.9 && SF_BAY.some(([a, b]) => Z[i] <= a + 1e-6 && Z[i + 1] >= b - 1e-6);
+  const inPane = (i: number, j: number) => D && SF_PANE.some(([z0, z1, a0, a1]) => Z[i] <= z0 + 1e-6 && Z[i + 1] >= z1 - 1e-6 && deg[j] >= a0 - 1e-6 && deg[j + 1] <= a1 + 1e-6);
+  both(cruGrid(Z.length - 1, nj, (i, j) => H.v(Z[i], A[j]), (i, j) => inBay(i, j) || inPane(i, j)));
+
+  // ---- Camlı burun: küre biçimli cam, dibinde metal halka; çerçeveler önden görünüşten
+  const zg = D ? [SF_NZ, 14.7, 14.8, 14.88, 14.94, 14.98, 15.005, 15.02, 15.028] : [SF_NZ, 14.8, 14.95, 15.02];
+  const ng = D ? 14 : 6;
+  const ga = (j: number) => -ORN_HALF + (Math.PI * j) / ng;
+  both(tag(cruGrid(zg.length - 1, ng, (i, j) => H.v(zg[i], ga(j), -0.004)), 'glass'));
+  const zl = zg[zg.length - 1];
+  both(tag(cruGrid(ng, 1, (j, k) => (k ? [0, H.cy(15.03), D ? 15.026 : 15.03, 0, 0, 1] : H.v(zl, ga(j), -0.004))), 'glass'));
+  const ringA = ornSteps(D ? 40 : 14, 0, Math.PI * 2);
+  const ringAt = (z: number, a: number): CruV => (Math.cos(a) >= 0 ? H.v(z, Math.asin(Math.sin(a))) : H.v(z, Math.asin(Math.sin(a)), 0, -1));
+  out.push(sfRib(ringA.map((a) => ringAt(SF_NZ, a)), 0.056, 0.007));
+  const line = (p: [number, number][], step = 0.07): CruV[] => {
+    const q: CruV[] = [];
+    p.forEach(([x, y], i) => {
+      if (i === 0) { q.push(sfFront(H, x, y)); return; }
+      const [a, b] = p[i - 1];
+      const n = D ? Math.max(1, Math.round(Math.hypot(x - a, y - b) / step)) : 1;
+      for (let k = 1; k <= n; k++) q.push(sfFront(H, a + ((x - a) * k) / n, b + ((y - b) * k) / n));
+    });
+    return q;
+  };
+  const mir = (p: [number, number][]): [number, number][] => p.map(([x, y]): [number, number] => [-x, y]);
+  const ARCH: [number, number][] = [[0.105, -0.735], [0.155, -0.5], [0.195, -0.3], [0.225, -0.12], [0.24, 0], [0.235, 0.1], [0.2, 0.21], [0.13, 0.29], [0.06, 0.32], [0, 0.328]];
+  const LOW: [number, number][] = [[0.22, -0.1], [0.16, -0.04], [0.08, -0.005], [0, 0]];
+  out.push(
+    sfRib(line([...ARCH, ...mir(ARCH).reverse().slice(1)]), 0.022, 0.008), sfRib(line([...LOW, ...mir(LOW).reverse().slice(1)]), 0.027, 0.0095), sfRib(line([[0, 0.325], [0, 0.6]]), 0.026, 0.009),
+    ...[1, -1].flatMap((s) => [sfRib(line([[s * 0.235, 0.165], [s * 0.67, 0.38]], 0.1), 0.018, 0.0065), sfRib(line([[s * 0.225, -0.13], [s * 0.64, -0.363]], 0.1), 0.022, 0.0065)]),
+  );
+
+  // ---- Kokpit pencereleri: köşeleri yuvarlak, kenarı koyu fitilli
+  for (const p of SF_PANE) {
+    const [z0, z1, a0, a1] = [p[0], p[1], p[2] * SF_D2R, p[3] * SF_D2R];
+    if (!D) {
+      both(tag(cruGrid(1, 1, (i, j) => H.v(i ? z1 : z0, j ? a1 : a0, 0.006)), 'glass'));
+      continue;
+    }
+    both(tag(cruGrid(2, 2, (i, j) => H.v(z0 + ((z1 - z0) * i) / 2, a0 + ((a1 - a0) * j) / 2, -0.008)), 'glass'));
+    const L = sfPaneLine(H, p, 0.05, 3);
+    // Köşe dolguları gövdeyle bir düzeyde
+    const fill: Geo[] = [[z0, a1], [z1, a1], [z1, a0], [z0, a0]].map(([z, a], c) => {
+      const arc = L.slice(c * 4, c * 4 + 4);
+      const q = [H.v(z, a), ...arc.map(([zz, aa]) => H.v(zz, aa))];
+      return cruMesh(q, [0, 1, 2, 0, 2, 3, 0, 3, 4]);
+    });
+    both(...fill);
+    // Pervazın iç yüzü
+    const c = H.v((z0 + z1) / 2, (a0 + a1) / 2);
+    both(hunTint(cruGrid(L.length, 1, (i, j) => {
+      const [z, a] = L[i % L.length];
+      const q = H.v(z, a, j ? -0.022 : 0.0004);
+      const n = ornP(c[0] - q[0], c[1] - q[1], c[2] - q[2]).normalize();
+      return [q[0], q[1], q[2], n.x, n.y, n.z];
+    }), 0x2b2e2e, 0.3));
+  }
+  // Kanadın önündeki kare pencereler: sağda z 11,7, solda 10,4
+  for (const [s, z] of [[-1, 11.695], [1, 10.4]]) {
+    const q: [number, number, number, number] = [z + 0.175, z - 0.175, 21, 33.5];
+    const m = (g: number, off: number) => { const L = sfPaneLine(H, [q[0] + g, q[1] - g, q[2] - (g / 1.45) / SF_D2R, q[3] + (g / 1.45) / SF_D2R], 0.05 + g * 0.6, D ? 3 : 1); return new HunMesh().fan(L.map(([zz, a]) => ornP(...H.pt(zz, a, off, s))), ornP(s, 0.5, 0)).geo(1); };
+    if (D) out.push(m(0.075, 0.003));
+    out.push(hunTint(m(0, 0.006), 0x12171b, 2.4));
+  }
+
+  // ---- Bomba bölmeleri: gövdenin yanından menteşeli kapaklar, içi kaburgalı oda, iki yanda raf merdivenleri
+  const nb = deg.filter((d) => d <= -48.9).length - 1;
+  const bombs: Geo[] = [];
+  SF_BAY.forEach(([z0, z1], k) => {
+    const n = D ? 4 : 1;
+    const ang = (j: number) => -ORN_HALF + ((SF_BE + ORN_HALF) * j) / nb;
+    const kap: Geo[] = [cruGrid(n, nb, (i, j) => H.v(z0 - 0.006 + ((z1 - z0 + 0.012) * i) / n, ang(j), 0.005))];
+    if (D) {
+      // İç yüzü: açık renk kaburgalar
+      const nr = 16;
+      const rows: number[] = [];
+      for (let i = 0; i < nr; i++) rows.push(i / nr, (i + 0.12) / nr, (i + 0.13) / nr, (i + 0.99) / nr);
+      rows.push(1);
+      kap.push(cruTint(cruGrid(rows.length - 1, nb, (i, j) => {
+        const q = H.v(z0 - 0.006 + (z1 - z0 + 0.012) * rows[i], ang(j), -0.035);
+        return [q[0], q[1], q[2], -q[3], -q[4], -q[5]];
+      }), (p) => ((((z0 - 0.006 - p.z) / (z0 - z1 - 0.012)) * nr) % 1 < 0.125 ? 0xa3a899 : 0x7f8574), 0.3));
+      const edge = (at: (t: number, o: number) => V3, n2: V3, m: number) => kap.push(hunTint(cruGrid(m, 1, (i, j) => [...at(i / m, j ? -0.035 : 0.005), ...n2]), 0x8f9485, 0.4));
+      edge((t, o) => H.pt(z0 - 0.006, -ORN_HALF + (SF_BE + ORN_HALF) * t, o), [0, 0, 1], nb);
+      edge((t, o) => H.pt(z1 + 0.006, -ORN_HALF + (SF_BE + ORN_HALF) * t, o), [0, 0, -1], nb);
+      edge((t, o) => { const q = H.pt(z0 + (z1 - z0) * t, -ORN_HALF, o); return [0.004, q[1], q[2]]; }, [-1, 0, 0], 1);
+    }
+    const zm = (z0 + z1) / 2;
+    const [a, b] = [ornP(...H.pt(z0, SF_BE)), ornP(...H.pt(z1, SF_BE))];
+    const ax = a.clone().sub(b).normalize();
+    const piv = a.clone().add(b).multiplyScalar(0.5);
+    const name = k ? 'bay2' : 'bay';
+    out.push(...joint(`${name}L`, [piv.x, piv.y, zm], kap, true, [ax.x, ax.y, ax.z]), ...joint(`${name}R`, [-piv.x, piv.y, zm], kap.map(cruMir), true, [ax.x, -ax.y, -ax.z]));
+    const by = (z: number) => H.pt(z, SF_BE, -0.004);
+    const top = k ? 0.62 : 0.78;
+    out.push(...desRoom([z0, z1], (z) => [[by(z)[0], by(z)[1], z], [1.02, 0.1, z], [0.7, top, z], [-0.7, top, z], [-1.02, 0.1, z], [-by(z)[0], by(z)[1], z]], 0.5));
+    for (const [d, z] of [[1, z0], [-1, z1]]) both(cruTint(cruGrid(nb, 1, (i, j) => { const q = H.v(z, ang(i), -0.002); return [q[0], j ? by(z)[1] : q[1], z, 0, 0, -d]; }), 0x3a3f3a, 0.2));
+    if (!D) return;
+    const RACK = 0x8b907d;
+    for (const zc of [zm + 1.0, zm - 1.0]) for (const s of [1, -1]) {
+      for (const dz of [0.36, -0.36]) out.push(cruTint(box(0.045, 1.6, 0.05, s * 0.79, -0.3, zc + dz), RACK, 0.4));
+      for (let q = 0; q < 6; q++) out.push(cruTint(box(0.035, 0.035, 0.72, s * 0.79, -1.0 + q * 0.28, zc), RACK, 0.4));
+      // On iki bomba bölme başına: her rafta üç kat
+      for (const [q, y] of [-0.93, -0.44, 0.05].entries()) {
+        const low = q === 0;
+        const lathe = (p: number[][], seg: number) => new THREE.LatheGeometry(p.map(([r, l]) => new THREE.Vector2(r, l)), seg).rotateX(ORN_HALF).translate(s * 0.46, y, zc);
+        const [C, F] = tu ? [0x565b50, 0x4c5147] : [0x5c5f3c, 0x4f5233];
+        bombs.push(cruTint(lathe(low ? [[0.05, -0.78], [0.1, -0.56], [0.17, -0.28], [0.19, -0.05], [0.19, 0.42], [0.165, 0.6], [0.1, 0.73], [0, 0.79]] : [[0.07, -0.75], [0.19, -0.1], [0.19, 0.45], [0, 0.78]], low ? 16 : 8), C, 0.3));
+        if (low) bombs.push(...[0, 1, 2, 3].map((m) => cruTint(box(0.01, 0.2, 0.3, 0, 0.12, 0).rotateZ(ORN_HALF * m + Math.PI / 4).translate(s * 0.46, y, zc - 0.68), F, 0.2)));
+        if (low) bombs.push(cruTint(lathe([[0.178, 0.5], [0.182, 0.5], [0.19, 0.42], [0.188, 0.42]], 16), tu ? 0x9b9d92 : 0xc9a83a, 0.3));
+        bombs.push(cruTint(box(0.3, 0.05, 0.5, s * 0.63, y + 0.16, zc), RACK, 0.4));
+      }
+    }
+  });
+  if (D) out.push(...joint('bayBombs', [0, -0.4, 3], bombs, false, [0, 0, 0]));
+  if (!D) {
+    out.push(hunTint(new THREE.CircleGeometry(0.72, 14).translate(0, H.cy(SF_NZ), SF_NZ - 0.02), 0x1b2021, 0.4));
+    return out;
+  }
+
+  // ---- Kokpitin içi: astar, arka bölme, döşeme; iki pilot, önde bombacı, nişangâh
+  const zi = Z.filter((z) => z >= 12.4);
+  both(cruTint(cruGrid(zi.length - 1, nj, (i, j) => { const q = H.v(zi[i], A[j], -0.028); return [q[0], q[1], q[2], -q[3], -q[4], -q[5]]; }, inPane), 0x49514a, 0.15));
+  both(cruTint(cruGrid(nj, 1, (j, k) => { const q = H.v(12.4, A[j], -0.028); return k ? [0, H.cy(12.4), 12.4, 0, 0, 1] : [q[0], q[1], 12.4, 0, 0, 1]; }), 0x2c322e, 0.15));
+  const FY = -0.62;
+  out.push(hunTint(new HunMesh().grid([14.45, 14.2, 13.9, 13.4, 12.4].map((z) => [-1, 1].map((s) => v(s * (H.sideX(z, FY) - 0.02), FY, z))), () => v(0, 1, 0)).geo(1), 0x252a27, 0.15));
+  out.push(...ilyCrew(0.55, 0.62, 12.98), ...ilyCrew(-0.55, 0.62, 12.98), ...ilyCrew(0, -0.02, 13.72));
+  const DARKP = 0x1b1e1f;
+  for (const s of [1, -1]) {
+    // Gösterge tablosu, dümen ve kolu
+    out.push(hunTint(box(0.5, 0.3, 0.05, s * 0.6, 0.42, 13.62), DARKP, 0.4), hunTint(new THREE.TorusGeometry(0.13, 0.014, 6, 16, Math.PI * 1.35).rotateZ(-Math.PI * 0.175 + Math.PI).rotateX(0.35).translate(s * 0.55, 0.36, 13.42), DARKP, 0.5), hunTint(rod(v(s * 0.55, 0.35, 13.42), v(s * 0.55, -0.55, 13.5), 0.022, 7), DARKP, 0.5));
+    for (const [x, y] of [[0.46, 0.49], [0.6, 0.49], [0.74, 0.49], [0.46, 0.36], [0.6, 0.36], [0.74, 0.36]]) out.push(hunTint(new THREE.CircleGeometry(0.045, 12).rotateY(Math.PI).translate(s * x, y, 13.592), 0x8d9390, 0.6));
+  }
+  // Nişangâh: ayak, gövde, dürbün; önünde kumanda kutuları
+  out.push(hunTint(hunTube([v(0, -0.6, 14.3), v(0, -0.35, 14.3)], [0.09, 0.075], 14), 0x2a2e2e, 0.4), hunTint(box(0.2, 0.17, 0.3, 0, -0.25, 14.36), DARKP, 0.5), hunTint(hunTube([v(0, -0.16, 14.2), v(0, -0.02, 14.14)], [0.05, 0.045], 12), 0x121415, 0.6), hunTint(hunTube([v(0, -0.3, 14.5), v(0, -0.32, 14.62)], [0.07, 0.06], 14), 0x121415, 0.8),
+    hunTint(box(0.2, 0.34, 0.2, 0.5, -0.42, 14.12), 0x3a403c, 0.3), hunTint(box(0.2, 0.3, 0.22, -0.5, -0.44, 14.12), 0x3a403c, 0.3));
+  return out;
+}
+
+/** Geriye bakan namlu: kökten (z0) ağza (z1); r namlu, r2 kılıf (yoksa düz). */
+function sfGun(x: number, y: number, z0: number, z1: number, r: number, sleeve = 0): Geo[] {
+  const D = DETAIL > 0;
+  const g = [hunTint(hunTube([ornP(x, y, z0), ornP(x, y, z1 + 0.004), ornP(x, y, z1)], [r, r, r * 0.9], D ? 12 : 5), 0x1b1d1e, 0.6)];
+  if (D) g.push(hunTint(new THREE.CircleGeometry(r * 0.6, 10).rotateY(Math.PI).translate(x, y, z1 - 0.0012), 0x020202, 0));
+  if (D && sleeve) g.push(hunTint(hunTube([ornP(x, y, z0), ornP(x, y, z1 + 0.32), ornP(x, y, z1 + 0.3)], [sleeve, sleeve, r], 12), 0x25282a, 0.5));
+  return g;
+}
+
+/**
+ * Uzaktan kumandalı taretler: gövdeye gömülü basık kubbe (kule n: yanca döner) ve arkaya bakan namlular (namlu n: yükselir). Sıra, uçak
+ * tanımındaki taretlerin sırası: üst ön, üst arka, alt ön, alt arka, kuyruk.
+ */
+function sfTurrets(H: SovHull, tu: boolean): Geo[] {
+  const D = DETAIL > 0;
+  const v = ornP;
+  const out: Geo[] = [];
+  const kule = (n: number, up: 1 | -1, z: number, r: number, h: number, len: number, guns: number[], gy: number) => {
+    const c = up > 0 ? H.topY(z, 0) : H.botY(z, 0);
+    const zs = [z + r, z - r];
+    const sink = Math.max(...zs.map((q) => up * (c - (up > 0 ? H.topY(q, r * 0.7) : H.botY(q, r * 0.7))))) + 0.03;
+    const prof: [number, number][] = D
+      ? [[r, -sink], [r, 0.3 * h], [r * 0.985, 0.48 * h], [r * 0.94, 0.68 * h], [r * 0.85, 0.84 * h], [r * 0.7, 0.94 * h], [r * 0.45, 0.99 * h], [0, h]]
+      : [[r, -sink], [r * 0.97, 0.5 * h], [r * 0.7, 0.93 * h], [0, h]];
+    const dome = new THREE.LatheGeometry(prof.map(([a, b]) => new THREE.Vector2(a, up * b)).sort((a, b) => a.y - b.y), D ? 32 : 10).translate(0, c, z);
+    const parts: Geo[] = [dome];
+    const y = c + up * gy;
+    const g: Geo[] = [];
+    for (const x of guns) {
+      const zr = z - Math.sqrt(Math.max(0, r * r - x * x));
+      g.push(...sfGun(x, y, zr + 0.12, z - len, tu ? 0.023 : 0.0165, tu ? 0.031 : 0.028));
+      // Namlunun yarığı: kubbeyi boydan boya kesen koyu oluk
+      if (D) parts.push(hunTint(new HunMesh().grid(ornSteps(10, 0.02, 0.92).map((t) => {
+        const q = t * ORN_HALF;
+        const rr = r * Math.cos(q * 0.98) ** 0.45 + 0.004;
+        const yy = c + up * h * Math.min(1.006, 0.25 + 0.78 * Math.sin(q) ** 0.75);
+        return [-1, 1].map((e) => v(x + e * 0.037, yy, z - Math.sqrt(Math.max(0, rr * rr - (x + e * 0.037) ** 2)))); }), (p) => v(0, up * 0.5, p.z - z)).geo(1), 0x0b0c0c, 0.1));
+    }
+    void g;
+    out.push(...joint(`kule${n}`, [0, c, z], parts, false, [0, 1, 0]), ...joint(`namlu${n}`, [0, y, z - 0.1], g, false, [1, 0, 0], `kule${n}`));
+    // Gövdedeki taban halkası
+    if (D) out.push(hunStrip(...([0.012, 0.055] as [number, number]).map((d) => ornSteps(40, 0, Math.PI * 2).map((a) => {
+      const [x, zz] = [(r + d) * Math.sin(a), z + (r + d) * Math.cos(a)];
+      return v(x, up > 0 ? H.topY(zz, Math.abs(x)) : H.botY(zz, Math.abs(x)), zz);
+    })) as [THREE.Vector3[], THREE.Vector3[]], 0.012, 0.01, () => v(0, up, 0)));
+  };
+  const two = [0.115, -0.115];
+  kule(0, 1, 10.45, 0.52, 0.235, 1.55, tu ? two : [0.07, -0.07, 0.22, -0.22], 0.115);
+  kule(1, 1, -3.72, 0.52, 0.235, 1.2, two, 0.115);
+  kule(2, -1, 9.67, 0.56, 0.24, 1.3, two, 0.12);
+  kule(3, -1, -9.07, 0.52, 0.22, 1.36, two, 0.1);
+
+  // ---- Kuyruk: başlığın arkasında dikey yarıklı dar gövde, iki namlu; altında lamba
+  const [TY, TZ] = [0.94 + SF_Y, -14.86];
+  const drum = (w: number, r: number, c: number, sh: number) => hunTint(new HunMesh().grid([-1, 1].map((s) => ornSteps(D ? 14 : 5, -1.35, 1.35).map((a) => v(s * w, TY + r * Math.sin(a) * 0.95, TZ - r * Math.cos(a)))), (p) => v(0, p.y - TY, p.z - TZ)).geo(1.2), c, sh);
+  const kap: Geo[] = [...drumCap(0.175, 0.3, TY, TZ), drum(0.175, 0.3, 0x6b7073, 0.8)];
+  if (D) for (const x of [0.07, -0.07]) kap.push(hunTint(new HunMesh().grid([-1, 1].map((s) => ornSteps(12, -1.0, 1.0).map((a) => v(x + s * 0.033, TY + 0.302 * Math.sin(a) * 0.95, TZ - 0.302 * Math.cos(a)))), (p) => v(0, p.y - TY, p.z - TZ)).geo(1.2), 0x0b0c0c, 0.1));
+  out.push(...kap);
+  const tg = [0.07, -0.07].flatMap((x) => sfGun(x, TY, TZ - 0.2, TZ - (tu ? 1.0 : 0.95), tu ? 0.023 : 0.0165, tu ? 0.031 : 0.028));
+  if (!tu) tg.push(...sfGun(0, TY + 0.1, TZ - 0.2, TZ - 1.12, 0.019, 0.03));
+  out.push(...joint('kule4', [0, TY, TZ], [], false, [0, 1, 0]), ...joint('namlu4', [0, TY, TZ], tg));
+  return out;
+}
+
+/** Yatık silindirin yan yüzleri (kuyruk tareti). */
+function drumCap(w: number, r: number, y: number, z: number): Geo[] {
+  return [1, -1].map((s) => hunTint(new HunMesh().fan([ornP(s * w, y, z), ...ornSteps(DETAIL ? 14 : 5, -1.35, 1.35).map((a) => ornP(s * w, y + r * Math.sin(a) * 0.95, z - r * Math.cos(a)))], ornP(s, 0, 0)).geo(), 0x6b7073, 0.8));
+}
+
+/** Motor gövdeleri [z, yarı en, üst Y, alt Y, en geniş yerin Y'si]; dış ve iç. Önleri aynı biçimde (iç 49 cm önde, 34 cm aşağıda). */
+const SF_PO = [
+  [7.62, 0.76, 1.03, -0.55, 0.36], [7.45, 0.83, 1.135, -0.64, 0.36], [7.2, 0.87, 1.21, -0.705, 0.36], [6.9, 0.893, 1.243, -0.74, 0.36], [6.5, 0.9, 1.245, -0.78, 0.35], [6.15, 0.898, 1.215, -0.805, 0.34], [5.56, 0.885, 1.145, -0.8, 0.32], [4.97, 0.84, 1.055, -0.735, 0.29],
+  [4.38, 0.73, 0.94, -0.645, 0.25], [3.79, 0.575, 0.81, -0.545, 0.2], [3.28, 0.42, 0.69, -0.42, 0.14], [2.72, 0.2, 0.5, -0.235, 0.12], [2.35, 0.06, 0.3, -0.11, 0.09], [2.2, 0.005, 0.1, 0.04, 0.07],
+];
+const SF_PI = [
+  [8.11, 0.76, 0.69, -0.89, 0.02], [7.94, 0.83, 0.795, -0.98, 0.02], [7.69, 0.87, 0.87, -1.045, 0.02], [7.39, 0.893, 0.903, -1.08, 0.02], [6.99, 0.9, 0.905, -1.12, 0.01], [6.64, 0.898, 0.875, -1.155, 0], [6.05, 0.885, 0.805, -1.185, -0.03], [5.4, 0.88, 0.69, -1.21, -0.07],
+  [4.7, 0.877, 0.555, -1.22, -0.12], [4.0, 0.874, 0.42, -1.215, -0.17], [3.3, 0.87, 0.305, -1.18, -0.22], [2.75, 0.845, 0.215, -1.13, -0.26], [1.9, 0.7, 0.07, -0.99, -0.32], [1.0, 0.4, -0.12, -0.73, -0.38], [0.5, 0.185, -0.28, -0.56, -0.415], [0.2, 0.06, -0.38, -0.475, -0.428], [0.1, 0.005, -0.425, -0.435, -0.43],
+];
+const SF_POD: { x: number; oy: number; lip: number; rows: number[][] }[] = [
+  { x: 9.5, oy: 0.43 + SF_Y, lip: 7.72, rows: SF_PO },
+  { x: 4.355, oy: 0.09 + SF_Y, lip: 8.21, rows: SF_PI },
+];
+const sfPodHull = (rows: number[][]): SovHull => {
+  const cy = new CruTab(rows.map((r) => [r[0], r[4] + SF_Y]));
+  return new SovHull(rows.map(([z, w, t, b, c]) => [z, w, t + SF_Y, b + SF_Y, c + SF_Y, 2, 2]), (z) => cy.at(Math.min(rows[0][0], Math.max(rows[rows.length - 1][0], z)))[1]);
+};
+
+/** Motor gövdesi (sol; sağı aynası): yuvarlak dudak, altta hilal hava girişi, kaporta kapakları, iki yanda türbinin kahverengi çıkışı ve yarıklar. */
+function sfPod(k: number): Geo[] {
+  const D = DETAIL > 0;
+  const { x: X, oy, lip, rows } = SF_POD[k];
+  const Q = sfPodHull(rows);
+  const dz = lip - 7.72;
+  const half: Geo[] = [];
+  const one: Geo[] = [];
+  const v = ornP;
+  // Açılar ağzın merkezinden: aşağıda hilal girişin yarısı (36°)
+  const T = (D ? [-90, -82, -74, -68, -65, -62, -59, -56.5, -55, -54, -48, -40, -30, -18, -6, 7, 20, 33, 46, 58, 69, 80, 90] : [-90, -72, -54, -30, 0, 35, 65, 90]).map((d) => d * SF_D2R);
+  const nj = T.length - 1;
+  const ray = (z: number, t: number) => { const [, w, a, b, wy] = Q.at(z); return cruRay(oy, Math.cos(t), Math.sin(t), w, wy, a - wy, wy - b); };
+  const zh = lip - 0.27;
+  const A = T.map((t, j) => (j === 0 ? -ORN_HALF : j === nj ? ORN_HALF : Math.atan2(oy + ray(zh, t) * Math.sin(t) - Q.cy(zh), ray(zh, t) * Math.cos(t))));
+  const zr = rows.map((r) => r[0]).filter((z) => z < zh - 0.02);
+  const Z = D ? [zh, ...zr] : [zh, ...zr.filter((_, i) => i % 3 === 1), rows[rows.length - 1][0]];
+  half.push(cruGrid(Z.length - 1, nj, (i, j) => Q.v(Z[i], A[j])));
+
+  // ---- Ön: dış yüzden dudağın tepesine, içeri; altta giriş
+  const HOLE = 36 * SF_D2R;
+  const open = (t: number) => { const p = t + ORN_HALF; return p <= 25 * SF_D2R ? 1 : Math.sqrt(Math.max(0, 1 - ((p - 25 * SF_D2R) / (11 * SF_D2R)) ** 2)); };
+  const st = (t: number): [number, number][] => {
+    const r2 = ray(lip - 0.1, t);
+    const face = (r: number): [number, number] => [r, lip - 0.1 * Math.max(0, (r - 0.5) / (r2 - 0.5)) ** 2.2];
+    const p = t + ORN_HALF;
+    const e = THREE.MathUtils.smoothstep(p, HOLE, HOLE + 0.6);
+    const c = p <= HOLE + 1e-6 ? open(t) : 0;
+    const [ro, ri] = [0.67 + 0.13 * c, 0.67 - 0.13 * c];
+    const [qo, qi] = [0.5 + (r2 - 0.5) * 0.68, 0.5 + (r2 - 0.5) * 0.32];
+    const [o, i] = [ro + (qo - ro) * e, ri + (qi - ri) * e];
+    return [[ray(zh, t), zh], [ray(lip - 0.18, t), lip - 0.18], face(r2), face((r2 * 1.2 + o) / 2.2), face(o), face(i), face(0.5), [0.468, lip - 0.007], [0.44, lip - 0.035], [0.428, lip - 0.09], [0.425, lip - 0.16]];
+  };
+  const S = T.map(st);
+  const at = (j: number, i: number) => v(S[j][i][0] * Math.cos(T[j]), oy + S[j][i][0] * Math.sin(T[j]), S[j][i][1]);
+  const m = new HunMesh();
+  const ns = S[0].length - 1;
+  const c0 = v(0, oy, lip - 0.35);
+  for (let i = 0; i < ns; i++) for (let j = 0; j < nj; j++) {
+    if (i === 4 && T[j + 1] <= -ORN_HALF + HOLE + 1e-6) continue;
+    const [a, b, c, d] = [at(j, i), at(j, i + 1), at(j + 1, i + 1), at(j + 1, i)];
+    const mid = a.clone().add(c).multiplyScalar(0.5);
+    m.quad(a, b, c, d, i < 6 ? mid.sub(c0).add(v(0, 0, 0.4)) : v(-mid.x, oy - mid.y, 0.12));
+  }
+  half.push(m.geo(0.9));
+  // Ağzın içi ve dibi
+  const [za, zb] = [lip - 0.16, lip - 0.46];
+  half.push(cruTint(cruGrid(D ? 3 : 1, nj, (i, j) => { const u = i / (D ? 3 : 1); const r = 0.425 + 0.045 * u; return [r * Math.cos(T[j]), oy + r * Math.sin(T[j]), za + (zb - za) * u, -Math.cos(T[j]), -Math.sin(T[j]), 0]; }), sovDeep(zb, za + 0.05, 0x5d6163), 0.2));
+  half.push(cruTint(cruGrid(nj, 1, (j, q) => [q ? 0 : 0.47 * Math.cos(T[j]), q ? oy : oy + 0.47 * Math.sin(T[j]), zb, 0, 0, 1]), 0x101214, 0.1));
+  // Hilal girişin içi
+  const jn = T.filter((t) => t <= -ORN_HALF + HOLE + 1e-6).length - 1;
+  const hz = lip - 0.42;
+  const duct = new HunMesh();
+  for (let j = 0; j < jn; j++) for (const [i, w] of [[4, 1], [5, -1]]) {
+    const back = (q: number) => at(q, i).setZ(hz);
+    const c = at(j, i);
+    duct.quad(c, at(j + 1, i), back(j + 1), back(j), v(-w * (c.x + 0.01), w * (oy - c.y), 0));
+  }
+  half.push(cruTint(duct.geo(1), sovDeep(hz, lip, 0x565a5c), 0.2));
+  const dip = new HunMesh();
+  for (let j = 0; j < jn; j++) dip.quad(at(j, 4).setZ(hz), at(j + 1, 4).setZ(hz), at(j + 1, 5).setZ(hz), at(j, 5).setZ(hz), v(0, 0, 1));
+  half.push(hunTint(dip.geo(), 0x0b0c0d, 0.05));
+  if (D) {
+    const L = [...T.slice(0, jn + 1).map((_, j) => at(j, 4)), ...T.slice(0, jn).map((_, j) => at(j, 5)).reverse()];
+    const loop = [...L, ...L.slice(1, -1).reverse().map((p) => p.clone().setX(-p.x))];
+    one.push(polyTube(loop, 0.011, true));
+    // Ağızda petek ızgara: hilalin ortasında ince dikmeler
+    for (const a of [-90, -78, -102, -66, -114]) one.push(hunTint(rod(v(0.55 * Math.cos(a * SF_D2R), oy + 0.55 * Math.sin(a * SF_D2R), lip - 0.2), v(0.79 * Math.cos(a * SF_D2R), oy + 0.79 * Math.sin(a * SF_D2R), lip - 0.2), 0.008, 5), 0x3b3f40, 0.4));
+  }
+
+  // ---- Kaporta kapakları: hafif açık, arka kenarı basamaklı; aralarında dar boşluk
+  if (D) {
+    const n = 8;
+    for (let i = 0; i < n; i++) {
+      const [a0, a1] = [-ORN_HALF + (Math.PI * i) / n + 0.008, -ORN_HALF + (Math.PI * (i + 1)) / n - 0.008];
+      const [z0, z1] = [6.72 + dz, 6.25 + dz];
+      const off = (z: number) => 0.002 + 0.03 * ((z0 - z) / (z0 - z1)) ** 1.2;
+      const a = (j: number) => a0 + ((a1 - a0) * j) / 3;
+      half.push(cruGrid(3, 3, (r, j) => { const z = z0 + ((z1 - z0) * r) / 3; return Q.v(z, a(j), off(z)); }));
+      half.push(hunTint(cruGrid(3, 1, (j, r) => { const q = Q.v(z1, a(j), r ? -0.004 : off(z1)); return [q[0], q[1], q[2], 0, 0, -1]; }), 0x1b1d1e, 0.2));
+      for (const [s, e] of [[a0, -1], [a1, 1]]) half.push(hunTint(cruGrid(3, 1, (r, w) => { const z = z0 + ((z1 - z0) * r) / 3; const q = Q.v(z, s, w ? -0.004 : off(z)); return [q[0], q[1], q[2], -q[4] * e, q[3] * e, 0]; }), 0x34383a, 0.3));
+    }
+  }
+
+  // ---- Gövdenin iki yanında: türbinin kahverengi çıkışı, arkasında isli oyuk, önünde eğik yarıklar
+  const dy = k ? -0.34 : 0;
+  for (const s of [1, -1]) {
+    const an = (z: number, y: number) => Q.angAt(z + dz, y + dy + SF_Y);
+    const cup = sovBump(Q, s, (t) => [5.7 - 0.62 * t + dz, an(5.7 - 0.62 * t, -0.44)], 0.17, 0.16, (t) => Math.max(0.04, Math.sin(ORN_HALF * Math.min(1, t * 1.25)) ** 0.8), 1, D ? 12 : 4, D ? 10 : 4);
+    one.push(hunTint(cup[0], 0x7b3f26, 0.5), ...cup.slice(1));
+    // Oyuk: kahverengi ağzın arkasında kara, uzun oval
+    const pit = (g: number) => new HunMesh().fan(ornSteps(D ? 24 : 8, 0, Math.PI * 2).slice(0, -1).map((t) => { const z = 4.86 + 0.36 * g * Math.cos(t); return ornP(...Q.pt(z + dz, an(z, -0.4 + 0.13 * g * Math.sin(t)), 0.0035, s)); }), v(s, -0.5, 0)).geo(1);
+    one.push(hunTint(pit(1), 0x14100e, 0.1));
+    if (D) for (let i = 0; i < 7; i++) {
+      const z = 6.2 - i * 0.078;
+      const pt = (t: number, w: number, off: number) => Q.v(z - 0.05 * t + w + dz, an(z, -0.46 - 0.24 * t), off, s);
+      const gr = cruGrid(4, 1, (a, b) => pt(a / 4, b ? -0.02 : 0.012, 0.004));
+      one.push(hunTint(gr, 0x0d0f10, 0.1), sfRib([0, 0.33, 0.66, 1].map((t) => pt(t, 0.02, 0)), 0.013, 0.014, 0.003));
+    }
+  }
+
+  // ---- Pervane göbeği: cıvatalı krom gövde ve kubbe
+  const hy = oy + 0.02;
+  const zp = 7.89 + dz;
+  const hub = (r: [number, number][], c: number, sh: number) => one.push(hunTint(hunTube(r.map(([z]) => v(0, hy, zp + z)), r.map((q) => q[1]), D ? 22 : 8), c, sh));
+  hub([[-0.55, 0.19], [-0.2, 0.17], [-0.12, 0.13]], 0x2b2e30, 0.5);
+  hub([[-0.13, 0.12], [-0.1, 0.165], [0.1, 0.17], [0.13, 0.15]], 0x9ea3a6, 1.5);
+  hub([[0.125, 0.157], [0.14, 0.16], [0.26, 0.156], [0.33, 0.135], [0.38, 0.1], [0.405, 0.055], [0.41, 0.03]], 0xb7bcbf, 1.8);
+  if (D) {
+    hub([[0.405, 0.034], [0.428, 0.034], [0.434, 0.026]], 0x8d9295, 1.2);
+    for (let i = 0; i < 8; i++) { const a = ((i + 0.5) * Math.PI) / 4; one.push(hunTint(new THREE.CylinderGeometry(0.014, 0.014, 0.05, 6).rotateX(ORN_HALF).translate(0.155 * Math.cos(a), hy + 0.155 * Math.sin(a), zp + 0.115), 0x8b9093, 1.2)); }
+  }
+  const g = [...half, ...half.map(cruMir), ...one];
+  for (const q of g) q.translate(X, 0, 0);
+  return [...g, ...g.map(cruMir)];
+}
+
+/** Kanat: hücum ve firar kenarı [x, z], yarı kalınlık oranı. */
+const SF_LE: [number, number][] = [[0, 6.26], [1.55, 6.07], [3.25, 5.89], [5.3, 5.625], [8.65, 5.25], [10.5, 4.975], [13, 4.69], [17, 4.21], [20.5, 3.83], [21.6, 3.7]];
+const SF_TE: [number, number][] = [[0, 0.69], [1.55, 0.69], [3.2, 0.76], [4.6, 0.92], [5.55, 0.955], [8.2, 1.03], [13, 1.16], [17, 1.27], [20.9, 1.375], [21.6, 1.4]];
+const SF_TK: [number, number][] = [[0, 0.096], [1.5, 0.095], [7, 0.087], [12, 0.068], [16, 0.058], [21, 0.05], [21.6, 0.05]];
+const sfC = (x: number) => hunAt(SF_LE, x) - hunAt(SF_TE, x);
+const sfMidY = (x: number) => -0.4 + 0.0685 * x + SF_Y;
+const SF_WING: CruFoil = {
+  mid: (x, u) => {
+    const c = sfC(x);
+    const inc = (4 - 0.1 * x) * SF_D2R;
+    return [x, sfMidY(x) + (0.5 - u) * c * inc + 0.05 * c * (u * (1 - u) - 0.17), hunAt(SF_LE, x) - c * u];
+  },
+  half: (x, u) => hunAt(SF_TK, x) * sfC(x) * ornT(u),
+  th: [0, 1, 0],
+};
+const sfU = (x: number, z: number) => (hunAt(SF_LE, x) - z) / sfC(x);
+
+/** Kanadın bir yüzü (d 1 üst, −1 alt): verilen istasyon ve veter noktalarında. */
+const sfFace = (F: CruFoil, xs: number[], us: (x: number) => number[], d: number): Geo => {
+  const P = (s: number, u: number) => cruFoilPt(F, s, Math.min(1, Math.max(0, u)), d);
+  return cruGrid(xs.length - 1, us(xs[0]).length - 1, (i, j) => {
+    const [x, u] = [xs[i], us(xs[i])[j]];
+    if (u < 1e-5) return [...P(x, 0), 0, 0, 1];
+    const q = cruAt(P, x, Math.min(0.9995, u), [0, d, 0], 1e-3, Math.min(1.5e-4, u * 0.4));
+    return [...P(x, u), q[3], q[4], q[5]];
+  });
+};
+
+function sfWings(H: SovHull): Geo[] {
+  const D = DETAIL > 0;
+  const F = SF_WING;
+  const out: Geo[] = [];
+  const N = <T>(a: T, b: T) => (D ? a : b);
+  const fr = N([0, 0.004, 0.016, 0.045, 0.1, 0.19, 0.31, 0.46, 0.64, 0.82, 1], [0, 0.08, 0.4, 1]);
+  const front = (h: (x: number) => number) => (x: number) => fr.map((q) => q * h(x));
+  const whole = (h: (x: number) => number) => (x: number) => [...front(h)(x), ...N([0.35, 0.7, 1], [1]).map((t) => h(x) + (1 - h(x)) * t)];
+  const span = (xs: number[]) => ({ ps: xs.map((x) => (x - xs[0]) / (xs[xs.length - 1] - xs[0])), a: () => xs[0], b: () => xs[xs.length - 1] });
+  const put = (p: [Geo[], Geo[]], color = 0x5c5f60) => { const [l, r] = ornPair(p, color); out.push(...l, ...r); };
+  const both = (...g: Geo[]) => out.push(...g, ...g.map(cruMir));
+  const uF = (x: number) => sfU(x, 2.75);
+  const uA = (x: number) => sfU(x, 2.07 - 0.009 * (x - 13));
+  const mix = (a: number, b: number) => (x: number) => uF(a) + ((uA(b) - uF(a)) * (x - a)) / (b - a);
+  const [XR, F0, F1, G0, G1, A0, A1] = [1.15, 1.62, 3.42, 5.38, 12.9, 13.0, 20.9];
+  put(ornPiece(F, { ...span(N([XR, 1.4, F0], [XR, F0])), us: whole(uF), ribs: [false, true], inset: 0.004 }));
+  put(ornPiece(F, { ...span(N([F1, 4.0, 4.7, G0], [F1, G0])), us: whole(uF), ribs: [true, true], inset: 0.004 }));
+  put(ornPiece(F, { ...span([G1, A0]), us: whole(mix(G1, A0)), ribs: [true, true], inset: 0.004 }));
+  put(ornPiece(F, { ...span(N([A0, 14.6, 16.2, 17.8, 19.4, A1], [A0, 17, A1])), us: front(uA), back: 'cove' }));
+  // Ucun yuvarlak kenarı
+  const TIP: [number, number][] = [[A1, hunAt(SF_LE, A1)], [21.14, 3.65], [21.33, 3.4], [21.45, 3.08], [21.51, 2.78], [21.525, 2.55], [21.51, 2.28], [21.45, 1.97], [21.33, 1.68], [21.14, 1.47], [A1, hunAt(SF_TE, A1)]];
+  put(sovCap(F, A1, TIP.map(([x, z]): V3 => [x, F.mid(x, Math.min(1, Math.max(0, sfU(A1, z))))[1], z]), whole(uA)(A1)));
+
+  // ---- Fowler flabı: üst sac firar kenarına dek sürer, flap altta oyuğun içinde; açılırken geriye ve aşağı kayar (menteşesi kanadın altında)
+  const flap = (name: string, x0: number, x1: number, n: number) => {
+    const xs = ornSteps(N(n, Math.max(1, Math.round(n / 3))), x0, x1);
+    both(sfFace(F, xs, whole(uF), 1), sfFace(F, xs, front(uF), -1));
+    // Oyuk: ön duvar, tavan (üst sacın altı)
+    const pt = (x: number, u: number, k: number): V3 => { const p = cruFoilPt(F, x, u, k); return [p[0], p[1] - (k > 0 ? 0.012 * (1 - Math.max(0, (u - 0.93) / 0.07)) : 0), p[2]]; };
+    both(hunTint(new HunMesh().grid(xs.map((x) => [ornP(...pt(x, uF(x), -1)), ornP(...pt(x, uF(x), 1))]), () => ornP(0, 0, -1)).grid(xs.map((x) => ornSteps(N(5, 1)).map((t) => ornP(...pt(x, uF(x) + (0.999 - uF(x)) * t, 1)))), () => ornP(0, -1, 0)).geo(0.5), 0x4d524c, 0.2));
+    const ts = N([0, 0.015, 0.05, 0.12, 0.25, 0.45, 0.7, 1], [0, 0.12, 0.5, 1]);
+    const q = xs.map((x, i) => x + (i === 0 ? 0.012 : i === xs.length - 1 ? -0.012 : 0));
+    const lo = (x: number, t: number) => ornP(...cruFoilPt(F, x, uF(x) + 0.005 + (0.99 - uF(x)) * t, -1));
+    const hi = (x: number, t: number) => { const u = uF(x) + 0.005 + (0.99 - uF(x)) * t; return lo(x, t).add(ornP(0, 1.6 * F.half(x, u) * Math.min(1, t / 0.14) ** 0.5, 0)); };
+    const body = new HunMesh().grid(q.map((x) => ts.map((t) => lo(x, t))), () => ornP(0, -1, 0)).grid(q.map((x) => ts.map((t) => hi(x, t))), (p) => ornP(0, 1, p.z > 2.6 ? 0.6 : 0));
+    for (const [x, s] of [[q[0], -1], [q[q.length - 1], 1]]) for (let i = 0; i < ts.length - 1; i++) body.quad(lo(x, ts[i]), lo(x, ts[i + 1]), hi(x, ts[i + 1]), hi(x, ts[i]), ornP(s, 0, 0));
+    const l = [body.geo(0.9)];
+    const p = (x: number) => lo(x, 0.35).add(ornP(0, -1.25, 0));
+    const j = sovTwin(name, p(x0), p(x1), l, l.map(cruMir));
+    for (const e of j) (e.userData.joint as JointTag).k = 0.8;
+    out.push(...j);
+  };
+  flap('flap', F0, F1, 4);
+  flap('flapD', G0, G1, 9);
+
+  // ---- Kanatçık ve menteşe ayakları
+  const aus = (x: number) => ornSteps(N(5, 1)).map((t) => uA(x) + 0.004 + (0.996 - uA(x)) * t);
+  const ax = N([A0 + 0.006, 14.6, 16.2, 17.8, 19.4, A1 - 0.006], [A0, 17, A1]);
+  const ail = ornPair(ornPiece(F, { ...span(ax), us: aus, nose: true, ribs: [true, true] }), 0x7d8082, 0.4);
+  const hp = (x: number) => ornV(F.mid(x, uA(x)));
+  out.push(...sovTwin('aileron', hp(A0), hp(A1), ail[0], ail[1]));
+  if (D) for (const x of [13.4, 13.8, 15.2, 17.15, 19.0, 20.4]) {
+    const y = cruFoilPt(F, x, uA(x) - 0.03, -1)[1];
+    both(hunTint(hexa([[x - 0.02, y + 0.03, 2.3], [x + 0.02, y + 0.03, 2.3], [x + 0.02, y + 0.03, 1.98], [x - 0.02, y + 0.03, 1.98], [x - 0.02, y - 0.012, 2.28], [x + 0.02, y - 0.012, 2.28], [x + 0.02, y - 0.05, 2.02], [x - 0.02, y - 0.05, 2.02]]), 0x4a4e50, 0.5));
+  }
+  if (D) both(...sovFillet(H, F, 1.44, 0.985, (u) => 0.06 + 0.22 * THREE.MathUtils.smoothstep(u, 0.35, 1)));
+  return out;
+}
+
+/** Dikey kuyruk [y, z]: sırttan başlayan uzun hücum kenarı; firar kenarı dümende. */
+const SF_FLE: [number, number][] = ([[1.0, -3.6], [1.27, -5.13], [1.39, -5.6], [1.57, -6.27], [1.77, -6.93], [2.0, -7.6], [2.29, -8.27], [2.67, -8.93], [2.9, -9.27], [3.19, -9.6], [3.57, -9.93], [4.03, -10.27], [4.43, -10.47], [4.93, -10.67], [5.37, -10.83], [5.68, -11.0]] as [number, number][]).map(([y, z]) => [y + SF_Y, z]);
+const SF_FTE: [number, number][] = ([[1.0, -14.63], [2.23, -14.35], [2.77, -14.2], [3.57, -14.0], [4.3, -13.8], [4.97, -13.6], [5.4, -13.43], [5.68, -13.27]] as [number, number][]).map(([y, z]) => [y + SF_Y, z]);
+const SF_FT: [number, number][] = ([[1.0, 0.25], [1.4, 0.25], [2, 0.235], [3, 0.2], [4.5, 0.155], [5.7, 0.115]] as [number, number][]).map(([y, t]) => [y + SF_Y, t]);
+const SF_FIN: CruFoil = {
+  mid: (y, u) => { const [a, b] = [hunAt(SF_FLE, y), hunAt(SF_FTE, y)]; return [0, y, a + (b - a) * u]; },
+  half: (y, u) => hunAt(SF_FT, y) * ornT(u),
+  th: [1, 0, 0],
+};
+const sfFinU = (y: number, z: number) => { const [a, b] = [hunAt(SF_FLE, y), hunAt(SF_FTE, y)]; return (a - z) / (a - b); };
+/** Yatay kuyruk. */
+const SF_TLE: [number, number][] = [[0.1, -10.31], [0.85, -10.5], [3.5, -11.16], [5.9, -11.71]];
+const SF_TTE: [number, number][] = [[0.1, -13.81], [0.7, -13.75], [3.5, -13.47], [5.9, -13.27]];
+const SF_TAIL: CruFoil = {
+  mid: (x, u) => { const [a, b] = [hunAt(SF_TLE, x), hunAt(SF_TTE, x)]; return [x, 1.06 + 0.011 * x + SF_Y, a + (b - a) * u]; },
+  half: (x, u) => 0.052 * (hunAt(SF_TLE, x) - hunAt(SF_TTE, x)) * ornT(u),
+  th: [0, 1, 0],
+};
+const sfTailU = (x: number, z: number) => { const [a, b] = [hunAt(SF_TLE, x), hunAt(SF_TTE, x)]; return (a - z) / (a - b); };
+
+function sfEmpennage(H: SovHull): Geo[] {
+  const D = DETAIL > 0;
+  const v = ornP;
+  const out: Geo[] = [];
+  const N = <T>(a: T, b: T) => (D ? a : b);
+  const fr = N([0, 0.004, 0.016, 0.045, 0.1, 0.19, 0.32, 0.5, 0.74, 1], [0, 0.08, 0.4, 1]);
+  const front = (h: (y: number) => number) => (y: number) => fr.map((q) => q * h(y));
+  const whole = (h: (y: number) => number) => (y: number) => [...front(h)(y), ...N([0.35, 0.7, 1], [1]).map((t) => h(y) + (1 - h(y)) * t)];
+  const span = (ys: number[]) => ({ ps: ys.map((y) => (y - ys[0]) / (ys[ys.length - 1] - ys[0])), a: () => ys[0], b: () => ys[ys.length - 1] });
+  const col = (g: [Geo[], Geo[]], color = 0x5c5f60) => [...g[0], ...g[1].map((q) => hunTint(q, color, 0.2))];
+  const both = (...g: Geo[]) => out.push(...g, ...g.map(cruMir));
+
+  // ---- Dikey kuyruk: arkası z −12,35'te düz biter, dümenle arasında geniş koyu yarık
+  const [Y0, Y1] = [2.2 + SF_Y, 5.67 + SF_Y];
+  const uH = (y: number) => sfFinU(y, -12.35);
+  const nz = (y: number) => -13.0 + (0.23 * (y - SF_Y - 2.6)) / 3;
+  const uR = (y: number) => sfFinU(y, nz(y));
+  const Yl = N([1.02, 1.12, 1.27, 1.42, 1.6, 1.8, 2.0, 2.2], [1.02, 1.4, 1.8, 2.2]).map((y) => y + SF_Y);
+  const Yu = N([2.2, 2.45, 2.7, 3.0, 3.4, 3.9, 4.5, 5.1, 5.67], [2.2, 2.9, 4.0, 5.67]).map((y) => y + SF_Y);
+  out.push(...col(ornPiece(SF_FIN, { ...span(Yl), us: front(uH), back: 'flat' })), ...col(ornPiece(SF_FIN, { ...span(Yu), us: front(uH), back: 'flat' })));
+  const core = (d: number) => cruGrid(N(8, 1), 1, (i, j) => { const y = Y0 + ((Y1 - Y0) * i) / N(8, 1); const u = j ? uR(y) + 0.02 : uH(y) - 0.005; const p = SF_FIN.mid(y, u); return [d * 0.45 * SF_FIN.half(y, u), y, p[2], d, 0, 0]; });
+  out.push(hunTint(core(1), 0x2f3334, 0.2), hunTint(core(-1), 0x2f3334, 0.2));
+  const top: V3[] = ([[-11.0, 5.67], [-11.2, 5.91], [-11.43, 6.1], [-11.73, 6.23], [-12.1, 6.32], [-12.47, 6.25], [-12.8, 6.1], [-13.07, 5.9], [-13.27, 5.67]] as [number, number][]).map(([z, y]) => [0, y + SF_Y, z]);
+  out.push(...col(sovCap(SF_FIN, Y1, top, whole(uR)(Y1))));
+  const rib = (y: number) => ornSteps(N(4, 1)).map((t) => uR(y) + (0.996 - uR(y)) * t);
+  const [m, n] = [ornV(SF_FIN.mid(Y0, uR(Y0))), ornV(SF_FIN.mid(Y1, uR(Y1)))];
+  const ax = n.clone().sub(m).normalize();
+  const yr = N([2.25, 2.8, 3.4, 4.0, 4.6, 5.2, 5.655], [2.25, 3.9, 5.655]).map((y) => y + SF_Y);
+  out.push(...joint('rudder', [m.x, m.y, m.z], col(ornPiece(SF_FIN, { ...span(yr), us: rib, nose: true, ribs: [true, true] }), 0x7d8082), true, [ax.x, ax.y, ax.z]));
+  if (D) for (const y of [2.66, 4.3]) out.push(hunTint(box(0.16, 0.07, 0.75, 0, y + SF_Y, -12.62), 0x9a9ea0, 0.7));
+  finSink.push({ x: 0, yTop: 6.3 + SF_Y, yRoot: 1.4 + SF_Y, zTop: -12.1, zMid: -11.2, chordMid: 3.6 });
+
+  // ---- Yatay kuyruk
+  const uE = (x: number) => sfTailU(x, -12.46);
+  const [E0, E1, XT] = [0.77, 5.73, 5.9];
+  const pair = (p: [Geo[], Geo[]], c = 0x5c5f60) => { const [l, r] = ornPair(p, c); out.push(...l, ...r); };
+  pair(ornPiece(SF_TAIL, { ...span(N([0.1, 0.45, E0], [0.1, E0])), us: whole(uE), ribs: [false, true], inset: 0.004 }));
+  pair(ornPiece(SF_TAIL, { ...span(N([E0, 1.8, 2.9, 4.0, 5.0, E1], [E0, 3.2, E1])), us: front(uE), back: 'cove' }));
+  pair(ornPiece(SF_TAIL, { ...span([E1, XT]), us: whole(uE), ribs: [true, false], inset: 0.004 }));
+  const ty = (x: number) => 1.06 + 0.011 * x + SF_Y;
+  pair(sovCap(SF_TAIL, XT, ([[5.9, -11.71], [6.18, -11.84], [6.37, -12.05], [6.47, -12.3], [6.5, -12.55], [6.46, -12.82], [6.33, -13.05], [6.14, -13.2], [5.9, -13.27]] as [number, number][]).map(([x, z]): V3 => [x, ty(x), z]), whole(uE)(XT)));
+  const ex = N([E0 + 0.006, 1.8, 2.9, 4.0, 5.0, E1 - 0.006], [E0, 3.2, E1]);
+  const el = ornPair(ornPiece(SF_TAIL, { ...span(ex), us: (x) => ornSteps(N(5, 1)).map((t) => uE(x) + 0.006 + (0.996 - uE(x) - 0.006) * t), nose: true, ribs: [true, true] }), 0x7d8082, 0.4);
+  out.push(...sovTwin('elevator', v(E0, ty(E0), -12.46), v(E1, ty(E1), -12.46), el[0], el[1]));
+  if (D) both(...sovFillet(H, SF_TAIL, 0.36, 0.985, (u) => 0.05 + 0.1 * THREE.MathUtils.smoothstep(u, 0.1, 0.7)));
+
+  // ---- Kuyruk nişancısının kabini: dümenin altında, yanda ikişer pencere, arkada düz büyük cam
+  const zs = D ? [-12.18, -12.36, -13.0, -13.55, -13.95, -13.99, -14.4, -14.5] : [-12.2, -13.55, -14.4, -14.5];
+  const roof = (z: number) => 2.2 - 0.028 * (-12.35 - z) + SF_Y;
+  const sec = (z: number): V3[] => {
+    const w = z > -12.3 ? 0.2 : 0.232;
+    const r = roof(z) - (z > -12.3 ? 0.02 : 0);
+    const f = H.topY(z, w + 0.03) - 0.02;
+    return ([[w + 0.03, f], [w + 0.004, f + 0.1], [w, 1.53 + SF_Y], [w, 1.98 + SF_Y], [w - 0.008, r - 0.075], [w - 0.035, r - 0.028], [w - 0.085, r], [0, r + 0.006]] as [number, number][]).map(([x, y]) => [x, y, z]);
+  };
+  const S = zs.map(sec);
+  const cab = new HunMesh();
+  const pane: Geo[] = [];
+  for (let i = 0; i < zs.length - 1; i++) for (let k = 0; k < 7; k++) {
+    const q = [S[i][k], S[i + 1][k], S[i + 1][k + 1], S[i][k + 1]].map((p) => v(...p));
+    if (D && k === 2 && ((zs[i] === -13.55) || zs[i] === -13.99)) {
+      const c = q.map((p) => p.clone().setX(p.x - 0.008)) as [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3];
+      pane.push(tag(new HunMesh().quad(...c, v(1, 0, 0)).geo(), 'glass'));
+      continue;
+    }
+    cab.quad(q[0], q[1], q[2], q[3], v(1, k > 4 ? 2 : 0.1, zs[i] > -12.3 ? 1 : 0));
+  }
+  both(cab.geo(0.8), ...pane);
+  // Arka yüz: çerçeve ve cam
+  const zE = zs[zs.length - 1];
+  const E = S[S.length - 1];
+  const G: [number, number][] = [[0.185, 1.47 + SF_Y], [0.185, 1.98 + SF_Y], [0.17, 2.02 + SF_Y], [0, 2.02 + SF_Y]];
+  const back = new HunMesh();
+  const p3 = (q: readonly number[]) => v(q[0], q[1], zE);
+  const g3 = G.map((q) => v(q[0], q[1], zE));
+  back.quad(p3(E[2]), p3(E[3]), g3[1], g3[0], v(0, 0, -1)).quad(p3(E[3]), p3(E[4]), g3[2], g3[1], v(0, 0, -1)).quad(p3(E[4]), p3(E[5]), g3[2], g3[2], v(0, 0, -1)).quad(p3(E[5]), p3(E[6]), g3[3], g3[2], v(0, 0, -1)).tri(p3(E[6]), p3(E[7]), g3[3], v(0, 0, -1));
+  back.quad(p3(E[1]), p3(E[2]), g3[0], v(0, 1.47 + SF_Y, zE), v(0, 0, -1)).quad(p3(E[0]), p3(E[1]), v(0, 1.47 + SF_Y, zE), v(0, 1.0 + SF_Y, zE), v(0, 0, -1));
+  both(back.geo(0.4), tag(new HunMesh().quad(...([g3[0], g3[1], v(0, 1.98 + SF_Y, zE), v(0, 1.47 + SF_Y, zE)].map((p) => p.clone().setZ(zE + 0.012)) as [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3]), v(0, 0, -1)).quad(...([g3[1], g3[2], g3[3], v(0, 1.98 + SF_Y, zE)].map((p) => p.clone().setZ(zE + 0.012)) as [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3]), v(0, 0, -1)).geo(), 'glass'));
+  if (D) {
+    out.push(hunTint(new THREE.CircleGeometry(0.035, 16).rotateY(Math.PI).translate(0, 2.095 + SF_Y, zE - 0.002), 0x14181a, 1.5));
+    // İçi: koyu astar, arkaya bakan nişancı, nişangâh
+    out.push(...ilyCrew(0, 1.44 + SF_Y, -13.62, true), hunTint(box(0.4, 0.9, 0.02, 0, 1.65 + SF_Y, -13.02), 0x242827, 0.2), hunTint(rod(v(0, 1.42 + SF_Y, -14.2), v(0, 1.72 + SF_Y, -14.2), 0.025, 8), 0x181a1b, 0.5), hunTint(box(0.14, 0.12, 0.16, 0, 1.76 + SF_Y, -14.22), 0x181a1b, 0.6));
+    both(hunTint(new HunMesh().quad(v(0.222, 1.2 + SF_Y, -13.03), v(0.222, 1.2 + SF_Y, -14.45), v(0.222, 1.53 + SF_Y, -14.45), v(0.222, 1.53 + SF_Y, -13.03), v(-1, 0, 0)).quad(v(0.222, 1.98 + SF_Y, -13.03), v(0.222, 1.98 + SF_Y, -14.45), v(0.19, 2.12 + SF_Y, -14.45), v(0.19, 2.12 + SF_Y, -13.03), v(-1, 0, 0)).geo(), 0x3a403c, 0.15));
+  }
+  return out;
+}
+
+/** Gözetleme kubbeleri, radar kubbesi, antenler, pitotlar, kuyruk tamponu. */
+function sfSmall(H: SovHull): Geo[] {
+  const D = DETAIL > 0;
+  const v = ornP;
+  const out: Geo[] = [];
+  const dome = (p: THREE.Vector3, n: THREE.Vector3, r: number, h: number): Geo => new THREE.SphereGeometry(1, D ? 22 : 8, D ? 9 : 3, 0, Math.PI * 2, 0, ORN_HALF).scale(r, h, r).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(v(0, 1, 0), n)).translate(p.x, p.y, p.z);
+  const collar = (p: THREE.Vector3, n: THREE.Vector3, r: number, w: number, t = 0.03): Geo => new THREE.LatheGeometry([[r + w, -0.12], [r + w, 0], [r + w - 0.02, t], [r - 0.01, t], [r - 0.015, -0.02]].map(([a, b]) => new THREE.Vector2(a, b)), D ? 28 : 8).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(v(0, 1, 0), n)).translate(p.x, p.y, p.z);
+  // ---- Bölmelerin arasında radar kubbesi (AN/APQ-13)
+  const yb = H.botY(3.18, 0);
+  out.push(hunTint(dome(v(0, yb + 0.1, 3.18), v(0, -1, 0), 0.4, 0.5), 0x3a3c3b, 0.7), collar(v(0, yb + 0.035, 3.18), v(0, -1, 0), 0.4, 0.035, 0.02));
+  // ---- Yanlarda nişancı kabarcıkları, üstte iki kubbe
+  for (const s of [1, -1]) {
+    const q = H.on(-2.78, -0.1 + SF_Y, 0, s);
+    const [p, n] = [v(q[0], q[1], q[2]), v(q[3], q[4], q[5])];
+    out.push(tag(dome(p, n, 0.31, 0.24), 'glass'), collar(p, n, 0.31, 0.06, 0.018));
+    if (D) out.push(hunTint(new THREE.CircleGeometry(0.31, 22).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(v(0, 0, 1), n)).translate(p.x, p.y, p.z).translate(n.x * 0.006, n.y * 0.006, n.z * 0.006), 0x15191a, 0.2), hunTint(rod(p.clone(), p.clone().addScaledVector(n, 0.1), 0.05, 10), 0x2c3031, 0.5), hunTint(box(0.09, 0.1, 0.15, p.x + n.x * 0.13, p.y + n.y * 0.13, p.z), 0x3b4042, 0.8));
+  }
+  for (const [z, r, h] of [[-2.3, 0.3, 0.25], [8.55, 0.28, 0.17]]) {
+    const y = H.topY(z, 0);
+    out.push(tag(dome(v(0, y + 0.02, z), v(0, 1, 0), r, h), 'glass'), collar(v(0, y - 0.005, z), v(0, 1, 0), r, 0.045, 0.03));
+    if (D) out.push(hunTint(new THREE.CircleGeometry(r, 20).rotateX(-ORN_HALF).translate(0, y + 0.012, z), 0x1a1e1f, 0.2), hunTint(box(0.1, 0.1, 0.12, 0, y + 0.08, z), 0x3b4042, 0.7));
+  }
+  // ---- Sırtta yön bulucunun kara damlası, kamçı anten
+  const yt = H.topY(7.67, 0);
+  out.push(hunTint(rod(v(0, yt - 0.02, 7.67), v(0, yt + 0.22, 7.67), 0.035, D ? 10 : 5), 0x2a2d2e, 0.5), hunTint(sovDrop([[8.0, 0, yt + 0.28, 0.01], [7.93, 0, yt + 0.28, 0.06], [7.8, 0, yt + 0.28, 0.095], [7.65, 0, yt + 0.28, 0.1], [7.45, 0, yt + 0.28, 0.07], [7.25, 0, yt + 0.28, 0.01]], 16), 0x1c1e1f, 0.7));
+  const ym = H.topY(6.1, 0);
+  const wire = (a: THREE.Vector3, b: THREE.Vector3) => out.push(tag(rod(a, b, 0.006, 3), 'dark'));
+  out.push(hunTint(hunTube([v(0, ym - 0.02, 6.1), v(0, ym + 0.12, 6.09), v(0, ym + 0.14, 6.09), v(0, ym + 1.25, 6.02)], [0.035, 0.026, 0.014, 0.006], D ? 8 : 4), 0x3a3e3f, 0.6));
+  if (!D) return out;
+  wire(v(0, ym + 1.1, 6.03), v(0, 6.3 + SF_Y, -11.95));
+  wire(v(-6.45, 1.15 + SF_Y, -12.5), v(-4.36, -0.42 + SF_Y, 0.13));
+  // ---- Burun yanlarında pitot, altta bombacınınki; sırtta tutamaklar
+  for (const s of [1, -1]) {
+    const q = H.on(12.2, 0.3 + SF_Y, 0, s);
+    const [p, n] = [v(q[0], q[1], q[2]), v(q[3], q[4], q[5])];
+    const e = p.clone().addScaledVector(n, 0.17);
+    out.push(hunTint(rod(p.clone().addScaledVector(n, -0.02), e, 0.013, 8), 0x9a9ea0, 0.8), hunTint(hunTube([e.clone().add(v(0, 0, -0.08)), e.clone().add(v(0, 0, 0.17)), e.clone().add(v(0, 0, 0.18))], [0.016, 0.014, 0.007], 9), 0xa3a7a9, 0.9));
+  }
+  const yn = H.botY(13.95, 0.05);
+  out.push(hunTint(polyTube([v(0.05, yn + 0.02, 13.9), v(0.05, yn - 0.13, 14.0), v(0.05, yn - 0.17, 14.07), v(0.05, yn - 0.17, 14.27)], 0.012), 0x6d7274, 0.7), hunTint(polyTube([v(0.05, yn - 0.13, 14.0), v(-0.02, yn - 0.15, 14.05), v(-0.02, yn - 0.15, 14.22)], 0.01), 0x6d7274, 0.7));
+  for (const z of [12.75, 11.75]) out.push(hunTint(polyTube([-0.16, -0.13, 0.13, 0.16].map((x, i) => v(x, H.topY(z, x) + (i % 3 ? 0.055 : -0.005), z)), 0.009), 0x7d8284, 0.7));
+  // ---- Kuyruk tamponu: iki ayak, alttaki pabuç; kuyrukta lamba
+  const yk = H.botY(-11.4, 0);
+  for (const s of [1, -1]) out.push(hunTint(hunTube([v(s * 0.1, yk + 0.05, -11.35), v(s * 0.05, -0.5 + SF_Y, -11.87)], [0.035, 0.03], 9), 0x8d9294, 0.7), hunTint(rod(v(s * 0.06, H.botY(-12.05, 0) + 0.04, -12.05), v(s * 0.04, -0.5 + SF_Y, -11.9), 0.022, 8), 0x767b7d, 0.6));
+  out.push(hunTint(new THREE.CapsuleGeometry(0.05, 0.2, 4, 10).rotateX(ORN_HALF).scale(1.5, 0.7, 1).translate(0, -0.55 + SF_Y, -11.92), 0x4c5052, 0.7));
+  const yl = H.botY(-14.86, 0);
+  out.push(hunTint(new THREE.SphereGeometry(0.055, 14, 8).translate(0, yl + 0.02, -14.9), 0xb9bdb8, 1.8));
+  return out;
+}
+
+/** B-29 ve Tu-4 (tu): aynı hücre; silahlar, motor adı ve işaretler ayrı. */
+function superfort(tu: boolean): ModelDef {
+  if (DETAIL) RES = 1.4;
+  const H = sfHull();
+  return {
+    solids: [...sfBody(H, tu), ...sfPod(0), ...sfPod(1), ...sfWings(H), ...sfEmpennage(H), ...sfTurrets(H, tu), ...sfSmall(H)],
+    props: SF_POD.slice().reverse().flatMap((p) => [1, -1].map((s) => ({ z: p.lip + 0.17, x: s * p.x, y: p.oy + 0.02, r: 2.53, blades: 4 }))),
+    markZ: tu ? -4.45 : -5.6,
+    markR: tu ? 0.7 : 0.62,
+    markY: undefined,
+    wingMark: [15.97, 0.78],
+    wingMarkZ: 2.95,
+    ownPitot: true,
+    ownMast: true,
+    flushGuns: true,
+    lights: [
+      { p: [21.45, 1.09 + SF_Y, 2.95], kind: 'red' },
+      { p: [-21.45, 1.09 + SF_Y, 2.95], kind: 'green' },
+      { p: [0, 0.4 + SF_Y, -14.92], kind: 'white' },
+      { p: [7.2, sfMidY(7.2) - 0.1, 5.32], kind: 'landing' },
+    ],
+    emitters: SF_POD.slice().reverse().flatMap((p, i) => [1, -1].map((s): V3 => [s * p.x, (i ? -0.4 : -0.74) + SF_Y, i ? 4.9 : 5.4])),
+    soot: [],
+  };
+}
+// <<< b29yeni
 
 /**
  * F4F-4'ün Grumman takımı (çizim ve fotoğraflardan): bacak tekerin iç yanından gövdenin yanına, teker yuvasının üstüne
