@@ -88,32 +88,39 @@ export function loadMapParallel(id: string, size: number): Promise<boolean> {
   const fromStore = async (): Promise<boolean> => {
     if (!stored().includes(key)) return false;
     const w = open();
-    const r = await ask(w, { op: 'load', id, size, key });
+    const ok = await new Promise<boolean>((resolve) => {
+      w.onmessage = (e: MessageEvent<MapReply>) => {
+        if (stopped) return;
+        if ('part' in e.data) take(e.data.part);
+        else resolve('loaded' in e.data && e.data.loaded);
+      };
+      w.onerror = () => resolve(false);
+      w.postMessage({ op: 'load', id, size, key } satisfies MapJob);
+    });
     close(w);
-    if (stopped || !('part' in r) || !r.part) {
-      if (!stopped) setStored(stored().filter((k) => k !== key));
-      return false;
-    }
-    take(r.part);
-    return true;
+    if (!ok && !stopped) setStored(stored().filter((k) => k !== key));
+    return ok && !stopped;
   };
 
   const make = async (): Promise<void> => {
-    const n = Math.max(2, Math.min(8, navigator.hardwareConcurrency || 4));
+    // Belleği az telefonda (en çok 2 GB) dört işçi: her işçi ~10 MB tutar, tepe değer sekmeyi kapattırmasın
+    const few = ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 2;
+    const n = Math.max(2, Math.min(few ? 4 : 8, navigator.hardwareConcurrency || 4));
     let row = 0;
-    // Sıradaki dilim: başta büyük, sona doğru küçük; son dilimler yavaş çekirdeğe düşse de öbürleri uzun beklemez
+    // Sıradaki dilim: başta büyük, sona doğru küçük; son dilimler yavaş çekirdeğe düşse de öbürleri uzun beklemez. En çok
+    // 48 satır (~2 MB): sekiz işçinin elindekiler zayıf telefonun belleğini zorlamasın
     const next = (): MapJob | null => {
       const left = TERRAIN_W - row;
       if (left <= 0) return null;
       const j0 = row;
-      row += Math.min(left, Math.max(24, Math.ceil(left / (2 * n))));
+      row += Math.min(left, Math.max(24, Math.min(48, Math.ceil(left / (2 * n)))));
       return { op: 'make', id, size, j0, j1: row, keep: key };
     };
     const list = Array.from({ length: n }, open);
     await Promise.all(list.map(async (w) => {
       for (let job = next(); job && !stopped; job = next()) {
         const r = await ask(w, job);
-        if (!stopped && 'part' in r && r.part) take(r.part);
+        if (!stopped && 'part' in r) take(r.part);
       }
     }));
     if (!stopped) void keep(list);

@@ -21,8 +21,6 @@ const EARTH_R_EFF = 8.5e6;
 
 /** Izgara yükseklikleri (m), satır = z, sütun = x. */
 export const heights = new Float32Array(TERRAIN_W * TERRAIN_W);
-/** Düzenlenmemiş arazi (yeni oyun ya da kayıt yüklenince düzleştirmeler geri alınır). */
-const pristine = new Float32Array(TERRAIN_W * TERRAIN_W);
 
 /** Yüklü harita (kimlik, büyüklük, ikisinin anahtarı); sürüm her yeni haritada artar (render katmanı her şeyi yeniden kurar). */
 export const terrainMap = { id: '', size: MAP_BASE, key: '', version: 0 };
@@ -39,7 +37,6 @@ function generate(def: MapDef, size: number): void {
 
 /** Üretilen araziyi yüklü harita yap. */
 function finish(def: MapDef, size: number): void {
-  pristine.set(heights);
   setPillars(def.pillars ? def.pillars(size) : []);
   edited = [];
   terrainEdits.dirty.length = 0;
@@ -81,8 +78,36 @@ export const terrainEdits = {
   dirty: [] as { i0: number; j0: number; i1: number; j1: number }[],
 };
 
-/** Bu oyunda düzenlenen bölgeler. */
-let edited: { i0: number; j0: number; i1: number; j1: number }[] = [];
+/** Izgarada bir dikdörtgen (uçları dahil; haritanın dışında kalan boştur). */
+interface Rect { i0: number; j0: number; i1: number; j1: number }
+
+/**
+ * Bu oyunda düzenlenen bölgeler, sırasıyla; old: düzenlemeden önceki yükseklikler (yeni oyun ya da kayıt yüklenince geri alınır).
+ * Eskiden bütün arazinin düzenlenmemiş bir kopyası (17 MB) duruyordu: zayıf telefonda sekme bellekten kapanabiliyor.
+ */
+let edited: (Rect & { old: Float32Array })[] = [];
+
+/** Bölgenin şimdiki yükseklikleri (kopya). */
+function copyRect(r: Rect): Float32Array {
+  const w = r.i1 - r.i0 + 1;
+  if (w <= 0 || r.j1 < r.j0) return new Float32Array(0);
+  const v = new Float32Array(w * (r.j1 - r.j0 + 1));
+  for (let j = r.j0; j <= r.j1; j++) v.set(heights.subarray(j * TERRAIN_W + r.i0, j * TERRAIN_W + r.i0 + w), (j - r.j0) * w);
+  return v;
+}
+
+/** Bölgeye yükseklikleri yaz. */
+function putRect(r: Rect, v: Float32Array): void {
+  const w = r.i1 - r.i0 + 1;
+  if (w <= 0) return;
+  for (let j = r.j0; j <= r.j1; j++) heights.set(v.subarray((j - r.j0) * w, (j - r.j0 + 1) * w), j * TERRAIN_W + r.i0);
+}
+
+/** Düzenlemeleri sondan başa geri al (üst üste binenler ancak bu sırayla ilk hâline döner). */
+function undoEdits(): void {
+  for (let n = edited.length - 1; n >= 0; n--) putRect(edited[n], edited[n].old);
+  edited = [];
+}
 
 // İlk harita (taban büyüklükte). Tarayıcıda açılışta işçilerde üretilir (render/mapLoad.ts; ana iş parçacığı
 // kilitlenmesin); başsız simülasyonda (Node) modül yüklenirken burada.
@@ -91,50 +116,32 @@ if (typeof document === 'undefined' && !('WorkerGlobalScope' in globalThis)) gen
 /** Tüm inşaat düzleştirmelerini geri al (her yeni dünya temiz araziyle başlar). */
 export function resetTerrainEdits(): void {
   if (!edited.length) return;
-  for (const r of edited) {
-    for (let j = r.j0; j <= r.j1; j++) {
-      const a = j * TERRAIN_W + r.i0;
-      heights.set(pristine.subarray(a, a + (r.i1 - r.i0) + 1), a);
-    }
-    terrainEdits.dirty.push(r);
-  }
-  edited = [];
+  for (const { i0, j0, i1, j1 } of edited) terrainEdits.dirty.push({ i0, j0, i1, j1 });
+  undoEdits();
   terrainEdits.version++;
 }
 
 /** Düzenlenmiş arazinin anlık görüntüsü: düzenlenen bölgeler ve oradaki yükseklikler. */
 export interface TerrainEditState {
-  rects: { i0: number; j0: number; i1: number; j1: number }[];
+  rects: Rect[];
   values: Float32Array[];
 }
 
 /**
- * Yalnız denemeler için (tools/sim/ikiz.ts): arazi tek ve ortak (modül düzeyinde), aynı süreçte birden çok dünya sırayla
- * ilerlerken her biri kendi düzleştirmelerini görsün diye bu görüntüyle değiş tokuş edilir. Oyunda süreç başına tek dünya var.
+ * Çok oyunculu canlı görüntü (mp/liveSnap.ts) ve denemeler için (tools/sim/ikiz.ts: arazi tek ve ortak, aynı süreçte birden çok
+ * dünya sırayla ilerlerken her biri kendi düzleştirmelerini görsün diye bu görüntüyle değiş tokuş edilir).
  */
 export function captureTerrainEdits(): TerrainEditState {
-  const values = edited.map((r) => {
-    const w = r.i1 - r.i0 + 1;
-    const v = new Float32Array(w * (r.j1 - r.j0 + 1));
-    for (let j = r.j0; j <= r.j1; j++) v.set(heights.subarray(j * TERRAIN_W + r.i0, j * TERRAIN_W + r.i0 + w), (j - r.j0) * w);
-    return v;
-  });
-  return { rects: edited.map((r) => ({ ...r })), values };
+  return { rects: edited.map(({ i0, j0, i1, j1 }) => ({ i0, j0, i1, j1 })), values: edited.map(copyRect) };
 }
 
 /** captureTerrainEdits'in görüntüsünü yükler (önce bütün düzenlemeler geri alınır; çizime haber verilmez). */
 export function applyTerrainEdits(st: TerrainEditState): void {
-  for (const r of edited) {
-    for (let j = r.j0; j <= r.j1; j++) {
-      const a = j * TERRAIN_W + r.i0;
-      heights.set(pristine.subarray(a, a + (r.i1 - r.i0) + 1), a);
-    }
-  }
+  undoEdits();
   st.rects.forEach((r, n) => {
-    const w = r.i1 - r.i0 + 1;
-    for (let j = r.j0; j <= r.j1; j++) heights.set(st.values[n].subarray((j - r.j0) * w, (j - r.j0 + 1) * w), j * TERRAIN_W + r.i0);
+    edited.push({ i0: r.i0, j0: r.j0, i1: r.i1, j1: r.j1, old: copyRect(r) });
+    putRect(r, st.values[n]);
   });
-  edited = st.rects.map((r) => ({ ...r }));
   terrainEdits.version++;
 }
 
@@ -243,6 +250,7 @@ export function flattenFootprint(
   const i1 = Math.min(TERRAIN_N, Math.ceil((cx + ext + HALF) / TERRAIN_CELL));
   const j0 = Math.max(0, Math.floor((cz - ext + HALF) / TERRAIN_CELL));
   const j1 = Math.min(TERRAIN_N, Math.ceil((cz + ext + HALF) / TERRAIN_CELL));
+  edited.push({ i0, j0, i1, j1, old: copyRect({ i0, j0, i1, j1 }) });
   for (let j = j0; j <= j1; j++) {
     for (let i = i0; i <= i1; i++) {
       const x = -HALF + i * TERRAIN_CELL - cx;
@@ -258,7 +266,6 @@ export function flattenFootprint(
   }
   terrainEdits.version++;
   terrainEdits.dirty.push({ i0, j0, i1, j1 });
-  edited.push({ i0, j0, i1, j1 });
 }
 
 /** Bir bölgedeki en yüksek noktayı bulur (radar için tepe seçimi). */
