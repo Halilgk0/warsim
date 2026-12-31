@@ -35105,7 +35105,7 @@ function propDiscTexture(blades: number, tip: number | null = 0xd9b02c): THREE.T
   discTex.set(key, t);
   return t;
 }
-/** Pervane diskinin yavaş dönüşü (radyan; çizici her karede ilerletir, bütün disklerde ortak). navLit: seyir lambalarının camı (1 yanık; yalnız satın alma hangarında söner, reveal.ts). */
+/** Pervane diskinin yavaş dönüşü (radyan; çizici her karede ilerletir, bütün disklerde ortak). navLit: seyir lambalarının camı (1 yanık; gündüz söner, renkli cam görünür: gameRenderer.ts, reveal.ts). */
 export const propU = { discSpin: { value: 0 }, navLit: { value: 1 } };
 
 const discMats = new Map<string, THREE.Material>();
@@ -35160,7 +35160,7 @@ function detailMaterial(detail: number): THREE.Material {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float navLit;\nvarying vec2 vDk;')
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular *= vDk.y;')
-      .replace('#include <opaque_fragment>', 'outgoingLight = mix( outgoingLight, diffuseColor.rgb, vDk.x * navLit );\n#include <opaque_fragment>');
+      .replace('#include <opaque_fragment>', 'outgoingLight = mix( outgoingLight * ( 1.0 - 0.4 * vDk.x ), diffuseColor.rgb, vDk.x * navLit );\n#include <opaque_fragment>');
   };
   m.customProgramCacheKey = () => 'acDetail';
   return m;
@@ -35957,13 +35957,18 @@ export function buildAircraftModel(kind: string, opts: { gear?: boolean; detail?
     const nav = new LampSet();
     const land = new LampSet();
     const pool = new LampSet();
+    const far = c.lights.filter((l) => l.kind === 'landing');
     for (const l of c.lights) {
-      if (l.kind === 'landing') {
-        land.lamp(...l.p, LAMP.white, 0.3, 3.2);
-        // Farın yerde aydınlattığı yer (takım inikken gövde ekseni yerden ~1,9 m yukarıda); yalnız yerdeyken görünür
-        pool.pool(l.p[0], -1.85, l.p[2] + 24, 12, LAMP.white, 0.3);
-      }
-      else nav.lamp(...l.p, l.kind === 'red' ? LAMP.red : l.kind === 'green' ? LAMP.green : LAMP.white, 0.035, 1.1);
+      if (l.kind === 'landing') land.lamp(...l.p, LAMP.landing, 0.1, 1.4, 0, 0, false, 'beam');
+      else nav.lamp(...l.p, l.kind === 'red' ? LAMP.red : l.kind === 'green' ? LAMP.green : LAMP.white, 0.035, 1.0, 0, 0, false, 'body');
+    }
+    if (far.length) {
+      // Farların yerde aydınlattığı yer (takım inikken gövde ekseni yerden ~1,9 m yukarıda); yalnız yerdeyken görünür. Yan yana farlar
+      // tek huzme, kanatlarda ayrı duranlar far başına bir huzme
+      const xs = far.map((l) => l.p[0]);
+      const [a, b] = [Math.min(...xs), Math.max(...xs)];
+      if (b - a > 4) for (const l of far) pool.beam(l.p[0], -1.85, l.p[2], 1.5);
+      else pool.beam((a + b) / 2, -1.85, Math.max(...far.map((l) => l.p[2])), 1.5 + (b - a) / 2);
     }
     nav.build(root);
     landingPool = new THREE.Group();
