@@ -2039,6 +2039,9 @@ RICH_KINDS.add('mig17');
 RICH_KINDS.add('mig21');
 RICH_KINDS.add('su7b');
 RICH_KINDS.add('yak23');
+RICH_KINDS.add('yak28');
+RICH_KINDS.add('tu4');
+RICH_KINDS.add('b29');
 
 /** Türün (boya görünümü takılıysa o boyanın) 4K dokularını iste (yakından bakılan uçak için her kare çağrılabilir). */
 export function wantRich(model: string, paint?: string): void {
