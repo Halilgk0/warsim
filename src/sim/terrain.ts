@@ -64,6 +64,8 @@ export function loadMap(id: string, size: number = MAP_BASE): void {
 export function beginExternalLoad(id: string, size: number): boolean {
   const def = mapById(id);
   if (terrainMap.key === mapKey(def.id, size)) return false;
+  // Yarı yazılmış yükseklikler eski haritanınki sayılmasın (yükleme bırakılıp eski haritaya dönülebilir)
+  terrainMap.key = '';
   TERRAIN_CELL = prepareMap(def, size);
   return true;
 }

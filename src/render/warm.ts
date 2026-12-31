@@ -76,8 +76,9 @@ const _m = new THREE.Matrix4();
 /**
  * Şimdi çizilecek ağların (görünen ve kameranın görüşündeki) gölgelendiricilerini derlemeye başla; hepsi hazır olunca biter.
  * three.js'in compileAsync'i görünmeyenleri de bekler: ana menü, orada hiç çizilmeyen yapı gölgelendiricisini 3–4 sn bekliyordu.
+ * stop: true dönünce beklemeyi bırakır (derleme arka planda sürer).
  */
-export function compileVisible(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera): Promise<void> {
+export function compileVisible(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, stop?: () => boolean): Promise<void> {
   scene.updateMatrixWorld();
   camera.updateMatrixWorld();
   _frustum.setFromProjectionMatrix(_m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
@@ -107,7 +108,7 @@ export function compileVisible(renderer: THREE.WebGLRenderer, scene: THREE.Scene
     const until = performance.now() + 60000;
     const poll = (): void => {
       for (const p of need) if (p.isReady()) need.delete(p);
-      if (!need.size || performance.now() > until) done();
+      if (!need.size || performance.now() > until || stop?.()) done();
       else setTimeout(poll, 15);
     };
     poll();

@@ -114,22 +114,22 @@ async function retryGl(): Promise<void> {
 const nextPaint = () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
 
 /**
- * Açılış: önce yükleme ekranı arka görseliyle çizilir (görsel inene dek en fazla 1,2 sn beklenir), sonra arazi
- * işçilerde üretilir (ana iş parçacığı kilitlenmez), en son oyun kurulur. Eskiden hepsi tek, uzun bir görevdi:
- * telefonda yükleme ekranı bile 10+ sn donuk kalıyordu.
+ * Açılış: harita işçilerde yüklenmeye başlar (cihazda saklıysa okunur), yükleme ekranı arka görseliyle çizilir, sonra oyun kurulur:
+ * ana menü hemen kullanılır, 3B sahne harita gelince arkada hazırlanır (game.ts start; 2026-12-31). Eskiden menü haritayı ve sahneyi
+ * bekliyordu: yavaş telefonda 10 sn'den uzun.
  */
 async function start(): Promise<void> {
   try {
+    // Oyuncunun seçtiği büyüklükte (varsayılan 200 km): yeni harekât haritayı yeniden üretmeden başlar
+    void loadMapParallel(MAPS[0].id, savedSize());
     const bg = new Image();
     bg.src = `${import.meta.env.BASE_URL}${(window as unknown as { __acilis?: string }).__acilis ?? 'yukleme.jpg'}`;
-    await Promise.race([bg.decode().catch(() => {}), new Promise((r) => setTimeout(r, 1200))]);
-    await nextPaint();
-    // Oyuncunun seçtiği büyüklükte (varsayılan 200 km): yeni harekât haritayı yeniden üretmeden başlar
-    await loadMapParallel(MAPS[0].id, savedSize());
+    await Promise.race([bg.decode().catch(() => {}), new Promise((r) => setTimeout(r, 300))]);
     await nextPaint();
     const game = new Game();
     // Konsoldan inceleme kolaylığı için
     (window as unknown as { game: Game }).game = game;
+    await game.start();
     if (import.meta.env.DEV && new URLSearchParams(location.search).has('magaza')) {
       // Geliştirmede mağazayı doğrudan aç (anahtar seçim sayfası: tools/uretim/anahtar/)
       const wait = setInterval(() => {

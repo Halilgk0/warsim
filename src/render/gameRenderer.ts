@@ -950,11 +950,18 @@ export class GameRenderer {
   }
 
   /**
+   * Hazırlık bırakılsın: ana menünün sahnesi arkada hazırlanırken oyuncu harekât başlattı ya da kayıt açtı (game.ts withMap).
+   * Yeni sahnenin hazırlığı (warm) onu baştan yapar; derlenen gölgelendiriciler kalır.
+   */
+  hurry = false;
+
+  /**
    * Yükleme ekranı açıkken: sahne bir kez çizilmeden eşlenir (arazi, görüşteki yapılar, uçaklar), sonra gölgelendiriciler
    * arka planda derlenir (KHR_parallel_shader_compile; yoksa ilk kullanımda eskisi gibi). İlk çizim derlemeyi beklemez:
    * telefonda açılışın ilk karesi gölgelendiricileri bekleyerek saniyelerce donuyordu (2026-11-21).
    */
   async warm(): Promise<void> {
+    this.hurry = false;
     // Kalite değişince hazırlanmakta olan modeller: yükleme ekranı açıkken hemen geçilir
     this.setDetail(quality().models);
     this.frame(0, 1, false, false);
@@ -966,16 +973,17 @@ export class GameRenderer {
     // Telefonda önce hız ölçülür (öbür derlemeler ölçümü bozmasın), yavaşsa zemin dokusu küçülür
     if (LOW_MEMORY && !this.fixedBuffer) {
       await ready;
-      if (!(await this.probe())) return;
+      if (!(await this.probe()) || this.hurry) return;
     }
     const ground = ready.then(() => this.paintSliced()).then(() => glStep('D'));
     // Yalnız şimdi çizilecekler beklenir; yakınlaşınca, ilk inşaatta ya da uçak kalkınca gelenler arka planda derlenir
-    const seen = compileVisible(this.renderer, this.scene, this.camera);
+    const seen = compileVisible(this.renderer, this.scene, this.camera, () => this.hurry);
     if (glLevel() === 0) this.renderer.compile(this.scene, this.camera);
     this.bloom.air = this.airOn;
     if (this.glowOn) this.bloom.prepare();
     this.prepareShadows();
     await Promise.all([ground, seen]);
+    if (this.hurry) return;
     glStep('C');
     this.terrain.bake.measure();
     const { rate } = this.terrain.bake;
@@ -1060,7 +1068,7 @@ export class GameRenderer {
     }
     const gl = this.renderer.getContext() as WebGL2RenderingContext;
     let budget = bake.rate ? Math.max(8192, bake.rate * SLICE_MS) : 8192;
-    for (let i = 0; i < max; i++) {
+    for (let i = 0; i < max && !this.hurry; i++) {
       const before = bake.painted;
       const t = performance.now();
       this.paintGround(budget);
