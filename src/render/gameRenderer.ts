@@ -1305,13 +1305,13 @@ export class GameRenderer {
     this.mapSure = this.rainMap.ready ? this.mapSure + (sure - this.mapSure) * (1 - Math.exp(-realDt / 0.3)) : 0;
     this.wetNow.set(wet * (1 - smoothstep(6000, 14000, rig.distance)), rain, (this.wetNow.z + dt) % 4096, this.mapSure);
     this.aimWet(wet, realDt);
-    // Yakındaki uçakların hızı: su yerde aşağı, havada kuyruğa süzülür
+    // Yakındaki uçakların hızı: su yerde aşağı, havada kuyruğa süzülür (duran da yazılır: kaydı olmayan uçak hızlı sayılır, wet.ts)
     const near = wetU.wetAc.value;
     for (const q of near) q.set(0, -1e6, 0, 0);
     if (this.wetWant >= 2 && wet > 0) {
       let n = 0;
       const e = this.camera.position;
-      const list = [...this.views.values()].filter((v) => v.root.visible && v.ac.speed > 1 && v.root.position.distanceToSquared(e) < 9e4);
+      const list = [...this.views.values()].filter((v) => v.root.visible && v.root.position.distanceToSquared(e) < 9e4);
       list.sort((a, b) => a.root.position.distanceToSquared(e) - b.root.position.distanceToSquared(e));
       for (const v of list.slice(0, near.length)) near[n++].set(v.root.position.x, v.root.position.y, v.root.position.z, v.ac.speed);
     }

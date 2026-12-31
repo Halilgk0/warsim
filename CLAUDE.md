@@ -1093,6 +1093,9 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       başladıktan 8 sn sonra arka planda hazırlanır (`gameRenderer.ts` `compileSurfaces`): bir seferde birkaç ms'lik iş, aynı anda en çok üç
       derleme. Hepsi tek karede istenince telefon benzetiminde 1,2 sn (Orta) ve 2,3 sn (Yüksek) donuyordu, şimdi en uzun kare 44 ms. Kalite
       değişince kar ayrıntısı da aynı yolla geçer: yeni yüzey sürümü topluca derletilmemeli.
+    - Hareketli uçağın üstündeki su (2027-01-01, kullanıcı: "fazla büyük, fazla tane tane; hız arttıkça azalmalı"; `wet.ts` `wtBody`): dururken ve
+      takside küçük damla, kalkışta kuyruğa uzanan ince solgun iplikler, 160 m/sn üstünde yalnız ıslak parlaklık. Hız en yakın altı uçağın
+      kaydından (`wetAc`, 30 m içi; duran uçak da yazılır), kaydı olmayan uçak hızlı sayılır. Top ve araç hızdan etkilenmez (`wetBodyVs(false)`).
     - Ayar Grafik → "Hava olayları" (`WEATHER_FX`: Yok / Sade / Orta / Yüksek; kalitenin izin verdiği en çok `WEATHER_MAX`): Sade yalnız çizgiler,
       bulut ve koyulaşma; Orta birikinti, sıçrama, akan su; Yüksek yansıma, halkalar, uzak perdeler. Pil tasarrufunda kapalı.
     - Maliyet (telefon benzetimi, ana iş parçacığı kare başına, yok → sağanak): Düşük 4,0 → 4,3 ms, Orta ~9,5 → 10,3 ms, Yüksek ~7 → 8,2 ms; 8

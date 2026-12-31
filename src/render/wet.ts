@@ -1,6 +1,7 @@
 // Islak yüzeyler (2026-12-31, kullanıcı isteği: "hava üssünde, uçaksavarlarda akan yağmur suyu gerçekçi olmalı"). Yağmur başlayınca
 // beton koyulaşır, üstünde su birikir; birikinti göğü, uçağı ve yapıyı yansıtır, düşen damla halka açar. Uçağın, topun, sac duvarın
-// üstünden su süzülür: yerde aşağı, havada kuyruğa doğru. Çatının, kanadın altı kuru kalır (rainMap.ts).
+// üstünden su süzülür: yerde damla damla aşağı; hızlanan uçakta ince, sönük kollar hâlinde kuyruğa, hız arttıkça azalarak (2027-01-01,
+// kullanıcı: "hareket eden uçakta akan su fazla büyük, fazla tane tane"). Çatının, kanadın altı kuru kalır (rainMap.ts).
 //
 // Ne kadar ıslak olduğunu hava alanı söyler (weather.ts wetAt): yağmurla yarım dakikada ıslanır, dinince ~4 dakikada kurur.
 //
@@ -18,7 +19,7 @@ export const wetU = {
   /** x ıslaklık (0..1; oyun sahnesi dışında 0), y yağış (0..1), z zaman (sn; oyun durunca durur), w yağmur haritasına güven (0..1). */
   wetK: { value: new THREE.Vector4() },
   /** Kameraya en yakın uçaklar: dünya konumu ve hızı (m/sn): suyun yönü yerde aşağı, havada kuyruğa. */
-  wetAc: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, -1e6, 0, 0)) },
+  wetAc: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -1e6, 0, 0)) },
   ...rainMapU,
 };
 
@@ -230,6 +231,8 @@ export const wetPars = (noise = '', lv = wetLevel()): string => /* glsl */ `
   }
   /**
    * Uçağın, topun, aracın üstündeki su. p, n cismin kendi ekseninde (m; burun +z, üst +y), g: xyz aynı eksende aşağısı, w hız (m/sn).
+   * Dururken ve ağır ağır giderken damla damla aşağı süzülür. Hızlanınca hava, suyu 2–3 cm eninde uzun kollara yayıp kuyruğa sürer;
+   * hız arttıkça koparıp alır, hızlı uçakta neredeyse yalnız ıslak parıltı kalır.
    * gr: su yüksekliğinin cisim eksenindeki eğimi. Dönüş: x süzülen su, y çarpan damla.
    */
   vec2 wtBody( vec3 p, vec3 n, vec4 g, float w, float foot, out vec3 gr ) {
@@ -237,25 +240,39 @@ export const wetPars = (noise = '', lv = wetLevel()): string => /* glsl */ `
     vec2 o = vec2( 0.0 );
     ${lv >= 2 ? /* glsl */ `
     vec3 an = abs( n );
-    bool fly = g.w > 28.0;
-    // Yerde yan yüzden aşağı süzülür (şerit boyuna eksende); havada akışla kuyruğa gider (şerit enine ya da dikey)
-    bool ax = fly ? an.x < an.y : an.x < an.z;
     float down = dot( n, g.xyz );
-    float k = fly ? 0.85 * ( 1.0 - smoothstep( 0.75, 0.98, an.z ) ) : smoothstep( 0.45, 0.8, sqrt( max( 1.0 - down * down, 0.0 ) ) ) * ( 1.0 - smoothstep( 0.35, 0.75, down ) );
-    vec3 r = wtRun( vec2( fly ? ( ax ? p.x : p.y ) : ( ax ? p.x : p.z ), fly ? - p.z : - p.y ), fly ? 0.11 : 0.18, fly ? 4.5 : 0.38, fly ? 1.9 : 0.95, foot ) * ( k * w );
-    // Havada akış suyu ince kollara yayar: gövde boyunca uzun, kıpırdayan çizgiler
-    if ( fly ) {
-      vec2 u = vec2( ( ax ? p.x : p.y ) / 0.035, ( - p.z - 3.2 * wetK.z ) / 0.8 );
-      float e = ( wtNoise( u + vec2( 0.35, 0.0 ) ) - wtNoise( u - vec2( 0.35, 0.0 ) ) ) * ( 1.0 - smoothstep( 0.008, 0.024, foot ) ) * k * w * wetK.y;
-      r.x = r.x * 1.5 + e * 0.8;
-      r.z = min( r.z * 1.2 + 0.35 * abs( e ), 1.0 );
+    float air = smoothstep( 7.0, 30.0, g.w );
+    if ( air < 1.0 ) {
+      // Yan yüzden aşağı süzülür: şerit boyuna eksende
+      bool ax = an.x < an.z;
+      float k = smoothstep( 0.45, 0.8, sqrt( max( 1.0 - down * down, 0.0 ) ) ) * ( 1.0 - smoothstep( 0.35, 0.75, down ) ) * ( 1.0 - air );
+      vec3 r = wtRun( vec2( ax ? p.x : p.z, - p.y ), 0.13, 0.38, 0.95, foot ) * ( 0.85 * k * w );
+      gr = ( ax ? vec3( 1.0, 0.0, 0.0 ) : vec3( 0.0, 0.0, 1.0 ) ) * r.x + vec3( 0.0, - 1.0, 0.0 ) * r.y;
+      o.x = r.z;
     }
-    vec3 la = fly ? ( ax ? vec3( 1.0, 0.0, 0.0 ) : vec3( 0.0, 1.0, 0.0 ) ) : ( ax ? vec3( 1.0, 0.0, 0.0 ) : vec3( 0.0, 0.0, 1.0 ) );
-    gr = la * r.x + ( fly ? vec3( 0.0, 0.0, - 1.0 ) : vec3( 0.0, - 1.0, 0.0 ) ) * r.y;
-    o.x = r.z;` : ''}
+    if ( air > 0.0 ) {
+      // Akışla kuyruğa: şerit enine (üst yüz) ya da dikey (yan yüz) eksende
+      bool ax = an.x < an.y;
+      float k = air * mix( 1.0, 0.1, smoothstep( 25.0, 180.0, g.w ) ) * ( 1.0 - smoothstep( 0.7, 0.97, an.z ) ) * w * wetK.y;
+      float s = ax ? p.x : p.y;
+      float f = - p.z - 4.2 * wetK.z;
+      // Uzaktan: enli, belli belirsiz akan parıltı
+      float wide = smoothstep( 0.5, 0.95, wtNoise( vec2( s / 0.15, f / 3.4 ) ) ) * ( 1.0 - smoothstep( 0.06, 0.16, foot ) );
+      // Yakından: ince kollar. Piksel kolun enine yaklaşınca söner, uzakta kıpırdamaz
+      float near = 1.0 - smoothstep( 0.006, 0.02, foot );
+      float m = 0.0;
+      if ( near > 0.0 ) {
+        vec2 u = vec2( s / 0.026 + 1.6 * wtNoise( vec2( s * 2.7, f * 0.7 ) ), f / 1.3 );
+        float a = wtNoise( u - vec2( 0.4, 0.0 ) );
+        float b = wtNoise( u + vec2( 0.4, 0.0 ) );
+        m = smoothstep( 0.45, 0.9, 0.5 * ( a + b ) ) * near;
+        gr += ( ax ? vec3( 1.0, 0.0, 0.0 ) : vec3( 0.0, 1.0, 0.0 ) ) * ( ( b - a ) * near * k * 0.2 );
+      }
+      o.x += k * ( 0.3 * m + 0.22 * wide );
+    }` : ''}
     ${lv >= 3 ? /* glsl */ `
-    // Çarpan damla: üst yüze, havada burna ve hücum kenarına; küçük leke açılıp halkayla söner
-    float hit = ( fly ? max( smoothstep( 0.1, 0.7, n.z ), 0.7 * smoothstep( 0.3, 0.9, n.y ) ) : smoothstep( 0.35, 0.75, - down ) ) * ( 1.0 - smoothstep( 0.012, 0.045, foot ) ) * wetK.y;
+    // Çarpan damla: üst yüzde küçük leke açılıp halkayla söner. Giden uçakta yok: hava damlayı yayıp sürükler
+    float hit = smoothstep( 0.35, 0.75, - down ) * ( 1.0 - smoothstep( 3.0, 14.0, g.w ) ) * ( 1.0 - smoothstep( 0.012, 0.045, foot ) ) * wetK.y;
     if ( hit > 0.0 ) {
       vec2 q = ( an.z > an.y && an.z > an.x ? p.xy : an.x > an.y ? p.zy : p.xz ) / 0.17;
       vec2 c = floor( q );
@@ -283,22 +300,33 @@ export const wetPars = (noise = '', lv = wetLevel()): string => /* glsl */ `
   }
 `;
 
-/** Cismin ekseninde aşağısı ve hızı (vWtG) köşe gölgelendiricisinde: ortak satırlar ve atama (M: dünya dönüşümü). */
-export const WET_BODY_VS_PARS = /* glsl */ `
+/**
+ * Cismin ekseninde aşağısı ve hızı (vWtG) köşe gölgelendiricisinde: ortak satırlar ve atama. Hız yalnız uçakta (craft): park eden
+ * (örneklenmiş) uçak durur; ötekilerin hızı en yakındaki kayıttan (wetAc), kaydı olmayan uzaktaki uçak hızlı sayılır: damla çizilmez.
+ */
+export const wetBodyVsPars = (craft: boolean): string => `
   varying vec4 vWtG;
-  uniform vec4 wetAc[ 4 ];
+  ${craft ? 'uniform vec4 wetAc[ 6 ];' : ''}
 `;
-export const WET_BODY_VS = /* glsl */ `
+export const wetBodyVs = (craft: boolean): string => /* glsl */ `
   {
     mat4 wtM = modelMatrix;
     #ifdef USE_INSTANCING
       wtM = modelMatrix * instanceMatrix;
     #endif
     vWtG = vec4( - normalize( vec3( wtM[ 0 ].y, wtM[ 1 ].y, wtM[ 2 ].y ) ), 0.0 );
-    for ( int i = 0; i < 4; i ++ ) {
-      vec3 wd = wtM[ 3 ].xyz - wetAc[ i ].xyz;
-      if ( dot( wd, wd ) < 900.0 ) vWtG.w = wetAc[ i ].w;
-    }
+    ${craft ? `#ifndef USE_INSTANCING
+      vWtG.w = 250.0;
+      float wtD = 900.0;
+      for ( int i = 0; i < 6; i ++ ) {
+        vec3 wd = wtM[ 3 ].xyz - wetAc[ i ].xyz;
+        float wq = dot( wd, wd );
+        if ( wq < wtD ) {
+          wtD = wq;
+          vWtG.w = wetAc[ i ].w;
+        }
+      }
+    #endif` : ''}
   }
 `;
 

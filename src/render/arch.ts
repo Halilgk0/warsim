@@ -17,7 +17,7 @@ import { ATMO_PARS, linkAtmosphere } from './atmosphere';
 import { linkCloudShadow } from './clouds';
 import { NOISE3, noiseU } from './noiseTex';
 import { SNOW_PARS, linkSnow, snowQDefine, snowU } from './snow';
-import { ARCH_WET_VARS, WET_BODY_VS, WET_BODY_VS_PARS, archWet, wetKey, wetLevel, wetLook, wetMark, wetPars, wetSun, wetU } from './wet';
+import { ARCH_WET_VARS, archWet, wetBodyVs, wetBodyVsPars, wetKey, wetLevel, wetLook, wetMark, wetPars, wetSun, wetU } from './wet';
 
 /** Yüzey türleri (gölgelendiricideki kodlar). */
 export const SURF = {
@@ -1202,8 +1202,8 @@ void RE_Direct_Metal( const in IncidentLight directLight, const in vec3 geometry
     if (wet) {
       Object.assign(shader.uniforms, wetU);
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', `#include <common>\nvarying vec3 vWtN;\n${WET_BODY_VS_PARS}`)
-        .replace('#include <begin_vertex>', `#include <begin_vertex>\nvWtN = objectNormal;\n${WET_BODY_VS}`);
+        .replace('#include <common>', `#include <common>\nvarying vec3 vWtN;\n${wetBodyVsPars(false)}`)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>\nvWtN = objectNormal;\n${wetBodyVs(false)}`);
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', `#include <common>\nvarying vec3 vWtN;\nvarying vec4 vWtG;${windows || metal ? '' : `\n${ATMO_PARS}`}`)
         .replace('#include <lights_lambert_pars_fragment>', `#include <lights_lambert_pars_fragment>\n${wetPars()}`)

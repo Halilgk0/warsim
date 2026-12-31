@@ -14,7 +14,7 @@ import { ATMO_PARS, linkAtmosphere } from './atmosphere';
 import { BAKE_GLSL, bakeU } from './groundBake';
 import { NATION_ID, type Livery, type MarkSpot, type Nation } from './liveries';
 import { SELF_SHADOW_PARS, selfShadowUniforms } from './selfShadow';
-import { WET_BODY_VS, WET_BODY_VS_PARS, wetKey, wetLevel, wetMark, wetPars, wetU } from './wet';
+import { wetBodyVs, wetBodyVsPars, wetKey, wetLevel, wetMark, wetPars, wetU } from './wet';
 
 export interface SkinInfo {
   livery: Livery;
@@ -999,7 +999,8 @@ const WET_SKIN = /* glsl */ `
     #ifdef USE_FOG
       if ( vWtG.w < 1.0 ) open = 1.0 - wtCover( vFogRel, 3.4, 4.2, 5.0 );
     #endif
-    wtF = wetK.x * open * mix( 1.0, 0.35, smoothstep( 0.2, 0.9, dot( skN, vWtG.xyz ) ) );
+    // Hızlı uçakta hava su tabakasını inceltir
+    wtF = wetK.x * open * mix( 1.0, 0.35, smoothstep( 0.2, 0.9, dot( skN, vWtG.xyz ) ) ) * mix( 1.0, 0.75, smoothstep( 40.0, 200.0, vWtG.w ) );
     vec2 wo = wtBody( skP, skN, vWtG, wtF, length( abs( wtDx ) + abs( wtDy ) ), wtGr );
     wtGr *= mix( 0.9, 0.7, skMetal );
     diffuseColor.rgb *= 1.0 - ( mix( 0.24, 0.1, skMetal ) * smoothstep( 0.2, 0.7, skRough ) + 0.04 ) * wtF - mix( 0.26, 0.2, skMetal ) * wo.x;
@@ -1069,8 +1070,8 @@ export function skinMaterial(info: SkinInfo, detail: number): THREE.MeshPhongMat
     if (wet) {
       Object.assign(shader.uniforms, wetU);
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', `#include <common>\n${WET_BODY_VS_PARS}`)
-        .replace('#include <begin_vertex>', `#include <begin_vertex>\n${WET_BODY_VS}`);
+        .replace('#include <common>', `#include <common>\n${wetBodyVsPars(true)}`)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>\n${wetBodyVs(true)}`);
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', '#include <common>\nvarying vec4 vWtG;')
         .replace('#include <lights_phong_pars_fragment>', `#include <lights_phong_pars_fragment>\n${wetPars()}`)
