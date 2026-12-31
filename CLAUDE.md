@@ -786,6 +786,9 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
         `taret0`. Kuyruğun çapraz izi bilerek soluk: oyunun gölgelendiricisi 30 m'de çizgileri ~1,6 kat keskinleştirir, boyayı vitrinde değil oyunda yargıla.
       - Sıradaki uçaklarda düzen (kullanıcı, 2026-12-27: "neden bu kadar uzun sürdü"): model ve 2K boya bitince yerel sayfada gösterilir, 4K ancak o
         beğenince pişer (tür başına ~25 dk; her düzeltmede baştan).
+      - Düşük kalitede sade model (kullanıcı, 2026-12-31): bundan sonra yenilenen uçağın eski kod modeli silinmez, Düşük (`detail` 0) onu
+        çizer, yeni model `detail` ≥ 1'de. Eski hâli olmayan yeni uçakta Düşük modeli eskiler kadar sade olur: 4–9 bin üçgen, 20 civarı
+        çizim parçası. Bu tarihe kadar yapılanlar olduğu gibi kalır.
       - Çıplak metalde büyük renkli süsü olan uçak `models.ts` `TRIM_SKIN`'e eklenir (`skin.ts` `skFr`): uzaktaki keskinleştirme doygun rengin
         kıyısında söner. Kanal kanal keskinleştirme kırmızının çevresindeki metalde camgöbeği hale bırakıyordu. Bu uçaklarda arma uzaktan aşınmış
         da görünmez (`skWorn`): uzak okuma haçın kolunu dokudaki komşu parçayla karıştırıp griye çeviriyordu.
