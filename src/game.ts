@@ -23,7 +23,7 @@ import { NationSwitch } from './ui/nationSwitch';
 import { canSwitch } from './sim/nationSwitch';
 import { BuildBar, buildTabOf } from './ui/build';
 import { Layout } from './ui/layout';
-import { FLORA_DIST, MAP_LAYERS, QUALITY, QUALITY_RANK, TOUCH, device, frameGap, markQualityOffered, onSettingsChange, pickQuality, qualityUpOffer, saveSettings, settings, type FloraDist, type GraphicsQuality } from './ui/settings';
+import { FLORA_DIST, MAP_LAYERS, QUALITY, QUALITY_RANK, TOUCH, WEATHER_FX, device, frameGap, markQualityOffered, onSettingsChange, pickQuality, qualityUpOffer, saveSettings, settings, type FloraDist, type GraphicsQuality, type WeatherFx } from './ui/settings';
 import { FpsMeter } from './ui/fpsMeter';
 import { PerfWatch, silencePerfHint, type PerfHint } from './perfWatch';
 import { aircraftNode, setTechNation } from './sim/tech';
@@ -2819,6 +2819,7 @@ export class Game {
       : h.set === 'floraDist' ? `${L('Ağaç ve bitki uzaklığı', 'Tree and plant distance')}: ${FLORA_DIST[h.v as FloraDist].name}`
       : h.set === 'resolution' ? `${L('Çözünürlük', 'Resolution')}: ${L('%50', '50%')}`
         : h.set === 'light' ? `${L('Işık efektleri', 'Light effects')}: ${L('kapalı', 'off')}`
+        : h.set === 'weather' ? `${L('Hava olayları', 'Weather')}: ${WEATHER_FX[h.v as WeatherFx].name}`
           : `${MAP_LAYERS.find((l) => l.id === h.k)?.name ?? ''}: ${L('kapalı', 'off')}`;
     const why = h.stutter
       ? L('Son 20 saniyede kareler sık sık takıldı: her dört kareden birinden fazlası gecikti.', 'Over the last 20 seconds the picture kept hitching: more than one frame in four was late.')
@@ -3114,7 +3115,7 @@ export class Game {
     if (this.thanksDue && !this.windowOpen && !this.tutorial.busy && !this.end.isOpen) this.showThanks();
     // Takılma: yalnız harekâtta (senaryolar test ve kayıt içindir), oyunun önünde pencere yokken, sekme görünürken ve 4× dışında
     // sayılır (4×'te yavaş kare simülasyondan gelir, grafikten değil)
-    const slow = this.perf.update(raw, (this.scenarioId === 'kampanya' || !!room) && visible && !this.windowOpen && !this.tutorial.busy && !this.end.isOpen && this.timeScale < 4);
+    const slow = this.perf.update(raw, (this.scenarioId === 'kampanya' || !!room) && visible && !this.windowOpen && !this.tutorial.busy && !this.end.isOpen && this.timeScale < 4, this.renderer.rainy);
     if (slow) this.offerPerfHint(slow);
     this.fpsMeter.update(raw);
     this.fpsT += raw;

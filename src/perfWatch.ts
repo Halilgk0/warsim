@@ -5,14 +5,14 @@
 // (arkadaki oyun iki karede bir çizilir), sekme gizliyken, öğretici adım gösterirken. Önerildikten sonra 10 dk susar;
 // "Bir daha sorma" bu tarayıcıda kalır (warsim.perfHint). Önerecek bir şey kalmadıysa (her şey en düşükte) sormaz.
 
-import { device, settings, type GraphicsQuality, type LightFx } from './ui/settings';
+import { device, settings, weatherLevel, type GraphicsQuality, type LightFx, type WeatherFx } from './ui/settings';
 
 /**
  * Önerilen ayar: kalite, ağaç uzaklığı ya da çözünürlük basamağı, ya da kapatılacak katman (k). fps: ölçülen ortalama; stutter:
  * ortalama yeterli ama kareler sık sık takılıyor.
  */
 export interface PerfHint {
-  set: 'quality' | 'floraDist' | 'resolution' | 'map' | 'light';
+  set: 'quality' | 'floraDist' | 'resolution' | 'map' | 'light' | 'weather';
   v?: string;
   k?: 'scenery' | 'effects';
   fps: number;
@@ -56,9 +56,10 @@ export class PerfWatch {
   }
 
   /**
-   * Her kare: raw gerçek kare aralığı (sn, kırpılmamış), counting: bu kare sayılır mı. Öneri zamanıysa öneriyi döndürür.
+   * Her kare: raw gerçek kare aralığı (sn, kırpılmamış), counting: bu kare sayılır mı, wet: ekranda yağmur ve ıslaklık çiziliyor mu.
+   * Öneri zamanıysa öneriyi döndürür.
    */
-  update(raw: number, counting: boolean): PerfHint | null {
+  update(raw: number, counting: boolean, wet = false): PerfHint | null {
     if (this.quiet > 0) this.quiet -= Math.min(raw, 1);
     // Sekmeye dönüş ya da donma (yarım saniyeden uzun kare) dilimi bozmasın
     if (!counting || raw <= 0 || raw > 0.5) return null;
@@ -76,7 +77,7 @@ export class PerfWatch {
     this.n = 0;
     this.long = 0;
     if (this.quiet > 0 || silenced() || (fps >= MIN_FPS && share <= LONG_SHARE)) return null;
-    return suggest(fps, fps >= MIN_FPS);
+    return suggest(fps, fps >= MIN_FPS, wet);
   }
 }
 
@@ -98,14 +99,15 @@ function silenced(): boolean {
 }
 
 /**
- * Bir basamak aşağısı: "Çok uzak" ağaçlar → Uzak; Yüksek'te önce ışık efektleri kapalı (çok yavaş değilse), sonra Yüksek → Orta
- * (çok yavaşsa Düşük), Orta → Düşük; Düşükte ağaçlar Yakın, çözünürlük %50, sonra ağaç ve yerleşimler, sonra duman ve patlamalar
+ * Bir basamak aşağısı: "Çok uzak" ağaçlar → Uzak; yağarken (çok yavaş değilse) hava olayları Sade; Yüksek'te önce ışık efektleri
+ * kapalı (çok yavaş değilse), sonra Yüksek → Orta (çok yavaşsa Düşük), Orta → Düşük; Düşükte ağaçlar Yakın, çözünürlük %50, sonra ağaç ve yerleşimler, sonra duman ve patlamalar
  * kapalı. Hepsi en düşükteyse öneri yok.
  */
-function suggest(fps: number, stutter: boolean): PerfHint | null {
+function suggest(fps: number, stutter: boolean, wet: boolean): PerfHint | null {
   const g = settings.graphics;
   const q: GraphicsQuality = g.quality;
   if (g.floraDist === 'vfar') return { set: 'floraDist', v: 'far', fps, stutter };
+  if (wet && weatherLevel() > 1 && fps >= 18) return { set: 'weather', v: 'simple' satisfies WeatherFx, fps, stutter };
   if (q === 'ultra') return { set: 'quality', v: fps < 15 ? 'medium' : 'high', fps, stutter };
   if (q === 'high' && g.light !== 'off' && device.hdr && fps >= 18) return { set: 'light', v: 'off' satisfies LightFx, fps, stutter };
   if (q === 'high') return { set: 'quality', v: fps < 15 ? 'low' : 'medium', fps, stutter };

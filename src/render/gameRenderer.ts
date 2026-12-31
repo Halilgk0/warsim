@@ -349,6 +349,11 @@ export class GameRenderer {
   readonly snowfall: Snowfall;
   /** Hava olayları (weather.ts): yerden yere değişen bulut, güneş ve yağmur. */
   readonly weather = new Weather();
+  /** Ekranda yağmur ya da ıslak yüzey çiziliyor (takılma önerisi, perfWatch.ts). */
+  get rainy(): boolean {
+    return this.wx > 0 && (this.weather.here.rain > 0.05 || this.wetNow.x > 0.05);
+  }
+
   /** Çizilen hava basamağı (ui/settings.ts weatherLevel; 0: hava olayı yok). */
   private wx = 0;
   /**
