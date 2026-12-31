@@ -27,6 +27,9 @@ export const SKY = {
 /** Yer rüzgârı (m/s, yalnız görsel): duman sütunları ve bulutlar bu yöne sürüklenir. Batıdan hafif esinti. */
 export const WIND = new THREE.Vector3(3.6, 0, -1.2);
 
+/** Bulut gölgesinin hesaplandığı ortalama yükseklik (m). */
+export const CLOUD_SHADE_H = 2300;
+
 /** Sis: deniz seviyesinde sönüm (1/m), yükseklikle azalma (1/m), güneş halesinin sise katkısı. */
 const FOG_DENSITY = 4.2e-5;
 const FOG_FALLOFF = 1 / 1700;
@@ -55,6 +58,12 @@ const shared = {
   /** Sabah pusu (mist.ts): x güç (0 yok), y 1 / harita boyu, zw rüzgâr kayması (m); dokuda taban, yoğunluk, desen. */
   atmoMist: { value: new THREE.Vector4(0, 1, 0, 0) },
   atmoMistMap: { value: new THREE.DataTexture(new Uint8Array(4), 1, 1) as THREE.Texture },
+  /** Bulut gölgesi haritası (clouds.ts doldurur). cloudShadow: xy rüzgâr kayması (m), z 1 / alan, w güç (0 kapalı). */
+  cloudMap: { value: null as THREE.Texture | null },
+  cloudShadow: { value: new THREE.Vector4(0, 0, 1, 0) },
+  cloudSun: { value: new THREE.Vector3(0, 1, 0) },
+  /** Tam örtünün altında gök ışığının azalması (0: hava kapalı, eski görünüm). */
+  cloudDeep: { value: 0 },
 };
 shared.atmoMistMap.value.needsUpdate = true;
 
@@ -143,6 +152,35 @@ THREE.ShaderChunk.fog_pars_fragment = /* glsl */ `
   uniform float fogFar;
   varying vec3 vFogRel;
   ${FOG_FN}
+  #ifndef CLOUD_SHADE_OWN
+    uniform sampler2D cloudMap;
+    uniform vec4 cloudShadow;
+    uniform vec3 cloudSun;
+    uniform float cloudDeep;
+  #endif
+#endif
+`;
+
+/**
+ * Bulut gölgesi her ışıklı, sisli malzemede (2026-12-31: uçak, mühimmat, personel, duman da bulutun altında kararır). Zemin, ağaç ve
+ * yapılar kendi satırını taşır (clouds.ts linkCloudShadow, CLOUD_SHADE_OWN). cloudLit: güneşin geçen payı; CLOUD_SHADE_LATE tanımlı
+ * malzeme onu kendi ışık hesabında kullanır (skin.ts). Bulut katından yukarıdaki uçağa gölge düşmez.
+ * Yalnız hava olayları açıkken (cloudDeep): kapalıyken gök ve uçaklar eskisi gibi.
+ */
+THREE.ShaderChunk.lights_fragment_end += /* glsl */ `
+float cloudLit = 1.0;
+#if defined( USE_FOG ) && !defined( CLOUD_SHADE_OWN )
+  if ( cloudDeep > 0.0 && cloudShadow.w > 0.0 ) {
+    vec3 cwp = cameraPosition + vFogRel;
+    vec2 cp = cwp.xz + cloudSun.xz * ( ( ${CLOUD_SHADE_H.toFixed(1)} - cwp.y ) / max( cloudSun.y, 0.12 ) ) - cloudShadow.xy;
+    float cs = texture2D( cloudMap, cp * cloudShadow.z + 0.5 ).r * ( 1.0 - smoothstep( 1500.0, 2700.0, cwp.y ) );
+    cloudLit = 1.0 - cs * cloudShadow.w;
+    reflectedLight.indirectDiffuse *= 1.0 - cloudDeep * cs * cs;
+    #ifndef CLOUD_SHADE_LATE
+      reflectedLight.directDiffuse *= cloudLit;
+      reflectedLight.directSpecular *= cloudLit;
+    #endif
+  }
 #endif
 `;
 
@@ -611,7 +649,14 @@ export class Atmosphere {
       const l = (g.r * 0.3 + g.g * 0.59 + g.b * 0.11) * 1.8;
       g.lerp(_ca.setRGB(l * 0.96, l, l * 1.07), 0.85);
     }
-    this.hemi.intensity = (a.hi + (b.hi - a.hi) * t) * this.fill * (1 + 0.1 * o - 0.38 * g);
+    // Kapalı gök her yandan eşit, renksiz ışık verir: güneş gidince ortalık kararır ama gölgeler dolar (yoksa öğlen yağmurunda beton ve
+    // hangarlar simsiyahtı)
+    if (g > 0) {
+      const c = this.hemi.color;
+      const l = c.r * 0.3 + c.g * 0.59 + c.b * 0.11;
+      c.lerp(_cc.setRGB(l * 0.97, l, l * 1.04), 0.7 * g);
+    }
+    this.hemi.intensity = (a.hi + (b.hi - a.hi) * t) * this.fill * (1 + 0.1 * o + 0.3 * g);
     // Ay: güneşin karşısında, ufkun en az 25° üstünde
     this.moonDir.set(-this.sunDir.x, 0, -this.sunDir.z);
     if (this.moonDir.lengthSq() < 1e-6) this.moonDir.set(0, 0, 1);
@@ -643,10 +688,18 @@ export class Atmosphere {
 
   private glare = FOG_SUN;
 
-  /** Güneş bulutun arkasındayken pusta güneşin halesi söner (her kare, setTime'dan sonra). sun: güneşin görünen payı 0..1. */
+  /**
+   * Güneş bulutun arkasındayken (her kare, setTime'dan sonra): pusta güneşin halesi söner, uçağın metalinde yansıyan yer kararır.
+   * sun: güneşin kamera çevresinde görünen payı 0..1.
+   */
   setSunSeen(sun: number): void {
     shared.atmoFog.value.w = this.glare * (0.4 + 0.6 * sun);
+    if (sun === this.sunSeen) return;
+    this.sunSeen = sun;
+    this.syncGround();
   }
+
+  private sunSeen = 1;
 
   /** Ayrıntılı gece göğü (NIGHT_PARS). aurora: güç, evre (sn), yön (radyan; 0 kuzey), perdenin boyu. */
   private readonly nightU = {
@@ -735,8 +788,9 @@ export class Atmosphere {
 
   /** Yerin parlaklığı: güneşin (gece ayın) ve göğün aydınlattığı arazi, Lambert. Karlı haritada çıplak metalin altı otu değil karı yansıtır. */
   private syncGround(): void {
-    const sunUp = Math.max(this.lightDir.y, 0) * this.sun.intensity;
-    shared.atmoSunE.value.copy(this.sun.color).multiplyScalar(this.sun.intensity / Math.PI);
+    const seen = 0.1 + 0.9 * this.sunSeen;
+    const sunUp = Math.max(this.lightDir.y, 0) * this.sun.intensity * seen;
+    shared.atmoSunE.value.copy(this.sun.color).multiplyScalar((this.sun.intensity * seen) / Math.PI);
     shared.atmoSkyE.value.copy(this.hemi.color).multiplyScalar((this.hemi.intensity * 0.6) / Math.PI);
     shared.atmoLightDir.value.copy(this.lightDir);
     _ca.copy(this.sun.color).multiplyScalar(sunUp).add(_cb.copy(this.hemi.color).multiplyScalar(this.hemi.intensity * 0.6));

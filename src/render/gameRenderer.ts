@@ -52,6 +52,8 @@ import { VaporCones, vaporAmount } from './transonic';
 import { Clouds, cloudU } from './clouds';
 import { Mist } from './mist';
 import { Snowfall } from './snowfall';
+import { Rain } from './rain';
+import { RainMap } from './rainMap';
 import { Weather } from './weather';
 import { smoothstep } from '../core/math';
 import { archBakedMaterial, archMaterial, archU, archView, setArchCut } from './arch';
@@ -148,6 +150,7 @@ interface AircraftView {
 const _jq = new THREE.Vector3(0, 1, 0);
 /** Eklemi menteşe ekseninde döndür (eksen yoksa dikey). */
 const _tAim = new THREE.Vector3();
+const _rainAt = new THREE.Vector3();
 const _tLoc = new THREE.Vector3();
 const _tRest = new THREE.Vector3(0, 0, -1);
 const KULE = ['kule0', 'kule1', 'kule2', 'kule3', 'kule4'];
@@ -317,6 +320,11 @@ export class GameRenderer {
   /** Sabah pusu (ışık ayarı Tam). */
   private readonly mist = new Mist();
   readonly clouds: Clouds;
+  /** Yağmur (normal haritada, hava olayları açıkken; rain.ts) ve damlaların çarptığı yüzeylerin haritası (rainMap.ts). */
+  readonly rain: Rain;
+  private readonly rainMap: RainMap;
+  /** Yağmur haritasındaki bir uçak yürüyor (harita sık yenilenir). */
+  private rainMoving = false;
   /** Kar yağışı (kış haritasında ara sıra; snowfall.ts). */
   readonly snowfall: Snowfall;
   /** Hava olayları (weather.ts): yerden yere değişen bulut, güneş ve yağmur. */
@@ -533,6 +541,8 @@ export class GameRenderer {
     this.selfShadows = new SelfShadows(this.renderer, this.scene, groundLevel);
     this.clouds = new Clouds(this.scene, this.renderer);
     this.snowfall = new Snowfall(this.scene);
+    this.rain = new Rain(this.scene);
+    this.rainMap = new RainMap(this.renderer);
 
     computeLandcover();
     this.terrain = new TerrainView(this.scene, this.renderer);
@@ -968,6 +978,7 @@ export class GameRenderer {
       this.scenery.setLight(this.atmosphere.skyLight);
     }
     this.atmosphere.setSunSeen(wx.sun);
+    this.shadowMat.opacity = 0.13 * (0.25 + 0.75 * wx.sun);
     this.atmosphere.setGroundFor(terrainMap.id);
     this.atmosphere.update(this.camera);
     this.snowfall.place(this.camera, this.rig.distance, realDt, this.atmosphere, this.rig.viewH, this.renderer.domElement.height);
@@ -1027,6 +1038,7 @@ export class GameRenderer {
     else this.festFx.group.visible = false;
     this.syncOverlays(w);
     this.updateLabels(ms);
+    if (this.wx > 0 || this.rain.shown) this.pour(realDt);
     if (!draw) return;
     this.unsettled = moved(this.drawnFrom, this.camera.matrixWorld, this.rig.distance) || this.uploading || this.viewsLeft > 0 || this.decor.busy || this.farms.busy
       || this.terrain.bake.painted !== this.paintSeen;
@@ -1073,7 +1085,7 @@ export class GameRenderer {
     const { sun, hemi, lightDir } = this.atmosphere;
     // Gölgedeki zemine yalnız göğün ışığı düşer; yapı gölgeleriyle aynı koyulukta (shadows.ts: güneşin %82'si kesilir)
     const h = hemi.intensity;
-    const d = sun.intensity * Math.max(0, lightDir.y);
+    const d = sun.intensity * Math.max(0, lightDir.y) * (0.08 + 0.92 * this.weather.here.sun);
     const pay = (a: number, b: number) => (a * h + b * d * 0.18) / Math.max(1e-4, a * h + b * d);
     _dark.setRGB(pay(hemi.color.r, sun.color.r), pay(hemi.color.g, sun.color.g), pay(hemi.color.b, sun.color.b));
     const list = this.selfCasters();
@@ -1110,6 +1122,40 @@ export class GameRenderer {
     if (!w || (x === undefined && !s)) return;
     this.weather.setKey(`${terrainMap.key}:${w.campaignId}`);
     this.weather.bring(x ?? s!.pos.x, z ?? s!.pos.z, w.time, want);
+  }
+
+  /** Yağmur: damlaların çarpacağı yüzeylerin haritası, yağan ve sıçrayan damlalar, saçaktan akan su. */
+  private pour(realDt: number): void {
+    const { rig, weather } = this;
+    const t = rig.target;
+    const gy = groundLevel(t.x, t.z);
+    const low = t.y - gy < 25;
+    const rain = this.wx ? weather.rainAt(t.x, t.z) : 0;
+    const wet = this.wx ? weather.wetAt(t.x, t.z) : 0;
+    // Yalnız yere bakarken ve yakındayken; ıslaklık sürerken saçaklar damlar
+    const on = this.wx >= 2 && low && rig.distance < 220 && wet > 0.2;
+    _rainAt.set(t.x, gy, t.z);
+    this.rainMap.update(on, _rainAt, rig.distance, this.camera, realDt, this.rainMoving, (at, r) => {
+      const out: THREE.Object3D[] = [];
+      this.rainMoving = false;
+      for (const v of this.structViews.values()) {
+        const p = v.group.position;
+        if (Math.hypot(p.x - at.x, p.z - at.z) < r + 1500) out.push(v.group);
+      }
+      for (const v of this.views.values()) {
+        const p = v.root.position;
+        if (v.root.visible && Math.hypot(p.x - at.x, p.z - at.z) < r + 40 && p.y - at.y < 60) {
+          out.push(v.root);
+          this.rainMoving ||= v.ac.speed > 0.5;
+        }
+      }
+      if (settings.map.scenery) out.push(this.farms.group, this.decor.group);
+      return out;
+    });
+    this.rain.place({
+      cam: this.camera, target: t, dist: rig.distance, following: rig.following, dt: this.lifeIdle < 0.25 ? Math.min(realDt, 0.1) : 0, realDt,
+      wx: weather.here, level: this.wx, rain, wet, mapped: this.rainMap.ready, atmo: this.atmosphere, bufferH: this.renderer.domElement.height,
+    });
   }
 
   /** Kuşlar, baca dumanı, gece göğü. Kendi saatleri: oyun duruyorken durur, hızlandırmada gerçek hızda akar (kuşlar 4×'te vızıldamasın). */

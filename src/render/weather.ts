@@ -107,6 +107,25 @@ export class Weather {
     return w;
   }
 
+  /** Yerdeki yağış 0..1 (kamera nerede olursa olsun). */
+  rainAt(x: number, z: number): number {
+    return rainOf(this.at(x, z));
+  }
+
+  /**
+   * Yerin ıslaklığı 0..1: son dakikaların yağışından (alan zamanın işlevi olduğu için geçmişi yeniden hesaplanır, tutulmaz). Yağmur
+   * başlayınca yarım dakikada ıslanır, dinince ~4 dakikada kurur.
+   */
+  wetAt(x: number, z: number): number {
+    let w = 0;
+    for (let i = 0; i < 9; i++) {
+      const ago = i * 30;
+      const r = Math.min(1, rainOf(this.at(x, z, this.time - ago)) * 2.2) * (i ? 1 - ago / 270 : 0.55);
+      if (r > w) w = r;
+    }
+    return w;
+  }
+
   /** Ekran kartının değerleri bu ana. */
   sync(time: number, on: boolean): void {
     this.time = time;

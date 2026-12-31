@@ -1,0 +1,232 @@
+// Yağmur haritası (2026-12-31): kameranın baktığı yerin yukarıdan görünüşü. Dikey bir bakışla zemin, yapılar, toplar, araçlar ve yerdeki
+// uçaklar küçük bir derinlik haritasına çizilir; yağmur (rain.ts) her damlanın neye, hangi yükseklikte çarpacağını buradan okur:
+// - damla çatıda, kanatta, namluda, betonda kendi yüksekliğinde sıçrar,
+// - çatının, sığınağın, kanadın altı kuru kalır,
+// - yüksekliğin birden düştüğü yer saçaktır (kanat ucu, çatı kenarı, namlu): su oradan damlar, altındaki yüzeye düşer.
+//
+// Harita her karede çizilmez: baktığı yer kayınca, yakınlaşınca, yerde uçak yürürken saniyede birkaç kez, yoksa 3 saniyede bir.
+// Yalnız yağarken ve kamera yere yakınken (Orta ve üstü). Zemin, sim yüksekliğinden kurulan küçük bir ağ: her haritada aynı.
+
+import * as THREE from 'three';
+import { groundLevel, isWater } from '../sim/terrain';
+
+/** Haritanın kenarı kamera uzaklığının katı; sınırları (m). */
+const SIDE_K = 2.3;
+const SIDE: [number, number] = [70, 300];
+/** Zemin ağının bölmesi. */
+const GRID = 40;
+/** Haritanın kapsadığı yükseklik: baktığı yerin üstü ve altı (m). */
+const ABOVE = 90;
+const BELOW = 60;
+
+const empty = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType);
+empty.needsUpdate = true;
+const emptyKind = new THREE.DataTexture(new Uint8Array([0]), 1, 1, THREE.RedFormat);
+emptyKind.needsUpdate = true;
+
+/**
+ * Gölgelendiricilerin okuduğu değerler. rmAt: xy haritanın ortası (kameraya göre x, z), z 1 / kenar, w üst yükseklik (kameraya göre).
+ * rmDim: x yükseklik aralığı (m), y harita açık mı, z bir hücre (m), w kenar (m).
+ */
+export const rainMapU = {
+  rmTex: { value: empty as THREE.Texture },
+  rmKind: { value: emptyKind as THREE.Texture },
+  rmAt: { value: new THREE.Vector4(0, 0, 1, 0) },
+  rmDim: { value: new THREE.Vector4(1, 0, 1, 1) },
+};
+
+/** rmTop( p ): kameraya göre (x, z) noktasındaki en üst yüzey: x yüksekliği (kameraya göre), y türü (0 toprak, 0,5 su, 1 yapı). */
+export const RAIN_MAP_PARS = /* glsl */ `
+  uniform highp sampler2D rmTex;
+  uniform sampler2D rmKind;
+  uniform highp vec4 rmAt;
+  uniform highp vec4 rmDim;
+  vec2 rmTop( vec2 p ) {
+    vec2 uv = ( p - rmAt.xy ) * vec2( rmAt.z, - rmAt.z ) + 0.5;
+    if ( rmDim.y < 0.5 || any( lessThan( uv, vec2( 0.003 ) ) ) || any( greaterThan( uv, vec2( 0.997 ) ) ) ) return vec2( - 1e5, 0.0 );
+    return vec2( rmAt.w - textureLod( rmTex, uv, 0.0 ).r * rmDim.x, textureLod( rmKind, uv, 0.0 ).r );
+  }
+`;
+
+export class RainMap {
+  private readonly scene = new THREE.Scene();
+  private readonly cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, ABOVE + BELOW);
+  /** Yapı, araç, uçak: beyaz (tür 1). */
+  private readonly solid = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, fog: false });
+  private readonly ground: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  private rt: THREE.WebGLRenderTarget | null = null;
+  private n = 512;
+  private readonly pool: THREE.Mesh[] = [];
+  private readonly inst = new WeakMap<THREE.InstancedMesh, THREE.InstancedMesh>();
+  /** Haritanın ortası (dünya) ve kenarı. */
+  private readonly at = new THREE.Vector3(0, -1e9, 0);
+  private side = 0;
+  private age = 0;
+  private readonly sphere = new THREE.Sphere();
+  /** Harita okunabilir (kamera yakın, yağıyor). */
+  ready = false;
+
+  constructor(private readonly renderer: THREE.WebGLRenderer) {
+    this.scene.matrixWorldAutoUpdate = false;
+    const idx: number[] = [];
+    for (let j = 0; j < GRID; j++) {
+      for (let i = 0; i < GRID; i++) {
+        const a = j * (GRID + 1) + i;
+        idx.push(a, a + GRID + 1, a + 1, a + 1, a + GRID + 1, a + GRID + 2);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    const N = (GRID + 1) ** 2;
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(N * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    g.setIndex(idx);
+    this.ground = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: false }));
+    this.ground.frustumCulled = false;
+    this.cam.up.set(0, 0, -1);
+  }
+
+  /** Haritanın boyu (piksel); 0: harita yok (Basit). */
+  setSize(n: number): void {
+    if (n === this.n) return;
+    this.release();
+    this.n = n;
+  }
+
+  /**
+   * Her kare: harita gerekiyorsa yeniden çizilir, değerler kameraya göre güncellenir. focus: kameranın baktığı yer (yerde), dist: kamera
+   * uzaklığı, moving: haritadaki uçaklar yürüyor. roots: (merkez, yarıçap) içindeki nesnelerin kökleri.
+   */
+  update(on: boolean, focus: THREE.Vector3, dist: number, camera: THREE.Camera, dt: number, moving: boolean, roots: (at: THREE.Vector3, r: number) => THREE.Object3D[]): void {
+    const u = rainMapU;
+    if (!on || !this.n) {
+      this.ready = false;
+      u.rmDim.value.y = 0;
+      return;
+    }
+    const side = Math.min(SIDE[1], Math.max(SIDE[0], dist * SIDE_K));
+    this.age += dt;
+    const far = Math.hypot(focus.x - this.at.x, focus.z - this.at.z) > this.side * 0.07 || Math.abs(focus.y - this.at.y) > 20;
+    const zoomed = Math.abs(side - this.side) > this.side * 0.12;
+    if (!this.ready || far || zoomed ? this.age > 0.12 || !this.ready : this.age > (moving ? 0.16 : 3)) this.draw(focus, side, roots);
+    const e = camera.position;
+    u.rmAt.value.set(this.at.x - e.x, this.at.z - e.z, 1 / this.side, this.at.y + ABOVE - e.y);
+    u.rmDim.value.set(ABOVE + BELOW, 1, this.side / this.n, this.side);
+  }
+
+  private draw(focus: THREE.Vector3, side: number, roots: (at: THREE.Vector3, r: number) => THREE.Object3D[]): void {
+    this.age = 0;
+    this.side = side;
+    // Hücreye oturt: yeniden çizimde kenarlar kıpırdamasın
+    const cell = side / this.n;
+    this.at.set(Math.round(focus.x / cell) * cell, focus.y, Math.round(focus.z / cell) * cell);
+    this.layGround();
+    this.scene.children.length = 0;
+    this.scene.children.push(this.ground);
+    this.used = 0;
+    for (const r of roots(this.at, side * 0.75)) this.collect(r, side * 0.72);
+    const c = this.cam;
+    c.left = c.bottom = -side / 2;
+    c.right = c.top = side / 2;
+    c.position.set(this.at.x, this.at.y + ABOVE, this.at.z);
+    c.rotation.set(-Math.PI / 2, 0, 0);
+    c.updateMatrixWorld();
+    c.updateProjectionMatrix();
+    const r = this.renderer;
+    const rt = (this.rt ??= this.target());
+    const was = r.getRenderTarget();
+    const shadow = r.shadowMap.needsUpdate;
+    r.shadowMap.needsUpdate = false;
+    r.setRenderTarget(rt);
+    r.render(this.scene, c);
+    r.setRenderTarget(was);
+    r.shadowMap.needsUpdate = shadow;
+    rainMapU.rmTex.value = rt.depthTexture!;
+    rainMapU.rmKind.value = rt.texture;
+    this.ready = true;
+  }
+
+  /** Zemin ağı: araziden (su dahil); suyun türü ayrı. */
+  private layGround(): void {
+    const g = this.ground.geometry;
+    const p = g.getAttribute('position') as THREE.BufferAttribute;
+    const c = g.getAttribute('color') as THREE.BufferAttribute;
+    const { at, side } = this;
+    let k = 0;
+    for (let j = 0; j <= GRID; j++) {
+      for (let i = 0; i <= GRID; i++) {
+        const x = (i / GRID - 0.5) * side;
+        const z = (j / GRID - 0.5) * side;
+        p.setXYZ(k, x, groundLevel(at.x + x, at.z + z) - at.y, z);
+        // Doğrusal renk: hedef sRGB değil
+        const w = isWater(at.x + x, at.z + z) ? 0.5 : 0;
+        c.setXYZ(k, w, w, w);
+        k++;
+      }
+    }
+    p.needsUpdate = c.needsUpdate = true;
+    this.ground.matrixWorld.makeTranslation(at.x, at.y, at.z);
+  }
+
+  private used = 0;
+
+  /** Kökün haritaya düşen opak ağları (cam, alev, halka ve etiket sayılmaz). */
+  private collect(root: THREE.Object3D, reach: number): void {
+    root.updateMatrixWorld();
+    root.traverseVisible((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      const mat = (Array.isArray(m.material) ? m.material[0] : m.material) as THREE.Material;
+      if (!mat || mat.transparent || !mat.visible || !mat.depthWrite || (mat as THREE.ShaderMaterial).isShaderMaterial) return;
+      const im = m as THREE.InstancedMesh;
+      if (im.isInstancedMesh) {
+        if (!im.count) return;
+        let q = this.inst.get(im);
+        if (!q) {
+          q = new THREE.InstancedMesh(im.geometry, this.solid, 1);
+          q.matrixAutoUpdate = q.matrixWorldAutoUpdate = false;
+          q.frustumCulled = false;
+          this.inst.set(im, q);
+        }
+        q.geometry = im.geometry;
+        q.instanceMatrix = im.instanceMatrix;
+        q.count = im.count;
+        q.matrixWorld.copy(m.matrixWorld);
+        this.scene.children.push(q);
+        return;
+      }
+      if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+      this.sphere.copy(m.geometry.boundingSphere!).applyMatrix4(m.matrixWorld);
+      if (Math.hypot(this.sphere.center.x - this.at.x, this.sphere.center.z - this.at.z) > reach + this.sphere.radius) return;
+      let p = this.pool[this.used];
+      if (!p) {
+        p = this.pool[this.used] = new THREE.Mesh(undefined, this.solid);
+        p.matrixAutoUpdate = p.matrixWorldAutoUpdate = false;
+        p.frustumCulled = false;
+      }
+      this.used++;
+      p.geometry = m.geometry;
+      p.matrixWorld.copy(m.matrixWorld);
+      this.scene.children.push(p);
+    });
+  }
+
+  private target(): THREE.WebGLRenderTarget {
+    const depth = new THREE.DepthTexture(this.n, this.n, THREE.UnsignedIntType);
+    depth.minFilter = depth.magFilter = THREE.NearestFilter;
+    return new THREE.WebGLRenderTarget(this.n, this.n, {
+      format: THREE.RedFormat, type: THREE.UnsignedByteType, depthTexture: depth, generateMipmaps: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter,
+    });
+  }
+
+  /** Kapatılınca belleği bırak. */
+  release(): void {
+    this.ready = false;
+    rainMapU.rmDim.value.y = 0;
+    rainMapU.rmTex.value = empty;
+    rainMapU.rmKind.value = emptyKind;
+    if (!this.rt) return;
+    this.rt.depthTexture?.dispose();
+    this.rt.dispose();
+    this.rt = null;
+  }
+}

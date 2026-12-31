@@ -7,6 +7,7 @@
 // bulutunki.
 
 import * as THREE from 'three';
+import { noiseAt } from './noiseTex';
 import { CLOUD_STATE, WX_PARS, wxU } from './weather';
 
 const VS = /* glsl */ `
@@ -54,6 +55,47 @@ const FS = /* glsl */ `
   }
 `;
 
+/**
+ * Kapalı göğün kendi örtüsü: yağmur bulutlarının arasındaki boşlukları doldurur. Sağanakta her yer gölgede kalır (tek tek bulutların
+ * arasından tam güneş geçiyordu: yağmurun altı günlük güneşlikti), kapanırken yama yama. Düşük kalitede ve bulutlar kapalıyken
+ * haritada yalnız bu var. storm: kapalılık; q: rüzgârla akan yer (m).
+ */
+const DECK = 0.93;
+const DECK_VS = /* glsl */ `
+  uniform vec2 drift;
+  uniform vec2 flow;
+  uniform float span;
+  varying float vS;
+  varying vec2 vQ;
+  ${WX_PARS}
+  void main() {
+    vec2 s = position.xy * 0.5 * span;
+    vec2 wp = s + drift;
+    wp -= span * floor( wp / span + 0.5 );
+    vS = wxStorm( wxAt( wp ) );
+    vQ = s + drift - flow;
+    gl_Position = vec4( position.xy, 0.0, 1.0 );
+  }
+`;
+const DECK_FS = /* glsl */ `
+  uniform sampler2D noiseTex;
+  varying float vS;
+  varying vec2 vQ;
+  void main() {
+    if ( vS < 0.02 ) discard;
+    float n = texture2D( noiseTex, ( vQ / 2600.0 + 77.5 ) / 256.0 ).r * 0.6 + texture2D( noiseTex, ( vQ / 950.0 + 31.5 ) / 256.0 ).r * 0.4;
+    float a = ${DECK.toFixed(2)} * smoothstep( 0.3, 0.85, vS + ( n - 0.5 ) * 0.7 * ( 1.0 - vS ) );
+    gl_FragColor = vec4( a, a, a, a );
+  }
+`;
+/** Örtünün işlemcideki karşılığı: storm kapalılık, (x, z) rüzgârla akan yer. */
+export function deckAt(storm: number, x: number, z: number): number {
+  if (storm < 0.02) return 0;
+  const n = noiseAt(x / 2600 + 77, z / 2600 + 77) * 0.6 + noiseAt(x / 950 + 31, z / 950 + 31) * 0.4;
+  const t = Math.min(1, Math.max(0, (storm + (n - 0.5) * 0.7 * (1 - storm) - 0.3) / 0.55));
+  return DECK * t * t * (3 - 2 * t);
+}
+
 const _clear = new THREE.Color();
 
 export class CloudShade {
@@ -64,6 +106,8 @@ export class CloudShade {
   private readonly u = {
     ...wxU,
     drift: { value: new THREE.Vector2() },
+    /** Rüzgâr kaymasının sarılmamış hâli: örtünün deseni haritanın ortasında yarılmasın. */
+    flow: { value: new THREE.Vector2() },
     span: { value: 1 },
     px: { value: 1 },
     /** Açık hava bulutlarının koyuluk payı (hava kapalıyken 1: eski gölge). */
@@ -74,6 +118,12 @@ export class CloudShade {
     blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcColorFactor,
     blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
   });
+
+  private readonly deck = new THREE.Mesh(new THREE.PlaneGeometry(2, 2, 96, 96), new THREE.ShaderMaterial({
+    uniforms: this.u, vertexShader: DECK_VS, fragmentShader: DECK_FS, transparent: true, depthTest: false, depthWrite: false,
+    blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcColorFactor,
+    blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
+  }));
 
   get texture(): THREE.Texture | null {
     return this.rt?.texture ?? null;
@@ -118,7 +168,11 @@ export class CloudShade {
     }
     this.mesh = new THREE.Mesh(g, this.mat);
     this.mesh.frustumCulled = false;
+    this.mesh.visible = n > 0;
     this.scene.add(this.mesh);
+    this.deck.frustumCulled = false;
+    this.deck.renderOrder = -1;
+    this.scene.add(this.deck);
     this.u.span.value = span;
     this.u.px.value = span / res;
     if (this.rt && this.rt.width !== res) {
@@ -131,10 +185,12 @@ export class CloudShade {
     });
   }
 
-  /** Haritayı o anki havayla çiz. fairK: açık hava bulutlarının payı. */
-  draw(renderer: THREE.WebGLRenderer, driftX: number, driftZ: number, fairK: number): void {
+  /** Haritayı o anki havayla çiz. drift: rüzgâr kayması (sarılı), flow: sarılmamış hâli; fairK: açık hava bulutlarının payı. */
+  draw(renderer: THREE.WebGLRenderer, driftX: number, driftZ: number, flowX: number, flowZ: number, fairK: number): void {
     if (!this.rt || !this.mesh) return;
     this.u.drift.value.set(driftX, driftZ);
+    this.u.flow.value.set(flowX, flowZ);
+    this.deck.visible = wxU.wxOn.value > 0.5;
     this.u.fairK.value = fairK;
     const was = renderer.getRenderTarget();
     const alpha = renderer.getClearAlpha();

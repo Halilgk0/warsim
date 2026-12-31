@@ -758,7 +758,7 @@ const DIFFUSE = /* glsl */ `
       reflectedLight.directSpecular /= 1.0 + max( sq.r, max( sq.g, sq.b ) ) / sl;
     #endif
     // Kanadın, kuyruğun ve askıların gölgesi (selfShadow.ts)
-    float sun = skSunLit( nonPerturbedNormal );
+    float sun = skSunLit( nonPerturbedNormal ) * cloudLit;
     reflectedLight.directDiffuse *= sun;
     reflectedLight.directSpecular *= sun;
     #ifdef SKIN_FINE
@@ -1037,7 +1037,8 @@ export function skinMaterial(info: SkinInfo, detail: number): THREE.MeshPhongMat
       // Havadaki uçağı gök her yandan aydınlatır: gölgedeki yüz kömür gibi kararmasın
       .replace('#include <aomap_fragment>', `reflectedLight.indirectDiffuse *= 1.3;\n${HAZE}\n#include <aomap_fragment>\n${REFL}`);
   };
-  m.defines = {};
+  // Bulut gölgesi DIFFUSE'da (güneşin bütün parlamalarıyla birlikte)
+  m.defines = { CLOUD_SHADE_LATE: '' };
   if (detail) m.defines.SKIN_DETAIL = '';
   if (f === 'metal') m.defines.SKIN_METAL = '';
   if (f === 'gloss') m.defines.SKIN_GLOSS = '';

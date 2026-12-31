@@ -21,15 +21,13 @@ import * as THREE from 'three';
 import { MAP_SIZE } from '../sim/mapData';
 import { groundLevel, terrainMap } from '../sim/terrain';
 import { smoothstep } from '../core/math';
-import { WIND, linkAtmosphere } from './atmosphere';
+import { CLOUD_SHADE_H, WIND, atmoU, linkAtmosphere } from './atmosphere';
 import { puffQuad, puffTexture } from './effects';
-import { CLOUD_STATE, WX_PARS, cloudState, wxU, type Weather } from './weather';
-import { CloudShade } from './cloudShade';
+import { CLOUD_STATE, WX_PARS, cloudState, stormOf, wxU, type Weather } from './weather';
+import { CloudShade, deckAt } from './cloudShade';
 
 /** Bulut alanının kenarı (m): harita ve çevresi; bulutlar bu karede sarar (rüzgârla çıkan öbür yandan girer). Harita büyüklüğüyle değişir (build). */
 let SPAN = MAP_SIZE * 1.3;
-/** Bulut gölgesinin hesaplandığı ortalama yükseklik (m). */
-const SHADOW_H = 2300;
 /** Kameradan bu uzaklığa kadar bulutlar çizilir (m; ötesi sisin içinde). */
 const VIEW = 55000;
 /** Aday ızgarası (m). */
@@ -191,21 +189,15 @@ function noiseVolume(): THREE.Data3DTexture {
   return t;
 }
 
-/** Bulut gölgesi değerleri: arazi ve ağaç malzemeleri (linkCloudShadow), ışık huzmeleri (shafts.ts cloudU) paylaşır. */
-const shadowU = {
-  cloudMap: { value: null as THREE.Texture | null },
-  /** x, z: rüzgâr kayması (m), z: 1 / alan, w: gölge gücü (0 kapalı) */
-  cloudShadow: { value: new THREE.Vector4(0, 0, 1 / SPAN, 0) },
-  cloudSun: { value: new THREE.Vector3(0, 1, 0) },
-  /** Tam örtünün altında gök ışığının azalması (0: hava kapalı, eski görünüm). */
-  cloudDeep: { value: 0 },
-};
+/** Bulut gölgesi değerleri (atmosphere.ts): bütün ışıklı malzemeler, linkCloudShadow ve ışık huzmeleri (shafts.ts cloudU) paylaşır. */
+const shadowU = { cloudMap: atmoU.cloudMap, cloudShadow: atmoU.cloudShadow, cloudSun: atmoU.cloudSun, cloudDeep: atmoU.cloudDeep };
 /** Aynı değerler ve bulut katının yüksekliği (shafts.ts CloudU). */
-export const cloudU = { ...shadowU, cloudH: { value: SHADOW_H } };
+export const cloudU = { ...shadowU, cloudH: { value: CLOUD_SHADE_H } };
 
 /**
  * Bulut gölgesini bir Lambert gölgelendiricisine ekle: yalnız doğrudan güneş ışığı azalır (gökten gelen ışık kalır).
- * Örnekli ve örneksiz ağlarda çalışır. Kendi onBeforeCompile'ı içinde, linkAtmosphere ile birlikte çağrılır.
+ * Örnekli ve örneksiz ağlarda çalışır. Kendi onBeforeCompile'ı içinde, linkAtmosphere ile birlikte çağrılır. Dünya konumunu
+ * (vCloudW) kullanan malzemeler içindir; öbür ışıklı malzemeler gölgeyi kendiliğinden alır (atmosphere.ts lights_fragment_end).
  */
 export function linkCloudShadow(shader: { uniforms: Record<string, THREE.IUniform>; vertexShader: string; fragmentShader: string }): void {
   Object.assign(shader.uniforms, shadowU);
@@ -218,16 +210,12 @@ export function linkCloudShadow(shader: { uniforms: Record<string, THREE.IUnifor
         vCloudW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;
       #endif`);
   shader.fragmentShader = shader.fragmentShader
-    .replace('#include <common>', '#include <common>\nvarying vec3 vCloudW;\nuniform sampler2D cloudMap;\nuniform vec4 cloudShadow;\nuniform vec3 cloudSun;\nuniform float cloudDeep;')
+    .replace('#include <common>', '#include <common>\n#define CLOUD_SHADE_OWN\nvarying vec3 vCloudW;\nuniform sampler2D cloudMap;\nuniform vec4 cloudShadow;\nuniform vec3 cloudSun;\nuniform float cloudDeep;')
     .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       if ( cloudShadow.w > 0.0 ) {
         // Güneşe doğru bulut yüksekliğine çıkılan noktanın bulut örtüsü
-        vec2 cp = vCloudW.xz + cloudSun.xz * ( ( ${SHADOW_H.toFixed(1)} - vCloudW.y ) / max( cloudSun.y, 0.12 ) ) - cloudShadow.xy;
+        vec2 cp = vCloudW.xz + cloudSun.xz * ( ( ${CLOUD_SHADE_H.toFixed(1)} - vCloudW.y ) / max( cloudSun.y, 0.12 ) ) - cloudShadow.xy;
         float cs = texture2D( cloudMap, cp * cloudShadow.z + 0.5 ).r;
-        #ifdef CLOUD_SHADE_AIR
-          // Bulut katından yukarı çıkan uçağa gölge düşmez
-          cs *= 1.0 - smoothstep( 1500.0, 2700.0, vCloudW.y );
-        #endif
         reflectedLight.directDiffuse *= 1.0 - cs * cloudShadow.w;
         // Kalın bulutun altında gökten gelen ışık da azalır (yağmur bulutunun altı koyu)
         reflectedLight.indirectDiffuse *= 1.0 - cloudDeep * cs * cs;
@@ -333,6 +321,8 @@ export class Clouds {
     this.geo.setAttribute('cShape', this.shape);
     this.geo.instanceCount = 0;
     const mat = new THREE.MeshLambertMaterial({ map: puffTexture(), transparent: true, depthWrite: false });
+    // Bulut kendi gölgesini almaz
+    mat.defines = { CLOUD_SHADE_OWN: '' };
     mat.onBeforeCompile = (shader) => {
       linkAtmosphere(shader);
       Object.assign(shader.uniforms, this.u);
@@ -614,7 +604,8 @@ export class Clouds {
         dat.push(P[p + 3] * 0.85, k0 * P[p + 9], c.rank, c.kind);
       }
     }
-    this.shade.set(pos, dat, SPAN, this.density >= 1 ? SHADOW_RES : 1536);
+    // Bulut çizilmiyorsa (Düşük, bulutlar kapalı) haritada yalnız kapalı göğün örtüsü: küçük doku yeter
+    this.shade.set(pos, dat, SPAN, this.density <= 0 ? 512 : this.density >= 1 ? SHADOW_RES : 1536);
     shadowU.cloudMap.value = this.shade.texture;
     this.shadeAt = -1e9;
   }
@@ -624,16 +615,16 @@ export class Clouds {
    * Kameranın bulunduğu yerin göğü ve güneş diski buna göre kısılır.
    */
   lightAt(p: THREE.Vector3, sunDir: THREE.Vector3, wx: Weather, time: number): number {
-    if (this.density <= 0 || !this.clouds.length || sunDir.y < 0.08) return 1;
-    const k = (SHADOW_H - p.y) / Math.max(sunDir.y, 0.12);
+    const on = wxU.wxOn.value > 0.5;
+    if ((!on && (this.density <= 0 || !this.clouds.length)) || sunDir.y < 0.08) return 1;
+    const k = (CLOUD_SHADE_H - p.y) / Math.max(sunDir.y, 0.12);
     const ox = WIND.x * time;
     const oz = WIND.z * time;
     const cx = p.x + sunDir.x * k - ox;
     const cz = p.z + sunDir.z * k - oz;
-    const on = wxU.wxOn.value > 0.5;
     const fair = on ? 0.85 : 1;
     const P = this.puffs;
-    let t = 1;
+    let t = on ? 1 - deckAt(stormOf(wx.at(cx + ox, cz + oz, time)), cx, cz) : 1;
     for (const c of this.clouds) {
       if (c.kind === 2) continue;
       const dx = wrap(cx - c.x);
@@ -784,18 +775,18 @@ export class Clouds {
     camera: THREE.Camera, time: number, camDist: number, target: THREE.Vector3, sunDir: THREE.Vector3, skyLight: number,
     glow: THREE.Color, clear: boolean, wx: Weather, above: number,
   ): void {
-    if (this.density > 0 && this.mapId !== terrainMap.key) this.build();
+    const live = wxU.wxOn.value > 0.5;
+    if ((this.density > 0 || live) && this.mapId !== terrainMap.key) this.build();
     const on = this.density > 0 && this.clouds.length > 0;
     const ox = WIND.x * time;
     const oz = WIND.z * time;
     // Strateji uzaklığında bulut ve gölgesi birlikte söner (harita ölçeğinde gölge tek başına leke gibi duruyor);
     // gölge güneş alçaldıkça da (uzun, dağınık gölge) söner
     const fade = 1 - smoothstep(18000, 40000, camDist);
-    const live = wxU.wxOn.value > 0.5;
-    shadowU.cloudShadow.value.set(wrap(ox), wrap(oz), 1 / SPAN, on ? (live ? 0.88 : 0.72) * fade * smoothstep(0.08, 0.35, sunDir.y) : 0);
-    shadowU.cloudDeep.value = live ? 0.3 * fade : 0;
+    shadowU.cloudShadow.value.set(wrap(ox), wrap(oz), 1 / SPAN, on || live ? (live ? 0.95 : 0.72) * fade * smoothstep(0.08, 0.35, sunDir.y) : 0);
+    shadowU.cloudDeep.value = live ? 0.14 * fade : 0;
     shadowU.cloudSun.value.copy(sunDir);
-    if (on && fade > 0) this.drawShade(time, live, ox, oz);
+    if ((on || live) && fade > 0) this.drawShade(time, live, ox, oz);
     this.u.cloudSunDir.value.copy(sunDir);
     this.mesh.visible = on && fade > 0.01;
     this.shown = this.mesh.visible ? fade : 0;
@@ -837,7 +828,7 @@ export class Clouds {
     const now = performance.now();
     const fresh = this.shadeAt < -1e8 || live !== this.shadeOn;
     if (!fresh && (!live || (Math.abs(time - this.shadeAt) < SHADE_EVERY || now - this.shadeReal < SHADE_REAL * 1000) && Math.abs(time - this.shadeAt) < 60)) return;
-    this.shade.draw(this.renderer, wrap(ox), wrap(oz), live ? 0.85 : 1);
+    this.shade.draw(this.renderer, wrap(ox), wrap(oz), ox, oz, live ? 0.85 : 1);
     this.shadeAt = time;
     this.shadeReal = now;
     this.shadeOn = live;
