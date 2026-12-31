@@ -307,6 +307,19 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       30 → 58; iniş düzleştirmesi de bununla sınırlı). Yeni burun tekerlekli uçakta `takim.mjs --kuyruk` ("42 cm payla") ve oyunun kendi
       kalkışından `govde_acisi <uçaklar> seri=a.json` → `takim.mjs --pay a.json` ile ölç; alçak duran jet `WHEELS_OFF` tablosuna girer. Denetim
       `tools/sim/govde_acisi` (tek adımda en çok 0,3°): 29 türde burun en hızlı ~4°/sn; eskiden tek adımda 7° atlıyor, tekerler 0,6 m sıçrıyordu.
+    - Taksi (2026-12-31, kullanıcı isteği: "aciliyeti olmayan görevlerde uçaklar direkt pistin başında spawn olmasın"; `structures/taxi.ts`):
+      önleme ve alarm dışındaki her görevde uçak apronun park yerinde belirir, motorunu çalıştırır, taksi yolundan ve pist başının ötesindeki
+      çevre yolundan gelir, sırası gelince piste girip kalkar. Emirden ilk kalkış koşusuna ~95 sn (`TAXI_TIME`; 124 türde 98–145 sn);
+      planlayıcının süreleri ve botların nöbet devri bunu sayar. Önleme ve alarm kolu eskisi gibi pist başından, sıradakilerin önünden kalkar.
+      - Yalnız harekâtta (`world.taxi`: `campaign.ts`, `save.ts`). Ana menü, senaryo ve ölçümlerde kapalı: sonuçları eski kodla bit bit aynı.
+      - Yol üssün çizimine göre (`render/structures.ts` `airfieldGrounds`, `APRON_BAYS`, `placeParked`): orada yol ya da park yeri değişirse
+        `taxi.ts` de değişir. Denetim `tools/sim/taksi_tur hepsi`: 124 tür × 4 uçak betondan çıkmıyor, en dar yerde iki uçak arası 12,8 m;
+        olaylar (iniş trafiği, araya giren alarm, geri çağırma, yıkılan üs, bomba) `tools/sim/taksi_olay`.
+      - Sıra `airbase.ts`: `taxiing`, `taxiBays`, `mayEnter` (inen uçak önünden geçince arkasından girilir). Kol geri çağrılır ya da üs düşerse
+        `world.cancelTakeoffs` (hepsi kalkmadan geri alınan tekrarlanan görev durur: `standing.ts` `calledOff`). Takside bomba vurabilir, yakıt yakılmaz. Durum düz sayılar: kayda, canlı kopyaya ve `stateHash`'e girer.
+      - Çizim: egzoz dumanı, dönen burun tekeri ve dümen (`gearMotion.ts`), gece farlar, yerde rölanti sesi; kışın yol birleşmeleri kürenmiş.
+      - Bot dengesi (`tools/sim/bot_taksi`): 240 dk'lık harekâtlarda (78 koşu taksisiz, 30 koşu son hâl; elenen taraf sayısı sabit tutularak) filo, kayıp, maden, akın başarısı, önleme ve eskort aynı.
+        Bot devriyesinin süresi taksi kadar uzun (`commander.ts` `maintainCap`): 600 sn'de kalınca eskort %15, önleme %8 azalıyordu.
     - İniş `ops.ts`: her denemenin tarzı `LandingStyle` (yaklaşma uzunluğu, hız, teker koyma, fren), uçak kimliği ve deneme
       sayısından türer; ortak `Math.random` akışına dokunmaz. Pas geçen uçak (`missed`) sırasını bırakır, pistin yanından döner.
       Pas geçme ve iniş tuzakları (2026-11-18; deneme scratchpad `kontrol/pas.ts`, `kontrol/inis.ts`, eski kodla yan yana):
@@ -2699,7 +2712,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     ürün açıklaması bağlanır. Gizlilik, KVKK ve hesap silme metinleri aynı gün Polar'ı, sipariş kayıtlarını ve 3 kayıt yerini
     anlatacak biçimde güncellendi (taslak `release/avukat/destekci_paketi_taslak.md`, git dışı). Oyunda metin değişince
     yeniden onay istenmez: önemli değişiklik haberle duyurulur.
-- **`src/autoFast.ts`:** Boş yolda otomatik 2×. 1× seçiliyken kollar yalnız yoldaysa oyun 2× akar. Görev, çatışma,
+- **`src/autoFast.ts`:** Boş yolda otomatik 2×. 1× seçiliyken kollar yalnız yoldaysa oyun 2× akar (taksideki kol da yolda sayılır; kamera taksiye yakından bakıyorsa gerçek hızda). Görev, çatışma,
   kalkış, iniş ya da bilinen düşman yakındaysa 1× olur. Ayarlar → Oyun.
 - **`src/rec/`:** Video kayıt kipi. Tohumlu ve tekrarlanabilir sinematik çekimler, kare kare görüntü ve onunla senkron
   ses. Yayın derlemesine girmez.
