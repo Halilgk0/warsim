@@ -997,7 +997,7 @@ const WET_SKIN = /* glsl */ `
   if ( wetK.x > 0.0 ) {
     float open = 1.0;
     #ifdef USE_FOG
-      if ( vWtG.w < 1.0 ) open = 1.0 - wtCover( vFogRel, 3.4, 4.2 );
+      if ( vWtG.w < 1.0 ) open = 1.0 - wtCover( vFogRel, 3.4, 4.2, 5.0 );
     #endif
     wtF = wetK.x * open * mix( 1.0, 0.35, smoothstep( 0.2, 0.9, dot( skN, vWtG.xyz ) ) );
     vec2 wo = wtBody( skP, skN, vWtG, wtF, length( abs( wtDx ) + abs( wtDy ) ), wtGr );

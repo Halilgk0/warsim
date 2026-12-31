@@ -35,9 +35,10 @@ emptyShade.needsUpdate = true;
 /**
  * Gölgelendiricilerin okuduğu değerler. rmAt: xy haritanın ortası (kameraya göre x, z), z 1 / kenar, w üst yükseklik (kameraya göre).
  * rmDim: x yükseklik aralığı (m), y harita açık mı, z bir hücre (m), w kenar (m).
- * rmKind: R tür; Yüksek'te G nesnenin en alt yüzeyinin derinliği (0: nesne yok, yalnız zemin), B gövdenin açıklığı (yansıma, wet.ts),
- * A zeminin (arazi ve levhalar) 1 − derinliği.
- * rmShade (Yüksek): R zeminin gördüğü gök (1 açık; uçağın altında azalır), G yağmurdan korunan pay.
+ * rmKind: R tür; Yüksek'te G nesnenin en alt yüzeyinin derinliği (0: nesne yok, yalnız zemin), B gövdenin açıklığı (yansıma, wet.ts;
+ * yapıda + 2: içi dolu sayılır), A zeminin (arazi ve levhalar) 1 − derinliği.
+ * rmShade (Yüksek): R zeminin gördüğü gök (1 açık; uçağın altında azalır), G yağmurdan korunan pay, B nesnenin yeri (kaba katmanlarıyla:
+ * yakında hiç nesne yoksa yansıma ışını yürümez).
  */
 export const rainMapU = {
   rmTex: { value: empty as THREE.Texture },
@@ -100,8 +101,8 @@ export class RainMap {
         wn = mat3( modelMatrix ) * wn;
         gl_Position.xy += vec2( wn.x, - wn.z ) / max( length( wn ), 1e-4 ) * half0;
         int s = int( surf );
-        // tone -1: yapı parçası, -2: arazi
-        vU = vec2( tone < - 1.5 || tone < 0.0 && ( ${PAVED} ) ? 1.0 : 0.0, tone < 0.0 ? dot( color, vec3( 0.2126, 0.7152, 0.0722 ) ) : tone );
+        // tone -1: yapı parçası, -2: arazi. Yapının içi dolu sayılır (açıklığa 2 eklenir; ağaç tacı hariç)
+        vU = vec2( tone < - 1.5 || tone < 0.0 && ( ${PAVED} ) ? 1.0 : 0.0, tone < 0.0 ? dot( color, vec3( 0.2126, 0.7152, 0.0722 ) ) + ( s == 30 ? 0.0 : 2.0 ) : tone );
       }`,
     fragmentShader: /* glsl */ `
       varying vec2 vU;
@@ -141,23 +142,37 @@ export class RainMap {
         for ( int k = 0; k < 4; k ++ ) {
           // Yağmurun geldiği yön; esintiyle eğimi ve yönü değişir
           vec2 up = vec2( - 0.43, 0.14 ) * ( 0.7 + 0.2 * float( k ) ) + vec2( 0.14, 0.43 ) * ( k == 1 ? 0.22 : k == 2 ? - 0.22 : 0.0 );
-          // Işın hücre hücre: ince duvar atlanmaz. Alçak örtü (kanat) serpintiyi kesmez; çatı ve duvar keser
+          // Işın hücre hücre: ince duvar atlanmaz. Alçak örtü (kanat) serpintiyi kesmez; yapının duvarı ve çatısı keser
           float dy = max( dim.z / length( up ), 0.5 );
           float y0 = 0.15;
           float d = 0.0;
           for ( int i = 0; i < 30; i ++ ) {
             float y1 = y0 + dy;
             vec2 q = vUv + up * ( y0 + y1 ) * 0.5 * m;
-            float g = textureLod( kind, q, 0.0 ).g;
-            if ( g > 0.0 && ( base - g ) * dim.x < y1 && ( base - textureLod( top, q, 0.0 ).r ) * dim.x > y0 ) {
-              d = max( d, mix( 0.72, 1.0, smoothstep( 5.0, 8.0, ( base - textureLod( top, q, 0.0 ).r ) * dim.x ) ) );
+            vec2 g = textureLod( kind, q, 0.0 ).gb;
+            if ( g.x > 0.0 && ( base - g.x ) * dim.x < y1 && ( base - textureLod( top, q, 0.0 ).r ) * dim.x > y0 ) {
+              d = max( d, g.y >= 2.0 ? 1.0 : mix( 0.72, 1.0, smoothstep( 5.0, 8.0, ( base - textureLod( top, q, 0.0 ).r ) * dim.x ) ) );
               if ( d > 0.99 ) break;
             }
             y0 = y1;
           }
           dry += 0.25 * d;
         }
-        gl_FragColor = vec4( 1.0 - min( occ, 1.0 ), dry, 0.0, 1.0 );
+        // Duvarın dibi: üstünde çatı, yanında yere inen duvar varsa içerisi kuru (duvarın öbür yanındaki ıslaklık haritanın iri
+        // hücresinden hangarın tabanına sızıyor, dipte parlak bir çizgi kalıyordu)
+        float wall = 0.0;
+        float roof = 0.0;
+        float rad = max( 1.4, dim.y / 180.0 );
+        for ( int i = 0; i < 16; i ++ ) {
+          float a = ( float( i ) + ( i < 8 ? 0.0 : 0.5 ) ) * 0.7854;
+          vec2 q = vUv + ( i < 8 ? rad : rad * 0.5 ) * vec2( cos( a ), sin( a ) ) * m;
+          vec4 k = textureLod( kind, q, 0.0 );
+          if ( k.b < 2.0 ) continue;
+          if ( ( base - k.g ) * dim.x > 2.0 ) roof ++;
+          else if ( ( base - textureLod( top, q, 0.0 ).r ) * dim.x > 0.7 ) wall = 1.0;
+        }
+        dry = max( dry, wall * step( 2.5, roof ) );
+        gl_FragColor = vec4( 1.0 - min( occ, 1.0 ), dry, step( 1e-6, textureLod( kind, vUv, 0.0 ).g ), 1.0 );
       }`,
     depthTest: false, depthWrite: false, fog: false,
   });
@@ -283,7 +298,7 @@ export class RainMap {
       su.kind.value = rt.texture;
       su.top.value = rt.depthTexture;
       su.dim.value.set(ABOVE + BELOW, side, side / this.n);
-      this.srt ??= new THREE.WebGLRenderTarget(256, 256, { depthBuffer: false, generateMipmaps: false });
+      this.srt ??= new THREE.WebGLRenderTarget(256, 256, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
       r.setRenderTarget(this.srt);
       r.render(this.quad, c);
       r.autoClear = auto;

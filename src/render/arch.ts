@@ -1214,7 +1214,7 @@ const bakedWet = (): string => /* glsl */ `
     float foot = length( abs( dpx ) + abs( dpy ) );
     if ( wetK.x > 0.0 ) {
       vec3 wn = normalize( vWtN ) * ( gl_FrontFacing ? 1.0 : - 1.0 );
-      wtF = wetK.x * ( 1.0 - wtCover( vCloudW - cameraPosition, 1.8, 2.6 ) ) * mix( 1.0, 0.3, smoothstep( 0.2, 0.9, dot( wn, vWtG.xyz ) ) );
+      wtF = wetK.x * ( 1.0 - wtCover( vCloudW - cameraPosition, 1.8, 2.6, 5.0 ) ) * mix( 1.0, 0.3, smoothstep( 0.2, 0.9, dot( wn, vWtG.xyz ) ) );
       vec3 gr;
       vec2 o = wtBody( vAP, wn, vWtG, wtF, foot, gr );
       if ( wtF > 0.0 ) normal = wtBend( normal, gr * 0.5, dpx, dpy, faceDirection );

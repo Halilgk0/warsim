@@ -964,6 +964,30 @@ export function snowPath(raw: RawParts, pts: [number, number][], w: number, y: n
 
 // ------------------------------------------------------------------
 
+/** Parçanın üstünde en az 0,5 m boşlukla örtü var mı (beş noktadan dördü). */
+function roofedOver(raw: RawParts, p: number, cov: Covers): boolean {
+  const m = p * 7;
+  const x0 = raw.meta[m + 1];
+  const z0 = raw.meta[m + 3];
+  const w = raw.meta[m + 4] - x0;
+  const d = raw.meta[m + 6] - z0;
+  let k = 0;
+  for (const [u, v] of [[0.5, 0.5], [0.2, 0.2], [0.8, 0.2], [0.2, 0.8], [0.8, 0.8]]) if (cov.above(x0 + w * u, raw.meta[m + 5] + 0.5, z0 + d * v, p)) k++;
+  return k >= 4;
+}
+
+/** Karsız haritada yalnız hangar ve sundurma tabanlarını işaretle (b.build'den önce): yağmurda kuru kalırlar (wet.ts). */
+export function markShelter(b: ArchBatch): void {
+  const raw = b.raw;
+  const n = raw.count();
+  let cov: Covers | null = null;
+  for (let p = 0; p < n; p++) {
+    const m = p * 7;
+    if (raw.meta[m + 5] > 2 || (raw.meta[m + 4] - raw.meta[m + 1]) * (raw.meta[m + 6] - raw.meta[m + 3]) < 12 || raw.surfs[p] >= SURF.leaf) continue;
+    if (roofedOver(raw, p, (cov ??= new Covers(raw)))) raw.shelter(p);
+  }
+}
+
 /**
  * Yapının bütün parçalarına biriken kar (b.build'den hemen önce; yalnız kış haritası açıkken çağrılır): önce üstü kapalı
  * parçalar işaretlenir, sonra çatı karı ve duvar dibi yığınları eklenir.
@@ -992,10 +1016,7 @@ export function addSnow(b: ArchBatch, opt: SnowOpt): void {
     const w = raw.meta[m + 4] - x0;
     const d = raw.meta[m + 6] - z0;
     if (w * d < 0.4) continue;
-    // Barınak: üstünde en az 0,5 m boşlukla örtü (beş noktadan dördü)
-    let k = 0;
-    for (const [u, v] of [[0.5, 0.5], [0.2, 0.2], [0.8, 0.2], [0.2, 0.8], [0.8, 0.8]]) if (cov.above(x0 + w * u, y1 + 0.5, z0 + d * v, p)) k++;
-    if (k >= 4) {
+    if (roofedOver(raw, p, cov)) {
       raw.shelter(p);
       continue;
     }

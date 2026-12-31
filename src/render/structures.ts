@@ -32,7 +32,7 @@ import { VehicleFleet, bakedVehicles, requestVehicles, vehicleStamp } from './ve
 import { BuildingModel, bakedBuildings, buildingStamp, requestBuildings } from './buildingModels';
 import { fireVehicle } from './fireVehicles';
 import { CrewGroup, crewReady, crewStamp, requestCrew, type Outfit } from './groundCrew';
-import { addSnow, type SnowOpt } from './snowPile';
+import { addSnow, markShelter, type SnowOpt } from './snowPile';
 import { airbaseBanks, airbaseDecor, hangarDecor } from './airbaseWinter';
 import { WinterFair, FAIR_FAR, FAIR_X, FAIR_Z } from './winterFair';
 import type { AircraftSpec } from '../sim/aircraft/specs';
@@ -2938,6 +2938,7 @@ export class StructureView {
         break;
     }
     if (this.winter) addSnow(b, this.snowOpt());
+    else markShelter(b);
     b.build(g, this.mat, s.kind === 'airbase' ? 450 : 0);
     this.reground();
   }
