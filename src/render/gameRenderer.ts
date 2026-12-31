@@ -1041,7 +1041,7 @@ export class GameRenderer {
     }
     this.clouds.update(
       this.camera, w.time, this.rig.distance, this.rig.target, this.atmosphere.sunDir, this.atmosphere.skyLight,
-      this.atmosphere.cloudGlow, !this.rig.director || this.cinemaClearClouds, this.weather, wx.on ? 1 - wx.under : 0,
+      this.atmosphere.cloudGlow, !this.rig.director || this.cinemaClearClouds, this.weather, wx.on ? 1 - wx.under : 0, this.atmosphere.sun,
     );
     // Yoğuşma izi ışıksız: gök kararınca o da kararır (gece yalnız ay ışığında soluk görünür). Gün batımında yüksek
     // bulutlar gibi güneşin son ışığını alır: beyazdan turuncu-pembeye döner

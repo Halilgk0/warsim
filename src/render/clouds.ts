@@ -21,7 +21,7 @@ import * as THREE from 'three';
 import { MAP_SIZE } from '../sim/mapData';
 import { groundLevel, terrainMap } from '../sim/terrain';
 import { smoothstep } from '../core/math';
-import { CLOUD_SHADE_H, WIND, atmoU, linkAtmosphere } from './atmosphere';
+import { CLOUD_SHADE_H, FOG_FN, GRADE_FN, WIND, atmoU, linkAtmosphere } from './atmosphere';
 import { puffQuad, puffTexture } from './effects';
 import { CLOUD_STATE, WX_PARS, cloudState, stormOf, wxU, type Weather } from './weather';
 import { CloudShade, deckAt } from './cloudShade';
@@ -36,6 +36,8 @@ const CELL = 3000;
 const PUFF_R = 1.3;
 /** Kamera bu kadar kayınca seçim ve sıralama yenilenir (m). */
 const RESELECT = 900;
+/** Yağmur pusunda bu kalınlığın (optik) ötesindeki bulut seçilmez: ufkun renginden ayırt edilemiyor, işin üçte biriydi. */
+const HAZE_MAX = 3.4;
 /** Bulut gölgesi haritasının çözünürlüğü (Yüksek; Orta'da 1536): gölge parçacıklardan çizilir, bulutun biçimini alır. */
 const SHADOW_RES = 2048;
 /** Hava açıkken gölge haritası en çok bu aralıkla yenilenir (dünya sn; ve gerçek sn). */
@@ -233,6 +235,12 @@ const VS_PARS = /* glsl */ `
   uniform float cloudClear;
   uniform vec3 cloudSunDir;
   uniform float cloudTop;
+  uniform vec3 cloudSunCol;
+  uniform vec3 cloudGlow;
+  uniform float cloudAmb;
+  uniform float toneMappingExposure;
+  uniform vec3 fogColor;
+  varying vec4 vCloudCol;
   varying float vCloudDk;
   varying float vCloudA;
   varying float vCloudShade;
@@ -242,6 +250,8 @@ const VS_PARS = /* glsl */ `
   varying vec3 vCW;
   ${WX_PARS}
   ${CLOUD_STATE}
+  ${FOG_FN}
+  ${GRADE_FN}
 `;
 
 const FS_PARS = /* glsl */ `
@@ -252,6 +262,7 @@ const FS_PARS = /* glsl */ `
   varying vec3 vCloudE;
   varying vec3 vCloudSun;
   varying vec3 vCW;
+  varying vec4 vCloudCol;
   uniform float cloudAmb;
   uniform float cloudTime;
   uniform vec2 cloudDrift;
@@ -279,6 +290,7 @@ export class Clouds {
     cloudGlow: { value: new THREE.Color(0, 0, 0) },
     cloudNoise: { value: noiseVolume() },
     cloudSunDir: { value: new THREE.Vector3(0, 1, 0) },
+    cloudSunCol: { value: new THREE.Color(0, 0, 0) },
     /** Yağmur bulutlarının görünen payı: kamera bulutların üstündeyken seyrelir. */
     cloudTop: { value: 1 },
     ...wxU,
@@ -307,10 +319,15 @@ export class Clouds {
 
   constructor(scene: THREE.Scene, private readonly renderer: THREE.WebGLRenderer) {
     this.pres = new Float32Array(this.capacity);
+    // Sekizgenin ortasına bir köşe: köşede hesaplanan renk (yağmur bulutunun altı) ortada da doğru olsun
     const quad = puffQuad();
     this.geo = new THREE.InstancedBufferGeometry();
-    this.geo.index = quad.index;
-    for (const k of ['position', 'normal', 'uv']) this.geo.setAttribute(k, quad.getAttribute(k));
+    const mid = { position: [0, 0, 0], normal: [0, 0, quad.getAttribute('normal').getZ(0)], uv: [0.5, 0.5] };
+    for (const k of ['position', 'normal', 'uv'] as const) {
+      const a = quad.getAttribute(k);
+      this.geo.setAttribute(k, new THREE.Float32BufferAttribute([...a.array, ...mid[k]], a.itemSize));
+    }
+    this.geo.setIndex(Array.from({ length: 8 }, (_, i) => [8, i, (i + 1) % 8]).flat());
     this.center = new THREE.InstancedBufferAttribute(new Float32Array(this.capacity * 4), 4).setUsage(THREE.DynamicDrawUsage);
     this.data = new THREE.InstancedBufferAttribute(new Float32Array(this.capacity * 4), 4).setUsage(THREE.DynamicDrawUsage);
     this.ext = new THREE.InstancedBufferAttribute(new Float32Array(this.capacity * 4), 4).setUsage(THREE.DynamicDrawUsage);
@@ -347,6 +364,8 @@ export class Clouds {
           float cC = cos( cAng );
           mat2 cR = mat2( cC, cS, -cS, cC );
           vec3 transformedNormal = vec3( cR * objectNormal.xy, objectNormal.z );`)
+        // Köşe normallerinin boyu eşit (0,8055): ortadaki köşeyle birlikte doğrusal kalsın diye birim yapılmaz
+        .replace('#include <normal_vertex>', 'vNormal = transformedNormal * 1.24146;')
         .replace('#include <project_vertex>', /* glsl */ `
           // Bulutun o andaki hâli havadan: doldukça büyür, seyrelince küçülüp dağılır; kapalı havada koyulaşır
           vec2 cMid = cCenter.xz - cShape.xy;
@@ -359,6 +378,20 @@ export class Clouds {
           vec4 mvPosition = viewMatrix * vec4( cW, 1.0 );
           // Sirrüs çizgileri yatayda uzun (en-boy oranı)
           vec2 cOff = cR * ( position.xy * vec2( cAsp, 1.0 ) ) * cSize;
+          // Düz tabanın altı görünmez: kare taban çizgisinden kırpılır, boşuna boyanmaz (bulut yükünün dörtte biriydi; kamera yana yatık
+          // değilken). Doku ve normal, kırpılan köşenin yeni yerine göre (puffQuad'daki doğrusal kural)
+          float cUp = viewMatrix[ 1 ][ 1 ];
+          if ( cAsp < 1.01 && cUp > 0.15 && abs( viewMatrix[ 1 ][ 0 ] ) < 0.02 ) {
+            float cRr = ${PUFF_R.toFixed(2)} * cSize;
+            float cY = min( ( cCenter.w - cAt.y ) / cUp, cRr );
+            if ( cY > cOff.y ) {
+              float cX = sqrt( max( cRr * cRr - cY * cY, 0.0 ) );
+              cOff = vec2( clamp( cOff.x, - cX, cX ), cY );
+              vec2 cP = ( cOff * cR ) / cSize;
+              vMapUv = cP * ${(0.25 / PUFF_R).toFixed(6)} + 0.25 + vec2( mod( cData.w, 2.0 ), floor( cData.w * 0.5 ) ) * 0.5;
+              vNormal = vec3( cR * ( cP * 0.62163 ), 0.48488 );
+            }
+          }
           mvPosition.xy += cOff;
           gl_Position = projectionMatrix * mvPosition;
           // İçinden geçerken yakın parçacık söner; kamera ile hedef arasındaki bulut açılır
@@ -386,6 +419,28 @@ export class Clouds {
             vCloudE = ( vec3( cShape.x, cCenter.y - cCenter.w, cShape.y ) * cGrow + wOff ) / cRad;
             vec3 cd = cloudSunDir / cRad;
             vCloudSun = vec3( dot( vCloudE, cd ), dot( cd, cd ), step( 0.0, cShape.z ) );
+          }
+          // Yağmur bulutunun altından bakış: renk (ışık, ton eşlemesi, pus) köşede; piksele doku ve gürültü kalır. Hesap parça
+          // gölgelendiricisindekiyle aynı (aomap_fragment); üst üste onlarca parçacıkta yükün yarısı buydu. w: 1 + pus payı
+          vCloudCol = vec4( 0.0 );
+          if ( cExt.w > 2.5 && cameraPosition.y < cCenter.w - 40.0 ) {
+            float cc = dot( vCloudE, vCloudE ) - 1.0;
+            float cq = vCloudSun.x * vCloudSun.x - vCloudSun.y * cc;
+            float cIn = cq > 0.0 ? max( ( sqrt( cq ) - vCloudSun.x ) / vCloudSun.y, 0.0 ) : 0.0;
+            float cLit = exp( - cIn / mix( 900.0, 380.0, smoothstep( 0.0, 0.35, abs( cloudSunDir.y ) ) ) );
+            float cNl = max( dot( vNormal, ( viewMatrix * vec4( cloudSunDir, 0.0 ) ).xyz ), 0.0 );
+            vec3 cSky = mix( atmoHorizon, atmoZenith, 0.55 );
+            cSky = mix( cSky, vec3( dot( cSky, vec3( 0.3, 0.59, 0.11 ) ) ), 0.4 );
+            float cDk = 1.0 - 0.8 * smoothstep( 0.05, 0.75, vCloudE.y );
+            vec3 cRel = vCW - cameraPosition;
+            float cLen = length( cRel );
+            vec3 cDir = cRel / max( cLen, 1.0 );
+            float cFwd = pow( max( dot( cDir, cloudSunDir ), 0.0 ), 14.0 );
+            vec3 cCol = cloudSunCol * ( RECIPROCAL_PI * ( 0.35 + 0.5 * cNl ) * mix( 0.2, 1.25, cLit ) + cFwd * 0.1 * mix( 0.3, 1.0, cLit ) )
+              + cloudGlow * ( 0.55 + 0.9 * smoothstep( 1500.0, 9000.0, vCW.y ) ) * mix( 0.6, 1.0, cLit );
+            cCol = ( cCol * ( 1.0 - 0.9 * cDk ) + cSky * cloudAmb * 0.33 * mix( 0.72, 0.9, cLit ) * ( 1.0 - 0.52 * cDk ) ) * cData.z;
+            float cFog = atmoFogAmount( cameraPosition.y, cDir, cLen );
+            vCloudCol = vec4( mix( sceneGrade( softNeutral( cCol ) ), atmoFogColor( fogColor, cDir ), cFog ), 1.0 + cFog );
           }`);
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', `#include <common>\n${FS_PARS}`)
@@ -404,6 +459,14 @@ export class Clouds {
           float dens = diffuseColor.a * mix( 0.55 + 0.9 * ( n1 - 0.5 ), 0.78, cCore ) + ( n2 - 0.5 ) * 0.32 * mix( 0.3, 1.0, cFine );
           diffuseColor.a = smoothstep( 0.12, 0.56, dens ) * vCloudA * smoothstep( 0.0, 1.0, vCloudBase );
           if ( diffuseColor.a < 0.004 ) discard;
+          #ifdef TONE_MAPPING
+            if ( vCloudCol.w > 0.5 ) {
+              // Ton eşlemesinden sonraki uzayda doku lekesi (karekök ≈ 1 / 2,2 kuvveti), pusla söner
+              float cTint = dot( diffuseColor.rgb, vec3( 0.333333 ) ) / vCloudShade * ( 0.9 + 0.1 * ( 1.0 - smoothstep( 0.35, 0.9, dens ) ) );
+              gl_FragColor = vec4( vCloudCol.rgb * mix( sqrt( cTint ), 1.0, vCloudCol.w - 1.0 ), diffuseColor.a );
+              return;
+            }
+          #endif
           // Yoğun çekirdek biraz daha gölgede (içinden ışık az geçer)
           diffuseColor.rgb *= 0.9 + 0.1 * ( 1.0 - smoothstep( 0.35, 0.9, dens ) );`)
         // Çoklu saçılma: bulutun gölgede kalan yanı da aydınlık (katı bir yüzey gibi kararmaz). Gök ışığının katı:
@@ -441,7 +504,7 @@ export class Clouds {
           }
           #include <aomap_fragment>`);
     };
-    mat.customProgramCacheKey = () => 'clouds6';
+    mat.customProgramCacheKey = () => 'clouds9';
     this.mesh = new THREE.Mesh(this.geo, mat);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 1;
@@ -651,6 +714,8 @@ export class Clouds {
   /** Seçim için önceden ayrılmış diziler (her seçimde yeni dizi kurulmasın): bulutun sırası, parçacık, konum; sıralama anahtarı. */
   private selBuf = new Float32Array(32768 * 5);
   private orderBuf = new Float64Array(32768);
+  /** Bulut başına seçimdeki doluluk. */
+  private stNow = new Float32Array(0);
 
   /** Yakındaki bulutları seç, parçacıkları uzaktan yakına sırala ve yükle. O an görünmeyecek bulut hiç alınmaz. */
   private select(cam: THREE.Vector3, ox: number, oz: number, wx: Weather, time: number, top: number): void {
@@ -659,6 +724,10 @@ export class Clouds {
     const P = this.puffs;
     const T = this.storms;
     const on = wxU.wxOn.value > 0.5;
+    // Pusun örttüğü uzaklık (ışın buluta dek yükselir, pus yükseldikçe incelir: ortalama yoğunluk ~0,7)
+    const reach = on ? Math.min(VIEW, HAZE_MAX / (0.7 * this.thick(cam.y))) : VIEW;
+    if (this.stNow.length < this.clouds.length) this.stNow = new Float32Array(this.clouds.length);
+    const now = this.stNow;
     let m = 0;
     for (let ci = 0; ci < this.clouds.length; ci++) {
       const c = this.clouds[ci];
@@ -667,8 +736,9 @@ export class Clouds {
       const z = wrap(c.z + oz);
       const dx = x - cam.x;
       const dz = z - cam.z;
-      const view = VIEW + c.r;
+      const view = reach + c.r;
       if (dx * dx + dz * dz > view * view) continue;
+      now[ci] = 1;
       if (on && c.kind !== 2) {
         // Sonraki seçime dek belirebilecek bulut da alınır (hava 30 sn'de en çok ~0,03 değişir)
         const w = wx.at(x, z, time);
@@ -679,6 +749,8 @@ export class Clouds {
           p = Math.max(p, _st.p);
         }
         if (p < 0.01) continue;
+        cloudState(w, c.rank, c.kind, top, true, _st);
+        now[ci] = _st.p;
       }
       for (let k = 0; k < c.n && m < 32768; k++) {
         const o = m * 5;
@@ -752,8 +824,7 @@ export class Clouds {
         sa[a + 2] = P[i + 10];
         sa[a + 3] = P[i + 11];
       }
-      if (on) cloudState(wx.at(ca[a] - sa[a], ca[a + 2] - sa[a + 1], time), c.rank, c.kind, top, true, _st);
-      this.pres[j] = on ? _st.p : 1;
+      this.pres[j] = now[sel[s]];
     }
     this.geo.instanceCount = n;
     if (n > 0) {
@@ -769,11 +840,11 @@ export class Clouds {
    * Her kare: rüzgâr kayması, sönme ve açılma değerleri; kamera kaydıysa yeniden seçim. camDist: strateji
    * kamerasının uzaklığı; target: kameranın baktığı nokta; glow: gün batımı ışıması rengi (siyah: yok); clear: arada
    * kalan bulut açılsın mı (oyuncu kamerası evet, sinematik çekim hayır). wx: hava alanı; above: kamera bulutların üstünde mi
-   * (0..1): yağmur bulutları seyrelir, harita okunur kalır.
+   * (0..1): yağmur bulutları seyrelir, harita okunur kalır. sun: sahnenin güneş (gece ay) ışığı.
    */
   update(
     camera: THREE.Camera, time: number, camDist: number, target: THREE.Vector3, sunDir: THREE.Vector3, skyLight: number,
-    glow: THREE.Color, clear: boolean, wx: Weather, above: number,
+    glow: THREE.Color, clear: boolean, wx: Weather, above: number, sun: THREE.DirectionalLight,
   ): void {
     const live = wxU.wxOn.value > 0.5;
     if ((this.density > 0 || live) && this.mapId !== terrainMap.key) this.build();
@@ -795,8 +866,11 @@ export class Clouds {
     this.camera = camera;
     const top = 1 - 0.42 * above;
     this.u.cloudTop.value = top;
-    if (cam.distanceToSquared(this.selCam) > RESELECT * RESELECT || Math.abs(time - this.selTime) > 30 || live !== this.selLive) {
+    const thick = this.thick(cam.y);
+    if (cam.distanceToSquared(this.selCam) > RESELECT * RESELECT || Math.abs(time - this.selTime) > 30 || live !== this.selLive
+      || (live && Math.abs(thick - this.selThick) > 0.25 * this.selThick)) {
       this.selLive = live;
+      this.selThick = thick;
       this.select(cam, ox, oz, wx, time, top);
       this.selCam.copy(cam);
       this.selTime = time;
@@ -807,6 +881,7 @@ export class Clouds {
     this.u.cloudFocus.value.copy(target);
     this.u.cloudTime.value = time;
     this.u.cloudGlow.value.copy(glow);
+    this.u.cloudSunCol.value.copy(sun.color).multiplyScalar(sun.intensity);
     // Hedefin çevresi açık: bulutlar ekranın kenarında kalır, savaş alanı görünür
     this.u.cloudClear.value = clear ? 250 + camDist * 0.3 : 0;
     // Gece saçılma azalır (ay ışığındaki bulut gri bir gölge gibi görünür)
@@ -816,6 +891,13 @@ export class Clouds {
   }
 
   private selLive = false;
+  private selThick = 0;
+
+  /** Pusun kameranın yüksekliğindeki yoğunluğu (1/m; atmosphere.ts, yağmurda artar). */
+  private thick(y: number): number {
+    const f = atmoU.atmoFog.value;
+    return f.x * Math.exp(-Math.max(y, 0) * f.y);
+  }
 
   /** Hava birden değişti (deneme): seçim ve gölge haritası hemen yenilensin. */
   refresh(): void {

@@ -94,7 +94,8 @@ THREE.ShaderChunk.fog_vertex = /* glsl */ `
 #endif
 `;
 
-const FOG_FN = /* glsl */ `
+/** Sisin ve göğün işlevleri; köşe gölgelendiricisi isterse kendisi ekler (parçaya sis parçası getirir). */
+export const FOG_FN = /* glsl */ `
   uniform vec3 atmoSunDir;
   uniform vec3 atmoSunColor;
   uniform vec3 atmoZenith;
@@ -201,7 +202,7 @@ THREE.ShaderChunk.fog_fragment = /* glsl */ `
  * Renk derecelendirmesi (ton eşlemesinden sonra, bütün sahnede): algısal uzayda hafif S eğrisi (kontrast) ve biraz
  * doygunluk. Pus ve yumuşak ışık görüntüyü soluklaştırıyordu; modeller ve arazi daha belirgin.
  */
-THREE.ShaderChunk.tonemapping_pars_fragment += /* glsl */ `
+export const GRADE_FN = /* glsl */ `
   // Khronos PBR Neutral, karanlık ucu yarıya indirilmiş. Asıl eğri koyu tonlardan 0,04'e kadar çıkarıyordu (toe):
   // asfalt, koyu boyalar ve gölgedeki yüzler 3–8 kat koyulaşıp kömür karasına dönüyordu, üstüne sis mavisi binince
   // lacivert. Parlak uçtaki sıkıştırma aynı.
@@ -230,6 +231,7 @@ THREE.ShaderChunk.tonemapping_pars_fragment += /* glsl */ `
     return clamp( p * ( ( 0.972154 * p + 0.102104 ) * p - 0.002004 ) / ( ( p + 0.062 ) * p + 0.008937 ), 0.0, 1.0 );
   }
 `;
+THREE.ShaderChunk.tonemapping_pars_fragment += GRADE_FN;
 // Parlama ışığı (bloom.ts, 2026-12-13): opak yüzeyin ton eşlemesinden önceki fazla ışığı (en parlak kanal GLOW_FROM'u aştığı
 // kadar) alfaya eklenir. Ekranın 8 bitlik alfası 1'de kırpar: parlama kapalıyken görüntü aynı. Parlamada sahne yarım kayan
 // noktalı hedefe çizilir, fazla orada kalır; sis ve önündeki saydam yüzeyler onu kendiliğinden azaltır (fog_fragment, karışım).
