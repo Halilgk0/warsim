@@ -22,6 +22,8 @@ export const BAY_COLS = 8;
 /** Sütunun pist boyunca yeri (u, m). */
 export const bayU = (col: number): number => (col - (BAY_COLS - 1) / 2) * BAY_STEP;
 
+/** Emirden kalkış koşusuna süre (sn; ilk uçak, ölçülen 94–110): bot nöbeti ve planlayıcının süreleri için. */
+export const TAXI_TIME = 95;
 /** Pist kenarından bu kadar uzakta (v, m) izin beklenir. */
 const HOLD_V = 64;
 /** Hızlar (m/s): park yerinden çıkış, uzun taksi yolu, çevre yolu, piste giriş ve üç dönüş. */

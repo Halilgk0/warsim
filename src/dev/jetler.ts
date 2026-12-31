@@ -277,7 +277,10 @@ export async function startJets(game: Game): Promise<void> {
         const foe = target();
         const p = isBomber(pick) ? plan('levelBomb', pick, { targetStructureId: foe.id, targetPos: foe.pos.clone(), altitude: 7000 })
           : plan('cap', pick, { targetPos: far, altitude: groundLevel(far.x, far.z) + 5000, patrolRadius: 3000, stationTime: 300 });
+        // Kalkışın kendisi: taksisiz, pist başından
+        w.taxi = false;
         w.launchPackage(ab, p, [{ specId: pick, count: 2 }]);
+        w.taxi = true;
       });
       const look = setInterval(() => {
         const a = w.aircraft.find((x) => !before.has(x.id) && x.team === 0 && x.spec.id === pick);
@@ -285,6 +288,17 @@ export async function startJets(game: Game): Promise<void> {
         clearInterval(look);
         watch(a, 42, 0.35);
       }, 200);
+    }),
+    // Sekiz uçak apronda motorunu çalıştırır, taksi yolundan piste gelir ve sırayla kalkar; kamera üsse bakar
+    button('Park yerinden kalkış', () => {
+      w.run(() => {
+        stock(pick, 8);
+        const far = ab.runwayPoint(0, 0).sub(ab.takeoffStart(0)).setY(0).normalize().multiplyScalar(30000).add(site.pos);
+        w.taxi = true;
+        w.launchPackage(ab, plan('cap', pick, { targetPos: far, altitude: groundLevel(far.x, far.z) + 5000, patrolRadius: 3000, stationTime: 300 }), [{ specId: pick, count: 8 }]);
+      });
+      rig.release();
+      rig.flyTo(ab.runwayPoint(0, 200), 420);
     }),
     ...(guided = [button('Füzeyle önleme', () => void intercept()), button('Füze ateşle', () => void fire())]),
     shots,

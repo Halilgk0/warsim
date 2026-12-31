@@ -1,4 +1,4 @@
-// Boş yolda otomatik 2×: oyuncu 1× seçmişken kollarından biri yalnız yoldaysa (toplanma, hedefe gidiş, dönüş) ve
+// Boş yolda otomatik 2×: oyuncu 1× seçmişken kollarından biri yalnız yoldaysa (taksi, toplanma, hedefe gidiş, dönüş) ve
 // başka bir şey olmuyorsa oyun 2× akar. Görevde kol (devriye, bombardıman koşusu, taarruz, önleme), çatışan uçak,
 // kalkış, iniş ya da kollarının ya da yapılarının yakınında bilinen düşman varsa 1× (hemen düşer; yeniden 2× için
 // birkaç saniye sakinlik bekler). Yalnız oyuncunun bildiği düşmanlar sayılır: yavaşlamadan görünmeyen düşman sezilmesin.
@@ -12,6 +12,8 @@ export const AUTO_FAST = 2;
 const NEAR_FLIGHT = 25000;
 /** Yapının bu yakınında bilinen düşman (hava saldırısı sireniyle aynı): 1× (m). */
 const NEAR_BASE = 35000;
+/** Kameranın baktığı yer taksideki kola bu kadar yakınsa (m) taksi gerçek hızda: oyuncu seyrediyor. */
+const WATCH = 2500;
 /** 2×'e geçmeden önce sakinlik (gerçek s). */
 const QUIET_SEC = 2;
 /** Durum en çok bu aralıkla yeniden değerlendirilir (gerçek s). */
@@ -26,8 +28,8 @@ export class AutoFast {
   private checkIn = 0;
   private cruising = false;
 
-  /** Bu karenin oyun hızı. chosen: oyuncunun seçtiği hız. */
-  update(w: World, team: number, chosen: number, real: number, enabled: boolean): number {
+  /** Bu karenin oyun hızı. chosen: oyuncunun seçtiği hız; look: kameranın yakından baktığı yer (uzaktan bakıyorsa yok). */
+  update(w: World, team: number, chosen: number, real: number, enabled: boolean, look: { x: number; z: number } | null = null): number {
     if (!enabled || chosen !== 1) {
       this.active = false;
       this.quiet = 0;
@@ -37,7 +39,7 @@ export class AutoFast {
     this.checkIn -= real;
     if (this.checkIn <= 0) {
       this.checkIn = CHECK_SEC;
-      this.cruising = cruising(w, team);
+      this.cruising = cruising(w, team, look);
     }
     if (this.cruising) this.quiet += real;
     else this.quiet = 0;
@@ -50,12 +52,20 @@ export class AutoFast {
 }
 
 /** Oyuncunun kolları yalnız yolda mı (ve yakında bilinen düşman yok mu). */
-function cruising(w: World, team: number): boolean {
+function cruising(w: World, team: number, look: { x: number; z: number } | null): boolean {
   let onRoad = false;
   for (const f of w.flights) {
     if (f.team !== team || f.phase === 'done') continue;
     if (f.engaged) return false;
     switch (f.phase) {
+      case 'ground': {
+        // Taksi de yol; kalkış koşusu ve önlemenin kalkışı gerçek hızda
+        if (!w.taxi || f.plan.type === 'intercept' || f.alive.some((m) => m.brain.ops.mode !== 'taxi')) return false;
+        const at = w.structureById(f.baseId)?.pos;
+        if (look && at && Math.hypot(at.x - look.x, at.z - look.z) < WATCH) return false;
+        onRoad = true;
+        break;
+      }
       case 'formup':
       case 'enroute':
       case 'egress':
@@ -68,7 +78,7 @@ function cruising(w: World, team: number): boolean {
         else return false;
         break;
       default:
-        // Kalkış ve iniş gerçek hızda
+        // İniş gerçek hızda
         return false;
     }
   }

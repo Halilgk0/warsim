@@ -343,6 +343,9 @@ export class BattleSound {
     for (const ac of w.aircraft) {
       // Noel Baba'nın kızağının motoru yok (sim/santa.ts; sesi sleigh.ts)
       if (ac.status !== 'flying' || ac.santa || !visible(ac)) continue;
+      // Park yerinde motoru daha çalışmadı (render/gameRenderer.ts ENGINE_CATCH)
+      const run = ac.brain.ops.mode === 'taxi' ? ac.brain.ops.taxi : null;
+      if (run && w.time < run.startAt - 1.7) continue;
       // Ses üstünde yaklaşan uçak: sesi henüz ulaşmadı
       if (this.shocks.get(ac.id)?.heard === false) {
         this.ask(ac);

@@ -457,7 +457,7 @@ export class LeftPanel {
       <div class="kv">
         <span>${L('Pist', 'Runway')}</span><span>${runway}</span>
         <span>${L('İniş yönü', 'Landing heading')}</span><span>${String(Math.round((ab.landingHeading() * 180) / Math.PI) % 360).padStart(3, '0')}° · ${L('süzülüş', 'glide slope')} ${(Math.atan(apr.glideTan) * 180 / Math.PI).toFixed(1)}°</span>
-        <span>${L('Kalkış sırası', 'Takeoff queue')}</span><span>${ab.takeoffQueue.length}</span>
+        <span>${L('Kalkış sırası', 'Takeoff queue')}</span><span>${ab.taxiing.length ? L(`${ab.taxiing.length} takside · ${ab.takeoffQueue.length} beklemede`, `${ab.taxiing.length} taxiing · ${ab.takeoffQueue.length} waiting`) : ab.takeoffQueue.length}</span>
         <span>${L('İniş', 'Landing')}</span><span>${L(`${ab.approaching.length} yaklaşmada · ${ab.landingQueue.length} beklemede`, `${ab.approaching.length} on approach · ${ab.landingQueue.length} holding`)}</span>
         <span>${L('Kayıp', 'Lost')}</span><span>${ab.lostCount}</span>
       </div>

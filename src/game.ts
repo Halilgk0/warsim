@@ -3012,7 +3012,7 @@ export class Game {
       : this.watched ? (this.watchShown() ? this.watched : null)
       : this.session;
     const scale = room ? this.timeScale : still || this.ads.isOpen || this.nationSwitch.isOpen || this.glLost?.active ? 0 : this.mode === 'play'
-      ? this.autoFast.update(this.world, this.playerTeam, this.timeScale, real, settings.game.autoFast)
+      ? this.autoFast.update(this.world, this.playerTeam, this.timeScale, real, settings.game.autoFast, this.renderer.rig.distance < 5000 ? this.renderer.rig.target : null)
       : this.timeScale;
     {
       const campaign = this.mode === 'play' && this.scenarioId === 'kampanya';

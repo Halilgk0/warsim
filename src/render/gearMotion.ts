@@ -644,6 +644,10 @@ export class GearRig {
   private t = -1;
   private side = 0;
   private roll = 0;
+  /** Takside dönen bacak (burun, kuyruk üstü duranda arka teker), ana tekerlerden uzaklığı (m; arkadaysa eksi) ve o anki açısı. */
+  private helm: GearMove | null = null;
+  private helmArm = 0;
+  private helmAt = 0;
 
   constructor(src: GearSource) {
     const { kind, joints, inners, meshes } = src;
@@ -695,6 +699,13 @@ export class GearRig {
         inners[m.name].add(m.core);
         m.core.add(ms.detail);
       }
+    }
+    const helm = this.moves.find((m) => m.name === 'takimN');
+    const tip = helm && [...mids].sort((a, b) => away(helm, a) - away(helm, b))[0];
+    const rest = tip ? src.wheels.filter((w) => Math.abs(w.z - tip.z) > 0.8) : [];
+    if (helm && tip && rest.length) {
+      this.helm = helm;
+      this.helmArm = tip.z - rest.reduce((a, w) => a + w.z, 0) / rest.length;
     }
     for (const m of [...this.moves]) {
       const d = meshes[m.name]?.detail;
@@ -880,6 +891,16 @@ export class GearRig {
       s.mesh.matrix.compose(s.b, _r.setFromUnitVectors(UP, _d.divideScalar(len)), _s.set(s.r, len, s.r));
       s.mesh.matrixWorldNeedsUpdate = true;
     }
+  }
+
+  /** Taksi: burun (ya da kuyruk) tekeri, gittiği yaya göre bacağının ekseninde döner. bend: yolun eğriliği (1/m; sağa dönüşte artı). */
+  steer(bend: number): void {
+    const m = this.helm;
+    const a = Math.atan(bend * this.helmArm);
+    if (!m || Math.abs(a - this.helmAt) < 0.003) return;
+    this.helmAt = a;
+    moveMatrix(m, Math.max(m.e, 0), m.o.matrix).multiply(_q.makeRotationAxis(m.own, a));
+    m.o.matrixWorldNeedsUpdate = true;
   }
 
   /** Tekerlerin dönüşü. speed: yerdeki hız (m/sn), havada null; dt simülasyon süresi. */

@@ -4,7 +4,7 @@ import type { Game } from '../game';
 import type { Aircraft } from '../sim/aircraft/aircraft';
 import { ROLE_NAMES, generationInfo } from '../sim/aircraft/specs';
 import { MISSION_ICONS, MISSION_NAMES, TASK_NAMES } from '../sim/ai/missions';
-import { PHASE_NAMES } from '../sim/ai/flightGroup';
+import { phaseName } from '../sim/ai/flightGroup';
 import { standingOfFlight, standingStatus } from '../sim/standing';
 import type { MissionPlan } from '../sim/ai/missions';
 import { FORMATION_NAMES } from '../sim/ai/formation';
@@ -348,7 +348,7 @@ export class Hud {
       ? `${fl.name} · ${role}${ac.brain.detached ? ` (${L('koptu', 'detached')}: ${ac.brain.detachReason})` : ''} · ${FORMATION_NAMES[fl.plan.formation]}`
       : '—';
     const task = fl?.plan.task && fl.plan.task !== 'auto' ? ` (${TASK_NAMES[fl.plan.task]})` : '';
-    let missionTxt = fl ? `${MISSION_NAMES[fl.plan.type]}${task} · ${PHASE_NAMES[fl.phase]}` : '—';
+    let missionTxt = fl ? `${MISSION_NAMES[fl.plan.type]}${task} · ${phaseName(fl)}` : '—';
     if (ac.brain.ops.mode === 'landing') missionTxt += ` · ${STAGE_NAMES[ac.brain.ops.stage]}`;
     const ordered = ac.brain.order !== null ? this.game.world.aircraftById(ac.brain.order) : undefined;
     if (own && ordered) missionTxt += ` · ${L('emir', 'order')}: ${ordered.callsign} ${ordered.spec.abbr}`;
@@ -516,10 +516,10 @@ export class Hud {
     const row = (f: (typeof flights)[number]) => {
       const lead = f.members[0];
       const fuel = Math.round(fuelOf(f) * 100);
-      const recall = f.phase !== 'landing' && f.phase !== 'rtb' && f.phase !== 'ground';
+      const recall = f.phase !== 'landing' && f.phase !== 'rtb';
       const so = standingOfFlight(w, f.id);
       return `<div class="mrow ${f.id === selFl ? 'sel' : ''} ${f.engaged ? 'hot' : ''}" data-fl="${f.id}">
-        <div class="mr-top"><span class="mi">${MISSION_ICONS[f.plan.type]}</span><b>${so ? '↻ ' : ''}${f.name}</b><span class="mr-n">${f.alive.length}/${f.expected} ${esc(lead?.spec.abbr ?? '')}</span><span class="ph ph-${f.phase}">${PHASE_NAMES[f.phase]}</span></div>
+        <div class="mr-top"><span class="mi">${MISSION_ICONS[f.plan.type]}</span><b>${so ? '↻ ' : ''}${f.name}</b><span class="mr-n">${f.alive.length}/${f.expected} ${esc(lead?.spec.abbr ?? '')}</span><span class="ph ph-${f.phase}">${phaseName(f)}</span></div>
         <div class="mr-sub">${MISSION_NAMES[f.plan.type]}${f.plan.task && f.plan.task !== 'auto' ? ` (${TASK_NAMES[f.plan.task]})` : ''}${targetName(f) ? ` → ${esc(targetName(f))}` : ''}${f.alive.length ? ` · ${L('yakıt', 'fuel')} ${pct(fuel / 100)}` : ''}${f.engaged ? ` · <b class="bad">${L('çatışmada', 'engaged')}</b>` : ''}</div>
         ${f.alive.length ? `<div class="mr-fuel">${bar(fuel, fuel < 30 ? 'var(--red)' : fuel < 50 ? 'var(--warn)' : 'var(--accent)', true)}</div>` : ''}
         <div class="mr-act"><button class="mini" data-mact="follow">${L('Takip', 'Follow')}</button>${recall ? `<button class="mini" data-mact="rtb">${L('Geri çağır', 'Recall')}</button>` : ''}${canTurn(f) ? `<button class="mini" data-mact="order">${L('Hedef ver', 'Assign target')}</button>` : ''}${g.canRetarget(f) ? `<button class="mini" data-mact="restrike">${L('Hedef değiştir', 'Change target')}</button>` : ''}${so ? `<button class="mini" data-unrep="${so.id}" title="${L('Bu kol iner, görev yeniden kalkmaz', 'This flight lands and the mission does not take off again')}">${L('Tekrarı durdur', 'Stop repeating')}</button>` : ''}</div>

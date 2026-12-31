@@ -1811,8 +1811,8 @@ export class World implements SimCtx {
         chunk.forEach((af, slot) =>
           base.requestTakeoff({
             airframe: af, flight: fl, slot, loadoutId: p.loadoutId, loadout: custom, fuelFrac: p.fuelFrac, belt: p.belt, crew,
-            // Önleme acildir: pist başından kalkar
-            ...(this.taxi && p.type !== 'intercept' ? { taxi: true } : {}),
+            // Önleme acildir: eskortuyla birlikte pist başından kalkar
+            ...(this.taxi && plan.type !== 'intercept' ? { taxi: true } : {}),
           }),
         );
         this.flights.push(fl);

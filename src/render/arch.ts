@@ -311,7 +311,7 @@ const ARCH_SNOW = /* glsl */ `
             tone -= 0.1 * clear * ( 1.0 - tongue );
             // Islak beton: koyu, soğuk gri; ortadaki teker şeridi daha koyu
             c *= mix( vec3( 1.0 ), vec3( 0.7, 0.72, 0.77 ) * ( 1.0 - 0.1 * worn ), clear );
-          } else if ( s == 15 || w > 30.0 ) {
+          } else if ( s == 15 || ( w > 30.0 && ( w < 50.0 || len < 61.0 || len > 61.4 ) ) ) {
             // Apron ve geniş saha: bıçak uzun kenar boyunca 3,6 m'lik şeritler halinde geçer; altı geçiş bir küme, kümelerin dörtte
             // biri ve geçişlerin %4'ü kürenmemiş. Kürenmiş alanın başı ve sonu enine yumuşak bir eğri: küme ortalarının tohumları
             // arasında yumuşak geçiş, üstüne 6–20 m'lik dalga. Eskiden her geçiş kendi yerinde bitiyordu, uç kare kare basamaktı
@@ -343,6 +343,10 @@ const ARCH_SNOW = /* glsl */ `
               : min( pl.x > 0.5 ? length( vec2( lf, dm ) ) : 1e3, pl.z > 0.5 ? length( vec2( 3.6 - lf, dm ) ) : 1e3 ) );
             float ed = min( min( vPL.x, vPS.x - vPL.x ), min( vPL.z, vPS.z - vPL.z ) );
             e = max( e, 4.0 + n1 * 8.0 - ed ) + n2 * 0.1 + n3 * 0.12;
+            // Hava üssünün apronu: ön sıradaki park yerlerinin önü (80 m arayla) taksi yoluna dek açık, taksiye çıkan uçak kenarda
+            // yığılı karın üstünden geçmez (2026-12-31; sim/structures/taxi.ts)
+            if ( s == 15 && vPS.x > 218.0 && vPS.x < 220.0 && vPS.z > 639.0 && vPS.z < 641.0 )
+              e = min( e, max( abs( mod( vPL.z, 80.0 ) - 40.0 ) - 10.0, vPS.x - 44.0 - vPL.x ) + n1 * 4.0 + n2 * 0.6 + n3 * 0.15 );
             float clear = 1.0 - snCut( e, 0.0, 0.03 );
             float edgeK = smoothstep( -3.0, -0.3, e );
             vec4 th = texture2D( snowTex, vec2( uu / 9.0 + 0.4, v / 520.0 ) ) - 0.5;
@@ -369,10 +373,19 @@ const ARCH_SNOW = /* glsl */ `
             c *= 1.0 - 0.2 * rut;
           } else {
             // Taksi yolu: ortası kürenmiş (yarı eni yolun %25–35'i, boyunca değişir), kenarı düz ve keskin; ıslak asfaltta boyuna
-            // ince kar şeritleri ve iki koyu teker izi; kenara doğru kar çoğalır
+            // ince kar şeritleri ve iki koyu teker izi; kenara doğru kar çoğalır. Pist başı bağlantısı da böyle
             vec2 lw = texture2D( snowTex, vec2( v / 1100.0, 0.71 ) ).rg - 0.5;
             float ax = uu - w * 0.5 - 2.5 * lw.y;
             e = abs( ax ) - w * ( 0.3 + 0.1 * lw.x ) + n1 * 0.4 + n2 * 0.22 + n3 * 0.14;
+            // Taksideki uçağın geçtiği birleşmeler (hava üssü, structures.ts airfieldGrounds): paralel yolun apron yanı ve köşesi, çevre
+            // yolunun pist başına ve köşeye bakan yanı, pist başı bağlantısının köşesi, pahlar
+            float gate = 9.0;
+            if ( w > 21.0 && len > 1700.0 && len < 1800.0 ) gate = max( max( abs( mod( v, 80.0 ) - 40.0 ) - 10.0, abs( v - len * 0.5 ) - 318.0 ), uu - w * 0.5 );
+            else if ( w > 21.0 && len > 289.0 && len < 291.0 ) gate = max( 1138.0 - abs( vAP.z ), w * 0.5 - uu );
+            else if ( len > 261.0 && len < 263.0 ) gate = max( min( abs( v - 151.0 ) - 27.0, v - 44.0 ), ( vAP.z > 0.0 ? uu : w - uu ) - w * 0.5 );
+            else if ( w > 50.0 ) gate = max( uu - w * 0.5, ( vAP.z > 0.0 ? len - v : v ) + w * 0.5 - uu - 30.0 );
+            else if ( w > 13.9 && len < 14.1 ) gate = -4.0;
+            e = min( e, gate + n1 * 4.0 + n2 * 0.6 + n3 * 0.15 );
             float clear = 1.0 - snCut( e, 0.0, 0.03 );
             float tr = ( 1.0 - snCut( abs( abs( ax ) - 1.9 - n2 * 0.35 ) + n3 * 0.1, 0.42, 0.02 ) ) * aFade( vec2( ax ), 1.2 );
             vec4 th = texture2D( snowTex, vec2( ax / 8.0 + 0.4, v / 480.0 ) ) - 0.5;

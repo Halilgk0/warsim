@@ -94,6 +94,8 @@ const TAKEOFF_GAP = [9, 4.5];
 /** Son yaklaşmada bundan yakın uçak varken (m) kalkış yok; bekleme noktasından piste girip hızlanmak ~12 sn daha uzun sürer. */
 const FINAL_CLEAR = 2500;
 const FINAL_CLEAR_TAXI = 3300;
+/** İnen uçak teker koyma noktasını bu kadar geçince (m) taksideki uçak arkasından piste girebilir. */
+const ROLL_PAST = 350;
 /** Park yerlerinde uçaklar bu arayla belirir (sn; hepsi aynı karede kurulmasın). */
 const BAY_SPAWN = 0.35;
 /** Bundan geniş uçak apronun iki ucundaki projektör direğinin yanından ancak başka yer yoksa çıkar (kanat açıklığı, m). */
@@ -461,8 +463,10 @@ export class Airbase {
     return dm.atan2(dx * du - dz * _pose.dv, -(dz * du + dx * _pose.dv));
   }
 
-  taxiSpeedOf(run: TaxiRun, now: number): number {
-    return taxiSpeed(this.taxiing, this.taxiing.indexOf(run), now, now < this.nextTakeoff);
+  taxiSpeedOf(run: TaxiRun, world: World): number {
+    // Pist başında: önceki kalkışa pay ve pistte yavaşlayan uçağın çıkması beklenir
+    const held = run.cleared && (world.time < this.nextTakeoff || this.approaching.some((id) => world.aircraftById(id)?.onGround));
+    return taxiSpeed(this.taxiing, this.taxiing.indexOf(run), world.time, held);
   }
 
   /** Taksi bitti, kalkış koşusu başlıyor: dönen değer koşunun yönü. */
@@ -498,7 +502,7 @@ export class Airbase {
     // Pist izni: sıradaki uçak bekleme noktasına yaklaşınca. Acil kalkış bekliyorsa önce o
     const next = this.taxiing.find((r) => !r.cleared);
     if (next && toGo(next) - next.hold < 50 && t >= this.nextLineUp && this.usable
-      && !this.takeoffQueue.some((q) => !q.taxi) && !this.runwayBusyForTakeoff(world, FINAL_CLEAR_TAXI)) {
+      && !this.takeoffQueue.some((q) => !q.taxi) && this.mayEnter(world)) {
       next.cleared = true;
       this.nextLineUp = t + TAKEOFF_GAP[world.aircraftById(next.id)!.spec.engines > 1 ? 0 : 1];
     }
@@ -670,16 +674,34 @@ export class Airbase {
     return (st === 'final' || st === 'flare') && this.alongApproach(last.pos.x, last.pos.z) > -this.approach().finalDist * 0.75;
   }
 
-  private runwayBusyForTakeoff(world: World, clear = FINAL_CLEAR): boolean {
+  private runwayBusyForTakeoff(world: World): boolean {
     for (const id of this.approaching) {
       const c = world.aircraftById(id);
       if (!c) continue;
       if (c.onGround) return true;
       if (c.brain.ops.stage === 'final' || c.brain.ops.stage === 'flare') {
-        if (this.alongApproach(c.pos.x, c.pos.z) > -clear) return true;
+        if (this.alongApproach(c.pos.x, c.pos.z) > -FINAL_CLEAR) return true;
       }
     }
     return false;
+  }
+
+  /**
+   * Taksideki uçak piste girebilir mi. İnen uçak teker koyup önünden uzaklaşınca arkasından girer, pist boşalınca kalkar
+   * (taxiSpeedOf): bütün iniş koşusunu dışarıda bekleyince üst üste inişlerin arasına tek kalkış sığıyordu (dördüncü uçak 440. sn'de
+   * kalkıyordu; pist başında belirince 42). İniş kalkışa karşı yöndeyse pistin boşalması beklenir.
+   */
+  private mayEnter(world: World): boolean {
+    const same = this.approach().sign === this.departureSign();
+    for (const id of this.approaching) {
+      const c = world.aircraftById(id);
+      if (!c) continue;
+      const a = this.alongApproach(c.pos.x, c.pos.z);
+      if (c.onGround) {
+        if (!same || a < ROLL_PAST) return false;
+      } else if ((c.brain.ops.stage === 'final' || c.brain.ops.stage === 'flare') && a > -FINAL_CLEAR_TAXI) return false;
+    }
+    return true;
   }
 
   /** Bomba isabeti: pist hasarı ve krater. */

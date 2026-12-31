@@ -1156,8 +1156,8 @@ export class Tutorial {
         },
         target: () => visible('#right .rsec[data-sec="missions"]'),
         text: () => L(
-          'Kolun kalkışa hazırlanıyor. Havadaki kolların burada: aşama ve yakıt. "Geri çağır" kolu üsse döndürür.',
-          'Your flight is getting ready to take off. Your flights in the air are listed here, with their phase and fuel. "Recall" sends a flight home.',
+          'Uçakların motorlarını çalıştırıp park yerinden piste çıkıyor. Görevdeki kolların burada: aşama ve yakıt. "Geri çağır" kolu üsse döndürür.',
+          'Your aircraft are starting up and taxiing from their parking spots to the runway. Your flights are listed here, with their phase and fuel. "Recall" sends a flight home.',
         ),
       },
       {

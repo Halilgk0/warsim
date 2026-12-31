@@ -11,6 +11,7 @@ import { Vector3 } from 'three';
 import { missionOdds } from '../sim/missionResult';
 import type { Game } from '../game';
 import type { Airbase } from '../sim/structures/airbase';
+import { TAXI_TIME } from '../sim/structures/taxi';
 import { STRUCTURE_DEFS, type Structure, type StructureKind } from '../sim/structures/structure';
 import { ROLE_NAMES, SPECS, loadoutMass, type AircraftSpec, type Loadout, type MissileDef, type Placement } from '../sim/aircraft/specs';
 import { STORES, capOf, checkPlacement as checkStores, fits, loadoutAllowed, loadoutSummary, makeLoadout, maxOn, pylonsOf, storeReqs, type Hardpoint, type StoreDef } from '../sim/aircraft/stores';
@@ -1048,13 +1049,15 @@ export class Planner {
     const backT = st.type === 'ferry' ? 0 : back / v;
     // Bombardıman, taarruz, önleme: varış tırmanış ve toplanmayla (yakıt hesabıyla aynı)
     const pt = FUEL_TYPES.has(st.type) && st.type !== 'cap' ? this.pkgTime() : null;
-    const segs: [string, number, string][] = [
-      [L('Kalkış', 'Takeoff'), pt ? pt.form : 150, 'k'], [L('İntikal', 'Transit'), pt ? pt.t - pt.form : outT, 'i'], [st.type === 'ferry' ? L('İniş', 'Landing') : L('Görev', 'Mission'), Math.max(actionT, 60), 'g'], [L('Dönüş', 'Return'), backT, 'd'],
+    // Önleme dışındaki görevde uçaklar park yerinden taksiyle gelir
+    const road = this.game.world.taxi && st.type !== 'intercept' ? TAXI_TIME : 0;
+    const segs: [string, number, string, string?][] = [
+      [L('Kalkış', 'Takeoff'), (pt ? pt.form : 150) + road, 'k', road ? L('Taksi ve kalkış', 'Taxi and takeoff') : undefined], [L('İntikal', 'Transit'), pt ? pt.t - pt.form : outT, 'i'], [st.type === 'ferry' ? L('İniş', 'Landing') : L('Görev', 'Mission'), Math.max(actionT, 60), 'g'], [L('Dönüş', 'Return'), backT, 'd'],
     ];
     const total = segs.reduce((a, s) => a + s[1], 0);
-    const line = segs.filter((s) => s[1] > 0).map(([n, t, c]) =>
-      `<i class="${c}" style="flex:${Math.max(t, total * 0.06).toFixed(0)}" title="${n}: ${fmtDur(t)}"><span>${n}</span></i>`).join('');
-    return { errs, warns, fuelShort, notes, rows, line, dist, outT: pt ? pt.t : outT, total, v };
+    const line = segs.filter((s) => s[1] > 0).map(([n, t, c, tip]) =>
+      `<i class="${c}" style="flex:${Math.max(t, total * 0.06).toFixed(0)}" title="${tip ?? n}: ${fmtDur(t)}"><span>${n}</span></i>`).join('');
+    return { errs, warns, fuelShort, notes, rows, line, dist, outT: (pt ? pt.t : outT) + road, total, v };
   }
 
   /** Alttaki kısa özet: başarı, mesafe ve süre, hatalar; uyarılar tek satır (ayrıntı pencerede). */

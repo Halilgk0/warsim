@@ -170,6 +170,9 @@ export class EngineVoice {
    */
   duckFrom = 0;
   duckUntil = 0;
+  /** Yerde düşük güçte (1): motor kısık ve kalın döner; gaz açılınca ve havada 0. Geçişler yumuşak (sesin saatiyle). */
+  private idle: number;
+  private idleAt: number;
 
   /** engineAvailable(spec) doğruysa kurulur. */
   constructor(private readonly ctx: BaseAudioContext, readonly ac: Aircraft) {
@@ -194,6 +197,8 @@ export class EngineVoice {
     this.detune = 0.006 + ((ac.id * 2654435761) % 1000) / 1000 * 0.01;
     this.tune = 0.98 + (((ac.id * 40503 + 977) % 1009) / 1009) * 0.04;
     this.tone = 0.88 + (((ac.id * 69069 + 331) % 997) / 997) * 0.2;
+    this.idle = ac.onGround ? 1 : 0;
+    this.idleAt = ctx.currentTime;
     if (s.id === 'ju87b') {
       const sm = sound.sample('stuka');
       if (sm) this.siren = new LoopVoice(ctx, sm, dest, rev, 0.2);
@@ -231,13 +236,17 @@ export class EngineVoice {
       dir = 0.9 + 0.15 * (1 - Math.abs(c));
       lpMul = 1 - 0.25 * Math.max(0, -c);
     }
-    const lvl = dead ? 0 : this.level * (this.layered ? 0.75 + 0.25 * spool : 0.55 + 0.45 * spool) * boost * sputter * duck * dir;
+    // Taksi ve pist başı: kayıtlar uçuş gücünde, rölantideki motor onun yarısı kadar gür ve kalın sesli
+    const idle = ac.onGround ? 1 - clamp((spool - 0.35) / 0.4, 0, 1) : 0;
+    this.idle += (idle - this.idle) * (1 - Math.exp((this.idleAt - now) / 0.6));
+    this.idleAt = now;
+    const lvl = dead ? 0 : this.level * (this.layered ? 0.75 + 0.25 * spool : 0.55 + 0.45 * spool) * (1 - 0.5 * this.idle) * boost * sputter * duck * dir;
     // Katmanlı ailede güç katmanlarla duyulur, perde az kayar; tek döngüde perde gazla daha çok kayar
     const rpm = this.jet
       ? (this.layered ? 0.9 + 0.15 * spool : 0.8 + 0.3 * spool)
       : (this.layered ? 0.96 + 0.06 * spool : 0.9 + 0.16 * spool) + (ac.engine.wep ? 0.03 : 0);
     const dop = ear.doppler(ac.pos, ac.velocity(_vel));
-    const rate = this.baseRate * this.tune * rpm * dop;
+    const rate = this.baseRate * this.tune * rpm * dop * (1 - (this.jet ? 0.12 : 0.26) * this.idle);
     lpMul *= this.tone;
     if (this.lo) {
       // Eşit güçte geçiş: düşük gazda rölanti katmanı, yükseldikçe tam güç

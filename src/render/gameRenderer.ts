@@ -13,6 +13,7 @@ import { groundMatU } from './groundMaterial';
 import { AA_WEAPONS, AASite } from '../sim/structures/airDefense';
 import { detectProbabilityAt } from '../sim/structures/radar';
 import { RUNWAY_HALF, corridorMargin } from '../sim/structures/airbase';
+import { TAXI_V } from '../sim/structures/taxi';
 import { turretWorldPos } from '../sim/ai/gunner';
 import { groundLevel, loadMap, terrainEdits, terrainMap } from '../sim/terrain';
 import { gearHeight } from '../sim/aircraft/flightModel';
@@ -129,9 +130,15 @@ interface AircraftView {
    * bu yana süre; bombs: önceki karedeki bomba sayısı. rato: kalkış roketlerinin durumu (0 takılı, 1 yanıyor, 2 atıldı),
    * ratoT yanma süresi.
    */
-  surf: { ail: number; ele: number; rud: number; flap: number; brake: number; slat: number; gear: number; chk: number; bay: number; drop: number; bombs: number; rato: number; ratoT: number; wing: number };
+  surf: { ail: number; ele: number; rud: number; flap: number; brake: number; slat: number; gear: number; chk: number; bay: number; drop: number; bombs: number; rato: number; ratoT: number; wing: number; steer: number };
   /** Yer ölçeğinin payı (1: pistteki ölçek, 0: havadaki): kalkış ve inişte yükseklikle yumuşakça geçer. */
   low: number;
+  /** Takside (1) park eden uçaklar gibi gerçek boyda; piste girerken pistteki ölçeğe geçer (0). */
+  road: number;
+  /** Tekerlerin bastığı kaplamanın kotu (m; slabTop, kaplamadan kaplamaya yumuşakça; eksi: daha bilinmiyor). */
+  slab: number;
+  /** Park yerinde, motoru daha ateşlemedi. */
+  cold: boolean;
   /** Uçağa özgü sayı (0–1; kimlikten): takımın toplandığı yükseklik, bacakların sırası, pistte burnun salınımı. */
   own: number;
   /** Parçalanmış uçak (kanadı ya da kuyruğu koptu): ana ağlar parçalara bölündü, kopanlar gizli. */
@@ -182,6 +189,18 @@ function moved(a: THREE.Matrix4, b: THREE.Matrix4, dist: number): boolean {
 const clampN = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
 /** Pist betonunun araziden yüksekliği (structures.ts: pist kutusu 1,2 m). */
 const RUNWAY_TOP = 1.2;
+/**
+ * Üssün kaplamalarının üst kotu (m; structures.ts buildAirbase ve airfieldGrounds): taksideki ve pist başındaki uçağın tekeri bastığı
+ * betona değsin. u: pist boyunca, v: pist ekseninden aprona doğru.
+ */
+function slabTop(u: number, v: number): number {
+  const a = Math.abs(u);
+  if (a > 1161) return 0.95;
+  if (Math.abs(v) < 38) return a > RUNWAY_HALF ? 1 : Math.abs(v) < 32 ? RUNWAY_TOP : 1.05;
+  return v > TAXI_V + 11 ? 0.9 : 1;
+}
+/** Park yerindeki uçağın motoru, harekete geçmeden bu kadar önce ateşler (sn). */
+const ENGINE_CATCH = 1.7;
 
 /**
  * Küçük ayrıntıların (cam, koyu parçalar, pilot, lambalar, küçük eklemler) çizildiği en küçük ekran yarıçapı
@@ -1923,18 +1942,23 @@ export class GameRenderer {
     const k = 1 - Math.exp(-dt * 10);
     const slow = 1 - Math.exp(-dt * 1.6);
     const roll = fly ? clampN(ac.rollRate / 2.5, -1, 1) : 0;
-    // Pist başında dururken kumanda denetimi: kanatçıklar, irtifa ve istikamet dümeni sırayla bir yana bir yana
-    const check = ac.onGround && ac.status === 'flying' && ac.speed < 4;
-    s.chk = check ? s.chk + dt : 0;
+    // Pist başında dururken kumanda denetimi: kanatçıklar, irtifa ve istikamet dümeni sırayla bir yana bir yana. Taksi sırasında her
+    // duruşun ilk 9 saniyesinde
+    const run = ac.brain.ops.mode === 'taxi' ? ac.brain.ops.taxi : null;
+    const still = ac.onGround && ac.status === 'flying' && ac.speed < (run ? 0.3 : 4);
+    s.chk = still ? s.chk + dt : 0;
+    const check = still && (!run || s.chk < 9);
     const w = s.chk * 2.4;
     s.ail += ((check ? Math.sin(w) * 0.3 : roll * 0.3) - s.ail) * k;
     // Kalkış ve inişte pilot burnu kaldırırken lövyeyi çeker, kuyruğu kaldırırken iter (gövde açısının değişiminden)
     const ops = ac.brain.ops;
     const stick = ops.mode === 'none' ? 0 : clampN((ac.tiltDeg - ac.prevTiltDeg) * 60 * 0.06, -0.28, 0.32) + clampN(ac.tiltDeg, 0, 12) * 0.012;
     s.ele += ((check ? Math.sin(w - 1.6) * 0.3 : (fly ? clampN((c.nCmd - 1) / 6, -0.5, 1) * 0.35 : 0) + stick) - s.ele) * (ops.mode === 'none' ? k : 1 - Math.exp(-dt * 5));
-    s.rud += ((check ? Math.sin(w * 0.7 - 3) * 0.35 : roll * 0.07) - s.rud) * k;
-    // Flap: kalkış koşusunda 20° (havalanınca, takım toplanırken kalkar), inişte 55°; motorla ~12°/sn
-    const takeoffFlap = (ac.onGround && c.throttle > 0.6) || (ops.mode === 'climbout' && (s.gear > 0.3 || c.flaps)) ? 0.35 : 0;
+    // Takside dönüşe istikamet dümeniyle ve dönen tekerle girer
+    s.rud += ((check ? Math.sin(w * 0.7 - 3) * 0.35 : run ? clampN(run.yaw * 4, -1, 1) * 0.3 : roll * 0.07) - s.rud) * k;
+    if (!run || ac.speed > 0.5) s.steer += ((run ? run.yaw / ac.speed : 0) - s.steer) * (1 - Math.exp(-dt * 5));
+    // Flap: kalkış koşusunda 20° (taksiden gelen, piste girerken açar; havalanınca, takım toplanırken kalkar), inişte 55°; motorla ~12°/sn
+    const takeoffFlap = (ac.onGround && (c.throttle > 0.6 || !!run?.cleared)) || (ops.mode === 'climbout' && (s.gear > 0.3 || c.flaps)) ? 0.35 : 0;
     const flapTo = c.flaps ? takeoffFlap || 0.96 : takeoffFlap;
     s.flap += clampN((flapTo - s.flap) * (1 - Math.exp(-dt * 3)), -dt * 0.22, dt * 0.22);
     s.brake += ((c.diveBrake || c.airBrake ? 0.96 : 0) - s.brake) * slow;
@@ -2022,9 +2046,9 @@ export class GameRenderer {
         nj.rotation.x += ((i < 2 ? Math.max(0, up) : Math.min(0, up)) - nj.rotation.x) * k;
       } else nj.quaternion.slerp(_tGoal.setFromUnitVectors(_tRest, _tAim), k);
     }
-    // F-8'in kanadı: kalkışta ve inişte arka kirişinden 7° yukarı kalkar (gövde yatay kalır), havalanıp hızlanınca iner
+    // F-8'in kanadı: kalkışta ve inişte arka kirişinden 7° yukarı kalkar (gövde yatay kalır), havalanıp hızlanınca iner; takside inik
     if (j.kanat) {
-      const raise = ac.onGround || c.flaps || (fly && ac.speed < 95);
+      const raise = (ac.onGround && (!run || run.cleared)) || c.flaps || (fly && ac.speed < 95);
       s.wing = clampN(s.wing + ((raise ? 1 : -1) * dt) / 3, 0, 1);
       hinge(j.kanat, -s.wing * s.wing * (3 - 2 * s.wing) * 0.122);
     }
@@ -2032,9 +2056,11 @@ export class GameRenderer {
     // Bacaklar, kapaklar, destekler ve yuvaların kabuğu; yerde dönen tekerler (gearMotion.ts)
     if (v.model.gearRig && v.root.visible) {
       v.model.gearRig.update(s.gear, v.own, v.fine, v.lod);
+      v.model.gearRig.steer(s.steer);
       v.model.gearRig.spin(dt, ac.onGround ? ac.speed : null, s.gear);
     }
-    if (v.model.landing) v.model.landing.visible = s.gear > 0.95 && (fly || ac.controls.throttle > 0.3);
+    // Far: takside yalnız karanlıkta
+    if (v.model.landing) v.model.landing.visible = s.gear > 0.95 && (fly || (run ? !v.cold && this.atmosphere.dim > 0.2 : c.throttle > 0.3));
     const pool = v.model.landingPool;
     if (pool) {
       // Farın yerdeki ışığı piste yatık kalır (kuyruk üstü duran ve burnu kalkan uçakta havaya kalkıyordu)
@@ -2072,16 +2098,30 @@ export class GameRenderer {
     label.className = santa ? 'label santa' : `label t${ac.team}`;
     label.textContent = ac.label;
     this.labelLayer.appendChild(label);
+    const taxi = ac.brain.ops.mode === 'taxi' ? ac.brain.ops.taxi : null;
     return {
       ac, root, model, stores, shadow, trail, ip: ac.pos.clone(), iq: ac.quat.clone(),
       trailBuf: new Float32Array(TRAIL_N * 3), trailHead: 0, trailCount: 0,
       lastSample: -1, lastMuzzle: -1, gunAt: 0,
       trailColor: santa ? SANTA_TRAIL : this.teamColors[ac.team] ?? this.teamColors[0],
-      label, visible: true, fine: true, lod: false, low: ac.onGround ? 1 : 0, own: ((ac.id * 2654435761) >>> 0) / 4294967296,
+      label, visible: true, fine: true, lod: false, low: ac.onGround ? 1 : 0, road: taxi && !taxi.cleared ? 1 : 0, slab: -1, cold: false, own: ((ac.id * 2654435761) >>> 0) / 4294967296,
       skinReady: santa || !this.modelDetail ? true : requestSkin(ac.spec.model),
       santa, sparkAcc: 0,
-      surf: { ail: 0, ele: 0, rud: 0, flap: 0, brake: 0, slat: ac.onGround ? 1 : 0, gear: ac.onGround ? 1 : 0, chk: 0, bay: 0, drop: 99, bombs: ac.bombCount, rato: ac.onGround ? 0 : 2, ratoT: 0, wing: ac.onGround ? 1 : 0 },
+      surf: { ail: 0, ele: 0, rud: 0, flap: 0, brake: 0, slat: ac.onGround ? 1 : 0, gear: ac.onGround ? 1 : 0, chk: 0, bay: 0, drop: 99, bombs: ac.bombCount, rato: ac.onGround ? 0 : 2, ratoT: 0, wing: ac.onGround && (!taxi || taxi.cleared) ? 1 : 0, steer: 0 },
     };
+  }
+
+  /** Motor ateşleyince egzozdan birkaç soluk duman topağı: pervane rüzgârıyla geriye savrulur, birkaç saniyede dağılır. */
+  private startSmoke(v: AircraftView): void {
+    for (const e of v.model.emitters) {
+      _w.copy(e).multiplyScalar(v.root.scale.x).applyQuaternion(v.iq).add(v.root.position);
+      for (let i = 0; i < 4; i++) {
+        this.effects.spawn(_w, {
+          vel: _v.set(0, 0, -2 - Math.random() * 5).applyQuaternion(v.iq).add(_aaDir.set(Math.random() - 0.5, 0.3 + Math.random() * 0.8, Math.random() - 0.5)),
+          size: 0.35 + Math.random() * 0.35, life: 1.5 + Math.random() * 1.6, color: 0xa7abb0, tint: 0.12, grow: 4, drag: 1.2, rise: 0.5, alpha: 0.4, fadeIn: 0.05, fadeOut: 0.2,
+        });
+      }
+    }
   }
 
   /** Blender modeli yüklenince uçağın modelini yerinde yenile (iz, etiket ve gölge kalır). */
@@ -2211,8 +2251,11 @@ export class GameRenderer {
       // yükseklikle değişir: tekerler kesildiği karede uçak uzaktan bakınca bir anda birkaç kat büyüyordu
       const low = ac.onGround ? 1 : ac.brain.ops.mode === 'none' ? 0 : 1 - smoothstep(8, 190, wheels);
       v.low = ac.onGround && v.low > 0.98 ? 1 : v.low + (low - v.low) * (1 - Math.exp(-simDt * 1.6));
+      const run = ac.brain.ops.mode === 'taxi' ? ac.brain.ops.taxi : null;
+      v.road += ((run && !run.cleared ? 1 : 0) - v.road) * (1 - Math.exp(-simDt * 0.9));
       const airScale = Math.min(ms, Math.max(1, Math.min(6, need)));
-      const scale = airScale + (Math.min(ms, 2) - airScale) * v.low;
+      const landScale = Math.min(ms, 2);
+      const scale = airScale + (landScale + (1 - landScale) * v.road - airScale) * v.low;
       this.viewPos(ac);
       const live = ac.prevValid && ac.status === 'flying';
       if (live) v.iq.slerpQuaternions(ac.prevQuat, ac.quat, this.alpha);
@@ -2241,12 +2284,19 @@ export class GameRenderer {
           const fit = groundLift(ac.spec.model, pitch, this.modelDetail) ?? gh;
           pitchNow = pitch;
           wheelLift = fit;
-          v.root.position.y += (RUNWAY_TOP + scale * fit - gh) * near;
+          const at = ac.onGround ? w.airbaseById(ac.brain.ops.baseId)?.toRunway(v.ip.x, v.ip.z) : undefined;
+          const top = at ? slabTop(at.u, at.v) : RUNWAY_TOP;
+          v.slab = v.slab < 0 ? top : v.slab + (top - v.slab) * Math.min(1, simDt * Math.max(3, ac.speed) * 0.5);
+          v.root.position.y += (v.slab + scale * fit - gh) * near;
         }
       }
       v.root.quaternion.copy(v.iq);
       v.root.scale.setScalar(scale);
-      const running = ac.status === 'flying' && ac.totalFuel > 0;
+      // Park yerinde motorunu çalıştıran uçak: pervane önce marşla ağır ağır döner, motor ateşleyince egzozundan soluk duman
+      const cold = !!run && w.time < run.startAt - ENGINE_CATCH;
+      if (v.cold && !cold && m.effects && v.root.visible && ac.spec.engine.kind !== 'jet') this.startSmoke(v);
+      v.cold = cold;
+      const running = ac.status === 'flying' && ac.totalFuel > 0 && !cold;
       const spin = running ? 45 + ac.controls.throttle * 30 : 6;
       for (const p of v.model.props) p.rotation.z += simDt * spin;
       // Hızlı dönen pervane: palalar yerine bulanık disk (60 kare/sn'de palalar zaten kareden kareye atlar)

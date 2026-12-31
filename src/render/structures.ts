@@ -11,6 +11,7 @@ import { AA_VEHICLE_GEO } from '../sim/structures/aaVehicleGeo';
 import { vehicleFloor } from '../sim/structures/aaWeapons';
 import { vehicleCode } from './aaVehicleCode';
 import { RUNWAY_HALF } from '../sim/structures/airbase';
+import { BAY_COLS, BAY_NOSE, BAY_ROW, bayU } from '../sim/structures/taxi';
 import { SPECS } from '../sim/aircraft/specs';
 import { gearHeight, groundAngle } from '../sim/aircraft/flightModel';
 import { modelDetail, quality, settings } from '../ui/settings';
@@ -1958,8 +1959,12 @@ function airfieldGrounds(b: B): void {
   for (const s of [-1, 1]) {
     A(b, BOX, 22, 1, 290, -150, 0, s * 1025, T, SURF.asphalt);
     A(b, BOX, 262, 0.95, 18, -30, 0, s * 1170, T, SURF.asphalt);
+    // Çevre yolundan pist başına bağlantı ve iç köşelerde pah: taksiden gelen uçak çime basmaz (sim/structures/taxi.ts)
+    A(b, BOX, 52, 1, 61.2, 0, 0, s * 1130.5, T, SURF.asphalt);
+    for (const x of [-139, -26]) A(b, BOX, 14, 0.9, 14, x, 0, s * 1161, T, SURF.asphalt, Math.PI / 4);
   }
-  A(b, BOX, 16, 0.95, 2340, 92, 0, 0, T, SURF.asphalt);
+  // Uçtaki çevre yolunun 3 cm altında: üst yüzler aynı kottayken köşede titriyordu
+  A(b, BOX, 16, 0.92, 2340, 92, 0, 0, T, SURF.asphalt);
   // Dağıtma platformları: yuvarlak beton yuva ve taksi yoluna kısa bağlantı
   const pan = (x: number, z: number, dir: number) => {
     b.push(new THREE.CylinderGeometry(13, 13, 0.8, 24).translate(x, 0.4, z), COL.concreteDark, SURF.runway);
@@ -2090,9 +2095,11 @@ function airfieldCamp(b: B, rng: () => number): void {
   for (let z = -1000; z <= 600; z += 160) P.lamp(b, X + 5, z);
 }
 
-/** Apron park sıraları: iki sıra × 8, burun taksi yoluna (+X); x burun çizgisi. */
-const APRON_BAYS: Bay[] = [0, 1].flatMap((r) => Array.from({ length: 8 }, (_, i) => (
-  { x: -204 - r * 62, z: -280 + i * 80, yaw: Math.PI / 2, width: 60, depth: 48, y: 0.9, out: 0 })));
+/** Apron park sıraları: iki sıra × 8, burun taksi yoluna (+X); x burun çizgisi. Taksi de bu yerlerden başlar (sim/structures/taxi.ts). */
+const APRON_BAYS: Bay[] = [0, 1].flatMap((r) => Array.from({ length: BAY_COLS }, (_, i) => (
+  { x: -BAY_NOSE - r * BAY_ROW, z: bayU(i), yaw: Math.PI / 2, width: 60, depth: 48, y: 0.9, out: 0 })));
+/** Aprona gelen uçağın yer arama sırası: önce arka sıra, sonra ön sıranın ortası. Taksi ön sıradan, kalkış başına yakın yerden başlar. */
+const APRON_ORDER = [8, 9, 10, 11, 12, 13, 14, 15, 3, 4, 2, 5, 1, 6, 0, 7];
 
 /** Projektör direği (x, z) ve ışığının yerde düştüğü yer (px, pz, yarıçap r, zemin kotu y). */
 function floodPole(b: B, l: LampSet, x: number, z: number, px: number, pz: number, r: number, y: number): void {
@@ -2259,8 +2266,10 @@ function airfieldLights(l: LampSet): void {
     l.row(0, e * 1195, 0, e * 1340, 48, 1.4, LAMP.edge, 0.3, 1.4);
     l.row(-21, e * 1290, 21, e * 1290, 10.5, 1.4, LAMP.edge, 0.3, 1.4);
   }
+  // Taksi yolunun batı kenarı apronun önünde lambasız: uçaklar oradan geçer
+  for (const e of [-1, 1]) l.row(-162, e * 345, -162, e * 1165, 80, 1.2, LAMP.blue, 0.16, 1.1);
+  l.row(-138, -1165, -138, 1165, 80, 1.2, LAMP.blue, 0.16, 1.1);
   for (const s of [-1, 1]) {
-    l.row(-150 + s * 12, -1165, -150 + s * 12, 1165, 80, 1.2, LAMP.blue, 0.16, 1.1);
     l.row(92 + s * 9, -1165, 92 + s * 9, 1165, 90, 1.2, LAMP.blue, 0.16, 1.1);
     for (const z of [-800, 0, 800]) l.row(-136, z + s * 12, -38, z + s * 12, 33, 1.2, LAMP.blue, 0.16, 1.1);
     for (const e of [-1, 1]) l.row(-136, e * 1170 + s * 10, 80, e * 1170 + s * 10, 54, 1.2, LAMP.blue, 0.16, 1.1);
@@ -2804,6 +2813,8 @@ export class StructureView {
   private modelAt: [string, number, number, number][] = [];
   private modelSig = NaN;
   private parkedSig = '';
+  /** Apronun yerlerinde duran uçaklar (tür): öbür uçaklar gidip gelirken yerlerini değiştirmezler. */
+  private readonly apronAt: (AircraftSpec | null)[] = APRON_BAYS.map(() => null);
   /** Hava üssünün park yerleri (öncelik sırasıyla) ve tesis hangarlarınınkiler. */
   private bays: Bay[] = [];
   private upgradeBays: Bay[] = [];
@@ -3104,7 +3115,8 @@ export class StructureView {
     // Taksi yolu ve bağlantılar asfalt, apron beton (hangar kapılarına kadar)
     A(b, BOX, 22, 1, L * 0.8, -150, 0, 0, COL.asphalt, SURF.asphalt);
     for (const z of [-800, 0, 800]) A(b, BOX, 150, 0.95, 22, -75, 0, z, COL.asphalt, SURF.asphalt);
-    A(b, BOX, 205, 0.9, 640, -277.5, 0, 0, COL.concreteDark, SURF.runway);
+    // Apron taksi yolunun kenarına (x −161) kadar uzanır: arada çim kalmaz
+    A(b, BOX, 219, 0.9, 640, -270.5, 0, 0, COL.concreteDark, SURF.runway);
     // Kemer çatılı hangarlar: kapılı uçları aprona bakar (kapı ağızları en önde gelen park yerleri)
     const bays: Bay[] = [];
     const fronts: number[][] = [];
@@ -3966,10 +3978,11 @@ export class StructureView {
         }
       }
       if (ab.upgrades.has('revetments')) {
-        // Toprak siperler: apron park yerlerini üç yandan saran kum torbası duvarlar, arkada çim örtülü set
+        // Toprak siperler: apron park yerlerini üç yandan saran kum torbası duvarlar, arkada çim örtülü set. Arası en geniş uçağın
+        // kanadından geniş (B-29 43 m): eskiden 16 m'deydi, ağır bombardımanın kanadı duvarın içinden geçiyordu
         for (const p of APRON_BAYS) {
-          for (const s of [-1, 1]) A(ub, BOX, 28, 3.2, 2.6, p.x - 12, 0, p.z + s * 16, COL.sandbag, SURF.sandbag);
-          A(ub, BOX, 3, 3.2, 34.6, p.x - 27.5, 0, p.z, COL.turf, SURF.grass);
+          for (const s of [-1, 1]) A(ub, BOX, 28, 3.2, 2.6, p.x - 12, 0, p.z + s * 24, COL.sandbag, SURF.sandbag);
+          A(ub, BOX, 3, 3.2, 50.6, p.x - 27.5, 0, p.z, COL.turf, SURF.grass);
         }
       }
       if (this.winter) addSnow(ub, { ...this.snowOpt(this.upgradeBays), bodies: [] });
@@ -3987,10 +4000,13 @@ export class StructureView {
     // Yer personeli (erken erişim): model ilk gerekince iner, inince park yerleri yeniden kurulur; yıkılan üste personel yok
     const crewOn = detail > 0 && this.s.hp > 0;
     if (crewOn) requestCrew();
-    const sig = `${detail}|${detail ? skinStamp() : -1}|${crewOn ? crewStamp() : -1}|${usig}|${parkedLooks.stamp}|${parked.map((a) => a.specId).sort().join(',')}`;
-    if (sig !== this.parkedSig) {
+    // Taksiye çıkan uçaklara ayrılan yerler (Airbase.taxiBays) boş kalır: orada duran uçak başka yere alınır; arka sıradan çıkan varken
+    // apronda yürüyen de yok
+    const taken = ab.taxiBays;
+    const sig = `${detail}|${detail ? skinStamp() : -1}|${crewOn ? crewStamp() : -1}|${usig}|${parkedLooks.stamp}|${taken >> BAY_COLS ? 1 : 0}|${parked.map((a) => a.specId).sort().join(',')}`;
+    if (sig !== this.parkedSig || this.apronAt.some((sp, i) => sp && (taken >> i) & 1)) {
       this.parkedSig = sig;
-      this.placeParked(parked.map((a) => SPECS[a.specId]), detail);
+      this.placeParked(parked.map((a) => SPECS[a.specId]), detail, taken);
     }
   }
 
@@ -4000,7 +4016,7 @@ export class StructureView {
    * işaretçi; kışın üç ana hangarın kapı köşesinde birer kişi kar kürer; apron boyunca bir pilot, hangar kapılarıyla araç
    * sırası arasında alet çantalı biri yürür. Kışın kaban, parka ve pilot ceketi; yazın iş tulumu (pilot deri ceketli).
    */
-  private placeCrew(noses: { x: number; y: number; z: number; yaw: number; apron: boolean }[], on: boolean): void {
+  private placeCrew(noses: { x: number; y: number; z: number; yaw: number; apron: boolean }[], on: boolean, rear: boolean): void {
     if (!on) {
       if (this.crew) {
         this.crew.dispose();
@@ -4046,11 +4062,12 @@ export class StructureView {
           Math.atan2(-lx * sd, -lz * sd) + (i - 1) * 0.3, 'kurek', i % 2 ? 'parka' : 'kaban', ['p_kurek'], i * 0.31);
       });
     }
-    // Yürüyenler: apron boyunca, park çizgisinin 6 m önünde pilot; hangar kapılarıyla araç sırası arasında alet çantalı biri
-    const a = APRON_BAYS[0];
+    // Yürüyenler: iki sıranın arasında, arka park çizgisinin 6 m önünde pilot (arka sıradan taksiye çıkan varken yok); hangar
+    // kapılarıyla araç sırası arasında alet çantalı biri
+    const a = APRON_BAYS[BAY_COLS];
     const b = APRON_BAYS[APRON_BAYS.length - 1];
     const off = (p: Bay) => new THREE.Vector3(p.x + Math.sin(p.yaw) * 6, p.y, p.z + Math.cos(p.yaw) * 6);
-    c.walker(off(a), off(b), w ? 'deri' : 'tulum', 0.3);
+    if (!rear) c.walker(off(a), off(b), w ? 'deri' : 'tulum', 0.3);
     c.walker(new THREE.Vector3(-364, 0.9, -262), new THREE.Vector3(-364, 0.9, 262), w ? 'parka' : 'tulum', 0.65, true);
   }
 
@@ -4059,9 +4076,9 @@ export class StructureView {
    * (yukarı yuvarlanmış) kanat açıklığı ve boyu sığan ilk park yerine (hangar ağızları, T2 ve çadır hangarlar,
    * sığınaklar, siperler; aynı yerde yan yana, 3 m arayla); geri kalanlar ve sığmayanlar apron sıralarına, apron
    * dolarsa yine boş park yerlerine. Aynı türden uçaklar tek InstancedMesh (malzeme başına): çizim çağrısı uçak
-   * sayısından bağımsız.
+   * sayısından bağımsız. taken: apronda taksiye çıkan uçaklara ayrılan yerler (bit başına bir yer).
    */
-  private placeParked(specs: AircraftSpec[], detail: number): void {
+  private placeParked(specs: AircraftSpec[], detail: number, taken: number): void {
     // Örnek tamponları ve yılbaşı ampullerinin kendi geometrisi bırakılır (uçak ve süs geometrisi önbellekte, paylaşılan)
     disposeOwned(this.parkedGroup);
     this.parkedGroup.clear();
@@ -4078,11 +4095,20 @@ export class StructureView {
     };
     const order = [...specs].sort((a, b) => b.year - a.year || a.span - b.span);
     const inside = Math.ceil(order.length / 2);
+    const open = APRON_ORDER.filter((i) => !((taken >> i) & 1));
     order.forEach((sp, i) => {
       if (i < inside && shelter(sp)) return;
-      if (apron.length < APRON_BAYS.length) apron.push(sp);
+      if (apron.length < open.length) apron.push(sp);
       else shelter(sp);
     });
+    // Aprondaki uçak yerinde kalır (yeri taksiye verilmediyse); yeni gelen boş yerlere sırayla
+    const come = [...apron];
+    this.apronAt.forEach((sp, i) => {
+      const k = sp && !((taken >> i) & 1) ? come.indexOf(sp) : -1;
+      if (k < 0) this.apronAt[i] = null;
+      else come.splice(k, 1);
+    });
+    for (const i of open) if (!this.apronAt[i]) this.apronAt[i] = come.shift() ?? null;
     // Tür ve görünüm başına bir takım (aynı modeli paylaşan iki uçağın görünümü ayrı olabilir)
     const byKind = new Map<string, { kind: string; skin: SkinDef | null; ms: THREE.Matrix4[] }>();
     // Park eden uçakların burun uçları (yer personeli için; park sırasıyla)
@@ -4119,8 +4145,8 @@ export class StructureView {
         at += sp.span + 3;
       }
     });
-    apron.forEach((sp, i) => put(sp, APRON_BAYS[i], 0, true));
-    this.placeCrew(noses, detail > 0 && this.s.hp > 0 && crewReady());
+    this.apronAt.forEach((sp, i) => sp && put(sp, APRON_BAYS[i], 0, true));
+    this.placeCrew(noses, detail > 0 && this.s.hp > 0 && crewReady(), taken >> BAY_COLS !== 0);
     // Tür başına yakın, orta ve uzak görünüş; başta hepsi yakın (cut ilk karede dağıtır)
     this.parkedSets = [];
     for (const { kind, skin, ms } of byKind.values()) {

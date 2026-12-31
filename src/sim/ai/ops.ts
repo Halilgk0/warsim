@@ -183,7 +183,7 @@ function taxiUpdate(ac: Aircraft, brain: Brain, world: World, dt: number): void 
   if (!run || !base) return;
   const c = ac.controls;
   const t = world.time;
-  const want = base.taxiSpeedOf(run, t);
+  const want = base.taxiSpeedOf(run, world);
   c.brake = want < ac.speed - 0.15 || (want === 0 && ac.speed < 0.2);
   c.throttle = run.cleared && toGo(run) < RUN_UP ? 0.5 : want === 0 ? 0.1 : want > ac.speed + 0.3 ? 0.34 : 0.18;
   c.afterburner = false;

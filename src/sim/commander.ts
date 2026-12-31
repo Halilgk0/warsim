@@ -2,6 +2,7 @@
 
 import type { World } from './world';
 import type { Airbase } from './structures/airbase';
+import { TAXI_TIME } from './structures/taxi';
 import type { Aircraft } from './aircraft/aircraft';
 import { KEEP_KINDS, STRUCTURE_DEFS, type Structure } from './structures/structure';
 import { SPECS, SPEC_LIST, type AircraftSpec, type Role } from './aircraft/specs';
@@ -1258,8 +1259,11 @@ export class Commander {
   }
 
   private maintainCap(world: World): void {
+    // Nöbeti devralacak kol, havadakinin süresi dolmadan taksi süresi kadar önce çağrılır: yoksa iki devriyenin arası taksi kadar açılıyor,
+    // bot devriyesi %17 seyreliyordu (13 tohum × 240 dk)
+    const due = (f: World['flights'][number]) => world.taxi && f.stationStart >= 0 && world.time - f.stationStart > f.plan.stationTime - TAXI_TIME;
     const hasCap = world.flights.some(
-      (f) => f.team === this.team && f.plan.type === 'cap' && f.phase !== 'done' && f.phase !== 'landing' && f.phase !== 'rtb',
+      (f) => f.team === this.team && f.plan.type === 'cap' && f.phase !== 'done' && f.phase !== 'landing' && f.phase !== 'rtb' && !due(f),
     );
     if (hasCap) return;
     const factory = world.structures.find((s) => s.team === this.team && s.kind === 'factory' && !s.destroyed);
