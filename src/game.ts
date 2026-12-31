@@ -30,7 +30,7 @@ import { aircraftNode, setTechNation } from './sim/tech';
 import { SPECS } from './sim/aircraft/specs';
 import { fmtMoney } from './sim/economy';
 import { groundLevel, mapKey, terrainMap } from './sim/terrain';
-import { loadMapParallel } from './render/mapLoad';
+import { loadMapParallel, mapBusy, mapSettled } from './render/mapLoad';
 import { mapById } from './sim/maps';
 import { setupCampaign, type MaintGift, type SandboxSetup } from './sim/campaign';
 import { forceSeason, xmasSeason } from './ui/xmas';
@@ -138,6 +138,9 @@ export type Interaction =
   /** Yol çizimi: önce başlangıç (mevcut yolun üstünde), sonra uç; kurulunca uçtan devam eder. ux, uz: ızgaranın doğrultusu. */
   | { mode: 'road'; start: { x: number; z: number; ux: number; uz: number } | null; x: number; z: number; ux: number; uz: number; px: number; pz: number; ok: boolean; reason?: string; cost: number; length: number; del?: boolean; hit?: number | null };
 
+/** Araya tarayıcı girsin: dokunuş işlensin, ekran çizilsin. */
+const breathe = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
+
 /** Yerleşim ızgarası açık mı (tarayıcıda saklanır). */
 const GRID_KEY = 'warsim.grid';
 /** İnşada döndürme adımı (R, "Döndür"): 15°. */
@@ -170,9 +173,17 @@ const POLL_NOTE_GUEST = `warsim.${POLL_NOTE}`;
 
 export class Game {
   world = new World();
-  readonly renderer: GameRenderer;
+  /** 3B sahne: ana menü onu beklemeden açılır, arkada kurulur (start). Kurulana dek null; sahne isteyen işler (harekât, kayıt) withMap'te sıraya girer. */
+  private scene: GameRenderer | null = null;
   /** Grafik bağlantısı kopunca (WebGL bağlamı) oyunu durduran ekran (ui/glLost.ts). */
-  readonly glLost: GlLost;
+  private glLost: GlLost | null = null;
+  /** Sahne hazır olunca yapılacak işler (start); null: sahne hazır. */
+  private waiting: (() => void)[] | null = [];
+  /** Sahnede bir dünya var mı (attachWorld). */
+  private attached = false;
+  /** Süren hazırlık (warmUp) ve sırası: yenisi başlayınca eskisi kısa kesilir, ekranı ve döngüyü yenisi açar. */
+  private warmRun: Promise<void> = Promise.resolve();
+  private warmTurn = 0;
   /** Oyuncu yeniden yüklemeyi seçti: sayfadan çıkarken "kaydedilmemiş ilerleme" sorusu sorulmaz. */
   private reloading = false;
   /** Açılış hazırlığı bitince yapılacak iş (yeniden yüklemeden sonra kayıttan sürmek). */
@@ -256,6 +267,8 @@ export class Game {
   private fpsNow = 0;
   private fpsT = 0;
   private fpsN = 0;
+  /** Oturum denetlendi ya da biraz beklendi: menü bildirimleri bundan sonra (hesabın gördükleri sunucudan gelsin). */
+  private noticesFrom = performance.now() + 4000;
   /** Yazılımla çizim uyarısı bu açılışta gösterilecek mi (harekâtta, pencere yokken; tarayıcı başına bir kez). */
   private gpuWarnDue = false;
   /** Düşükte kalan bilgisayar oyuncusuna önerilecek kalite (qualityUpOffer) ve önermeden önce akıcı geçmesi gereken oyun süresi (sn). */
@@ -391,22 +404,15 @@ export class Game {
     this.shop.onLogin = () => this.login.open((a, created) => {
       if (this.mode === 'menu') this.menu.loggedIn(a, created);
     });
-    this.renderer = new GameRenderer(document.getElementById('viewport')!, document.getElementById('labels')!);
-    this.glLost = new GlLost(this, this.renderer.renderer.domElement);
-    try {
-      this.gpuWarnDue = this.renderer.gpu.software && !localStorage.getItem('warsim.gpuWarn');
-    } catch {
-      /* depolama kapalı */
-    }
-    // Hata raporuna eklenen teknik bilgi (diag.ts)
+    // Hata raporuna eklenen teknik bilgi (diag.ts; menüden, sahne kurulmadan da yazılabilir)
     setDiagProvider(() => {
       const w = this.world;
-      const info = this.renderer.renderer.info;
+      const r = this.scene;
       return {
         kare: Math.round(this.fpsNow),
-        gpu: this.renderer.gpu.name || 'bilinmiyor',
-        yazilim: this.renderer.gpu.software,
-        kalite: `${settings.graphics.quality}/${settings.graphics.resolution}/${settings.graphics.fps}${settings.graphics.saverPrev ? '/pil' : ''}${this.renderer.glowOn ? '/parlama' : ''}`,
+        gpu: r?.gpu.name || 'bilinmiyor',
+        yazilim: !!r?.gpu.software,
+        kalite: `${settings.graphics.quality}/${settings.graphics.resolution}/${settings.graphics.fps}${settings.graphics.saverPrev ? '/pil' : ''}${r?.glowOn ? '/parlama' : ''}`,
         kip: this.mode,
         hiz: this.timeScale,
         oynanan_dk: Math.round(w.playTime / 60),
@@ -416,14 +422,10 @@ export class Game {
         ucak: w.aircraft.length,
         yapi: w.structures.length,
         yol: w.roads.length,
-        ucgen: info.render.triangles,
-        cagri: info.render.calls,
+        ucgen: r?.renderer.info.render.triangles ?? 0,
+        cagri: r?.renderer.info.render.calls ?? 0,
       };
     });
-    this.renderer.rig.onClick = (x, y) => this.handleClick(x, y);
-    this.renderer.rig.onDoubleClick = (x, y) => this.handleDoubleClick(x, y);
-    this.renderer.rig.onRightClick = () => this.cancelStep();
-    this.renderer.rig.onHover = (x, y) => this.handleHover(x, y);
     this.hud = new Hud(this);
     this.left = new LeftPanel(this);
     this.planner = new Planner(this);
@@ -436,7 +438,7 @@ export class Game {
     this.stats.onTotal = (sec) => {
       if (sec >= THANKS_PLAY_SEC && !thanksShown()) this.thanksDue = sec;
     };
-    onSettingsChange(() => this.renderer.invalidateCoverage());
+    onSettingsChange(() => this.scene?.invalidateCoverage());
     onFullscreenChange(() => {
       document.querySelector('.fs-btn')?.classList.toggle('active', isFullscreen());
       this.menu.render();
@@ -449,6 +451,7 @@ export class Game {
     this.bindBackButton();
     this.bindPageLifecycle();
     sound.install();
+    this.showFlat(true);
     this.showMainMenu();
     // Dil değişince sayfa yeniden açıldı: ana menüdeki öğretici kaldığı yerden sürer
     this.tutorial.resume();
@@ -465,6 +468,7 @@ export class Game {
       // E-postası olmayan eski hesaba her açılışta sorulur (adres bağlanana kadar; pencere kapatılabilir)
       if (shouldAskEmail() && this.mode === 'menu' && !this.login.isOpen) this.login.askEmail();
       void this.checkSaveCleanup();
+      this.noticesFrom = 0;
     });
     // Bağlantı geri gelince: bekleyen kayıtlar ve skorlar gönderilir, açık menü yenilenir
     window.addEventListener('online', () => {
@@ -478,10 +482,82 @@ export class Game {
       if (this.mode === 'menu') this.menu.render();
     });
     requestAnimationFrame(this.loop);
-    // Grafik bağlantısı kopup kaydedilerek yeniden yüklendiyse harekât o kayıttan sürer (ui/glLost.ts)
+    // Grafik bağlantısı kopup kaydedilerek yeniden yüklendiyse harekât o kayıttan sürer (ui/glLost.ts): yükleme ekranı kalkmaz
     const resume = takeResumeId();
-    if (resume) this.afterWarm = () => void this.loadSave(resume);
-    this.warmUp();
+    if (!resume) $('loading').classList.add('hidden');
+    else void this.loadSave(resume).then((ok) => { if (!ok) $('loading').classList.add('hidden'); });
+  }
+
+  /** Sahne hazır mı (denemeler de buna bakar). Ana menü sahneyi beklemeden kullanılır. */
+  get ready(): boolean {
+    return !this.waiting;
+  }
+
+  /** 3B sahne. Kurulmadan okunması kod hatasıdır (sahne isteyen iş withMap ile bekler). */
+  get renderer(): GameRenderer {
+    if (!this.scene) throw new Error('sahne daha kurulmadı');
+    return this.scene;
+  }
+
+  /**
+   * Açılışın ikinci yarısı (2026-12-31, telefon): ana menü kurucuda hemen açılır, arkasında açılış resmi durur; harita işçilerde
+   * üretilirken (cihazda saklıysa okunurken) oyuncu menüyü kullanır. Harita gelince 3B sahne arkada kurulup derlenir ve resmin
+   * yerinde belirir. Eskiden menü hepsini bekliyordu: yavaş telefonda 10 sn'den uzun. Oyuncu bu sırada harekât başlatır ya da kayıt
+   * açarsa yükleme ekranı açılır, menünün sahnesi hazırlanmadan onunkine geçilir.
+   */
+  async start(): Promise<void> {
+    // Harita bu arada menüden değişebilir: yarım haritayla kurulmasın
+    do {
+      await mapSettled();
+      await breathe();
+    } while (mapBusy());
+    this.buildScene();
+    await breathe();
+    if (!this.waiting?.length) {
+      this.buildBackdrop();
+      this.menu.refreshLayout();
+      await breathe();
+      // En hafif çizimde (glGuard.ts) menünün arkasında harita çizilmez: resim durur
+      if (!this.waiting?.length && glLevel() !== 2) await this.renderer.warm().catch((e) => this.reportError(e));
+      await breathe();
+    }
+    const todo = this.waiting ?? [];
+    this.waiting = null;
+    this.warmedAt = performance.now();
+    this.last = this.warmedAt;
+    if (glLevel() === 2 && takeGlTold()) this.toast(this.lightText());
+    const later = this.menuMap;
+    this.menuMap = null;
+    // Sahne kurulurken menüde başka harita seçildi (harekât başlatılmadıysa)
+    if (!todo.length) later?.();
+    for (const fn of todo) fn();
+  }
+
+  /** Sahne kurulduktan sonra, hazır olmadan menüde seçilen harita (previewMap). */
+  private menuMap: (() => void) | null = null;
+
+  /** Çizici ve kameranın olayları. */
+  private buildScene(): void {
+    const r = new GameRenderer(document.getElementById('viewport')!, document.getElementById('labels')!);
+    this.scene = r;
+    this.glLost = new GlLost(this, r.renderer.domElement);
+    if (this.flatShown) r.dom.style.visibility = 'hidden';
+    try {
+      this.gpuWarnDue = r.gpu.software && !localStorage.getItem('warsim.gpuWarn');
+    } catch {
+      /* depolama kapalı */
+    }
+    r.rig.onClick = (x, y) => this.handleClick(x, y);
+    r.rig.onDoubleClick = (x, y) => this.handleDoubleClick(x, y);
+    r.rig.onRightClick = () => this.cancelStep();
+    r.rig.onHover = (x, y) => this.handleHover(x, y);
+  }
+
+  /** Yükleme ekranı. */
+  private showLoading(text: string): void {
+    const el = $('loading');
+    el.querySelector('span')!.textContent = text;
+    el.classList.remove('hidden');
   }
 
   /**
@@ -490,18 +566,32 @@ export class Game {
    */
   private warmUp(text?: string, quiet = false): void {
     // Yeni oyuncunun kalitesi: ilk harekâtın yükleme ekranında, ana menüde ölçülen hıza göre (yalnız bilgisayar)
-    const picked = this.mode === 'play' && pickQuality();
-    if (picked) {
+    let picked = false;
+    const pick = (): boolean => {
+      if (picked || this.mode !== 'play' || !pickQuality()) return false;
+      picked = true;
       this.renderer.applyGraphics(true);
       saveSettings();
-    }
+      return true;
+    };
+    pick();
     const el = $('loading');
     if (text) el.querySelector('span')!.textContent = text;
     if (!quiet) el.classList.remove('hidden');
+    // Menünün sahnesi hâlâ hazırlanıyorsa (harita değişmişti) bırakılır, ardından bu başlar
+    if (this.warming) this.renderer.hurry = true;
     this.warming = true;
-    void (this.flatMenu ? Promise.resolve() : this.renderer.warm())
+    const turn = ++this.warmTurn;
+    const prepare = async (): Promise<void> => {
+      if (this.flatMenu || turn !== this.warmTurn) return;
+      await this.renderer.warm();
+      // Menünün sahnesi beklenmeden başlandıysa hız ilk kez şimdi ölçüldü
+      if (turn === this.warmTurn && pick()) await this.renderer.warm();
+    };
+    this.warmRun = this.warmRun.then(prepare)
       .catch((e) => this.reportError(e))
       .finally(() => {
+        if (turn !== this.warmTurn) return;
         this.warming = false;
         this.warmedAt = performance.now();
         if (!this.mapLoading) el.classList.add('hidden');
@@ -523,20 +613,27 @@ export class Game {
 
   /**
    * Harita gerekiyorsa önce onu yükle, sonra devam et. Arazi ve örtüsü işçilerde paralel üretilir (render/mapLoad.ts);
-   * bu sırada yükleme ekranı açık kalır, oyun döngüsü durur (eski dünya yarı yüklenmiş araziyi okumasın).
+   * bu sırada yükleme ekranı açık kalır, oyun döngüsü durur (eski dünya yarı yüklenmiş araziyi okumasın). Açılışta sahne daha
+   * hazır değilse iş sahneyi de bekler (start).
    */
   private withMap(mapId: string, size: number, then: () => void, quiet = false): void {
     const key = mapKey(mapById(mapId).id, size);
-    if (terrainMap.key === key) {
+    if (!this.waiting && terrainMap.key === key) {
       then();
       return;
     }
     const el = $('loading');
     const name = `${mapById(mapId).name} · ${size / 1000} km`;
-    el.querySelector('span')!.textContent = L(`${name} hazırlanıyor…`, `Preparing ${name}…`);
-    // quiet: yükleme ekranı açılmaz (oda lobisi: arkadaki son kare durur, lobi kendi notunu gösterir)
-    if (!quiet) el.classList.remove('hidden');
-    // Aynı harita zaten yükleniyor (lobinin arka planı ve izlenen oyun): bitince bu iş de çalışır
+    // quiet: yükleme ekranı açılmaz (ana menü ve oda lobisi: arkadaki son kare durur)
+    if (!quiet) this.showLoading(L(`${name} hazırlanıyor…`, `Preparing ${name}…`));
+    if (this.waiting) {
+      this.waiting.push(() => this.withMap(mapId, size, then, quiet));
+      // Sahne kurulmadıysa istenen harita hemen yüklenmeye başlar (açılıştaki başkaysa bırakılır); kurulduysa menünün hazırlığı kısa kesilir
+      if (this.scene) this.scene.hurry = true;
+      else void loadMapParallel(mapId, size);
+      return;
+    }
+    // Aynı harita zaten yükleniyor (menünün ya da lobinin arka planı, izlenen oyun): bitince bu iş de çalışır
     if (this.mapWait?.key === key) {
       this.mapWait.then.push(then);
       return;
@@ -546,15 +643,19 @@ export class Game {
     this.mapLoading = true;
     // Yükleme ekranı çizilsin diye iki kare bekle
     requestAnimationFrame(() => requestAnimationFrame(() => {
+      // Bu arada başka harita istendi: işi onunki yapar
+      if (this.mapWait !== wait) return;
       void loadMapParallel(mapId, size)
-        .then(() => {
+        .then((loaded) => {
+          if (!loaded || this.mapWait !== wait) return;
           this.renderer.prepareMap();
           if (this.mapWait === wait) this.mapWait = null;
           for (const fn of wait.then) fn();
         })
         .catch((e) => this.reportError(e))
         .finally(() => {
-          if (this.mapWait === wait) this.mapWait = null;
+          if (this.mapWait && this.mapWait !== wait) return;
+          this.mapWait = null;
           this.mapLoading = false;
           // Ardından sahne hazırlanıyorsa (warmUp) ekran o bitince kalkar
           if (!this.warming) el.classList.add('hidden');
@@ -576,7 +677,8 @@ export class Game {
       this.closeSession();
       void s.leave();
     }
-    this.buildBackdrop();
+    // Açılışta sahne daha yok: arka planı start kurar
+    if (!this.waiting) this.buildBackdrop();
     this.mode = 'menu';
     document.body.classList.remove('hud-off');
     $('app').classList.add('menu-mode');
@@ -697,7 +799,7 @@ export class Game {
   private closeSession(): void {
     this.session = null;
     this.sendCommand = null;
-    this.renderer.setTeamLooks(null);
+    this.scene?.setTeamLooks(null);
     this.roomBar.set('');
   }
 
@@ -764,8 +866,16 @@ export class Game {
     // Lobi başka bir odaya geçti: eski odanın izlenmesi biter
     if (this.watched && this.watched.room.id !== this.lobby.room?.id) this.stopWatching();
     // Oda lobisinde yükleme ekranı yok (kullanıcı isteği 12-20): arka plan yüklenince değişir
-    const quiet = this.lobby.isOpen;
+    // Ana menüde de yok (2026-12-31): oyuncu menüyü kullanmayı sürdürür, harita arkada hazırlanır
+    const quiet = true;
+    if (this.waiting) {
+      if (this.scene) this.menuMap = () => this.previewMap(mapId, size);
+      else void loadMapParallel(mapId, size);
+      return;
+    }
     this.withMap(mapId, size, () => {
+      // Harita gelene dek oyuna girildiyse arka plan kurulmaz
+      if (this.mode !== 'menu') return;
       // Lobide izlenen oyun arka plandaysa o kalır (yeni dünya kurmak arazi düzleştirmelerini de sıfırlardı)
       if (!this.watchShown()) this.buildBackdrop();
       // Harita yüklendi: menü önizlemesinde rastgele başlangıç yerleri atılabilir
@@ -804,7 +914,7 @@ export class Game {
     const shown = this.watchShown();
     this.watched = null;
     void s.leave();
-    this.renderer.setTeamLooks(null);
+    this.scene?.setTeamLooks(null);
     if (rebuild && shown && this.mode === 'menu') this.buildBackdrop();
   }
 
@@ -813,7 +923,7 @@ export class Game {
     if (this.watched !== s) return;
     const shown = this.watchShown();
     this.watched = null;
-    this.renderer.setTeamLooks(null);
+    this.scene?.setTeamLooks(null);
     if (shown && this.mode === 'menu') this.buildBackdrop();
   }
 
@@ -874,8 +984,8 @@ export class Game {
     });
   }
 
-  /** Kayıttan devam (kaydın haritası gerekiyorsa önce o yüklenir). */
-  async loadSave(id: string): Promise<void> {
+  /** Kayıttan devam (kaydın haritası gerekiyorsa önce o yüklenir). false: açılamadı. */
+  async loadSave(id: string): Promise<boolean> {
     try {
       const d = await readSave(id);
       if (d.v !== 2 || !d.mapId) throw new Error(L('bu kayıt eski bir harita sürümüne ait; yeni haritalarda açılamaz', 'this save belongs to an old map version and cannot be opened on the new maps'));
@@ -883,12 +993,12 @@ export class Game {
       // Geliştirme sunucusunda (npm run dev) erken erişim kilidi yok: yerelde deneme için; derlemede bu yol yoktur
       if (mapById(d.mapId).earlyAccess && !import.meta.env.DEV && !earlyAccess(accountTier())) {
         this.showEarlyAccess(mapById(d.mapId).name);
-        return;
+        return false;
       }
       // Sandbox kaydı 2. ve 3. seviyeyle açılır (listede işareti olmayan eski kayıtlar da: kaydın kendisine bakılır)
       if (d.teams[d.playerTeam]?.sandbox && !sandboxAccess(accountTier())) {
         this.showSandboxLocked(true);
-        return;
+        return false;
       }
       // Büyüklüğü olmayan (önceki) kayıtlar 300 km
       await new Promise<void>((resolve, reject) => this.withMap(d.mapId, d.mapSize ?? MAP_BASE, () => {
@@ -901,8 +1011,10 @@ export class Game {
           reject(e);
         }
       }));
+      return true;
     } catch (e) {
       this.toast(`${L('Kayıt yüklenemedi', 'Could not load the save')}: ${(e as Error).message}`, true);
+      return false;
     }
   }
 
@@ -1162,6 +1274,7 @@ export class Game {
   /** Dünyayı render ve arayüze bağla (seçimler ve açık pencereler sıfırlanır). keep: aynı dünyanın görünümleri kalır. */
   private attachWorld(w: World, scenarioId: string, keep = false): void {
     const same = keep && this.world === w;
+    this.attached = true;
     this.scenarioId = scenarioId;
     this.world = w;
     // Sandbox maçının mevsimi (yoksa takvime göre); yeni dünyanın en yüksek hızını aşan hız kırpılır
@@ -1182,11 +1295,14 @@ export class Game {
     setTechNation(w.teams[w.playerTeam]?.nation);
     this.nationAskDue = false;
     this.dirty = false;
-    this.nationSwitch.close();
-    this.planner.close();
-    this.build.close();
-    if (this.modals.isOpen) this.modals.close();
-    if (this.hangar.isOpen) this.hangar.close();
+    // Ana menünün arka planı oyuncu menüdeyken değişir (sahne arkada hazırlandı, başka harita seçildi): açtığı pencere kapanmaz
+    if (scenarioId !== 'menu' || this.mode !== 'menu') {
+      this.nationSwitch.close();
+      this.planner.close();
+      this.build.close();
+      if (this.modals.isOpen) this.modals.close();
+      if (this.hangar.isOpen) this.hangar.close();
+    }
     this.interaction = { mode: 'none' };
     this.selectAircraft(null);
     this.selectStructure(null);
@@ -1579,13 +1695,13 @@ export class Game {
 
   /** Yükleme ekranı kalkalı 20 sn olmadı (glLost.ts: açılışta çöken cihaz doğrudan en hafif çizime geçer). */
   get justStarted(): boolean {
-    return this.warming || performance.now() - this.warmedAt < 20000;
+    return !!this.waiting || this.warming || performance.now() - this.warmedAt < 20000;
   }
   private warmedAt = 0;
 
-  /** En hafif çizimde (glGuard.ts) ana menünün arkasında harita çizilmez, resim durur. */
+  /** Ana menünün arkasında harita yerine resim durur: sahne hazırlanırken ve en hafif çizimde (glGuard.ts) hep. */
   private get flatMenu(): boolean {
-    return this.mode === 'menu' && glLevel() === 2;
+    return this.mode === 'menu' && (!!this.waiting || glLevel() === 2);
   }
 
   /** Oyuncunun kollarının evresi: dönüşe geçen kol kısa bildirimle söylenir (neden panelde de yazar; 2026-11-21 oyuncu bildirimi). */
@@ -2629,12 +2745,21 @@ export class Game {
     // 30'da 60 Hz ekranda her ikinci kare
     if (now - this.lastDraw < frameGap()) return;
     this.lastDraw = now;
-    if (this.mapLoading || this.warming) {
-      // Harita yükleniyor (withMap) ya da sahne hazırlanıyor (warmUp): dünya ve çizim bekler; dönüşte uzun bir adım atılmasın
-      this.last = now;
-      return;
-    }
     try {
+      if (this.waiting || this.mapLoading || this.warming) {
+        // Harita yükleniyor (withMap) ya da sahne hazırlanıyor (start, warmUp): dünya ve çizim bekler; dönüşte uzun bir adım atılmasın.
+        // Menü bu sırada da kullanılır: öğreticisi ve bildirimleri yürür
+        this.last = now;
+        if (this.mode === 'menu') this.menuFrame();
+        return;
+      }
+      if (!this.attached) {
+        // Açılışta bekleyen iş dünya kurmadı (kayıt açılamadı, oda kapandı): ana menünün arka planı
+        this.buildBackdrop();
+        this.menu.refreshLayout();
+        this.warmUp(undefined, true);
+        return;
+      }
       this.tick(now);
     } catch (e) {
       this.reportError(e);
@@ -2812,8 +2937,42 @@ export class Game {
   private showFlat(on: boolean): void {
     this.flatShown = on;
     const img = (window as unknown as { __acilis?: string }).__acilis ?? 'yukleme.jpg';
-    $('app').style.background = on ? `#2a3439 url("${import.meta.env.BASE_URL}${img}") center 40% / cover` : '';
-    this.renderer.dom.style.visibility = on ? 'hidden' : '';
+    const app = $('app');
+    if (on) app.style.background = `#2a3439 url("${import.meta.env.BASE_URL}${img}") center 40% / cover`;
+    const dom = this.scene?.dom;
+    if (dom) dom.style.visibility = on ? 'hidden' : '';
+    if (on) return;
+    const clear = (): void => { if (!this.flatShown) app.style.background = ''; };
+    // Menü açıkken sahne resmin üstünde belirir (oyuna girerken yükleme ekranı örter)
+    if (this.mode === 'menu' && dom?.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      dom.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 900, easing: 'ease-out' }).finished.then(clear, clear);
+    } else clear();
+  }
+
+  /** Ana menünün karesi (çizim dışında): öğretici ve bekleyen bildirimler. */
+  private menuFrame(): void {
+    this.tutorial.update();
+    if (performance.now() < this.noticesFrom) return;
+    // Fazla kayıt uyarısı: e-posta penceresi ya da öğretici açıksa onlar kapanınca
+    if (this.cleanupDue && !this.login.isOpen && !this.modals.isOpen && !this.tutorial.busy) this.showCleanup();
+    // Destekçi bildirimi (abonelik bitti, kurucu destekçi): yükleme ekranı ve öteki pencereler kapanınca
+    if (this.supportDue && !this.cleanupDue && !this.login.isOpen && !this.modals.isOpen && !this.tutorial.busy && !this.ads.isOpen
+      && $('loading').classList.contains('hidden')) this.showSupportNotice();
+    // Kış güncellemesinin yenilikleri, sonra hoş geldin hediyesi (2026-12-21): öteki pencereler kapanınca, birer kez
+    if (!this.supportDue && !this.cleanupDue && !this.login.isOpen && !this.modals.isOpen && !this.tutorial.busy && !this.ads.isOpen
+      && !this.feedback.isOpen && !this.news.isOpen && !this.shop.isOpen && !this.poll.isOpen && $('loading').classList.contains('hidden')) {
+      if (this.winterDue()) this.showWinterNotice();
+      else if (this.giftDue) this.showGiftNotice();
+    }
+    // Geri bildirim teşekkürü (2026-12-01): hesabı olana ana menüde bir kez (hesabın haber izi; geri bildirim hesap ister)
+    if (currentAccount() && !thanksShown(FEEDBACK_NOTICE) && !this.cleanupDue && !this.login.isOpen && !this.modals.isOpen && !this.tutorial.busy
+      && !this.ads.isOpen && !this.feedback.isOpen && !this.poll.isOpen && $('loading').classList.contains('hidden')) this.showFeedbackNotice();
+    // Oylama uyarısı (2026-12-26): herkese bir kez; süreli olduğu için Play çağrısından önce
+    else if (this.pollNoteDue() && this.pollNoteReady() && !this.coverOpen && !this.friends.isOpen && !this.lobby.isOpen && !this.supportDue && !this.cleanupDue && !this.giftDue
+      && !this.tutorial.busy && $('loading').classList.contains('hidden')) this.showPollNote();
+    // Google Play kapalı test çağrısı: öteki bildirimler ve pencereler kapanınca, bir kez
+    else if (!this.supportDue && !this.cleanupDue && !this.login.isOpen && !this.modals.isOpen && !this.tutorial.busy && !this.ads.isOpen
+      && !this.feedback.isOpen && !this.news.isOpen && !this.poll.isOpen && $('loading').classList.contains('hidden') && !this.shownOnce.has(POLL_NOTE) && this.playTestDue()) this.showPlayTestNotice();
   }
 
   private tick(now: number): void {
@@ -2834,7 +2993,7 @@ export class Game {
     const room = this.mode === 'play' ? this.session
       : this.watched ? (this.watchShown() ? this.watched : null)
       : this.session;
-    const scale = room ? this.timeScale : still || this.ads.isOpen || this.nationSwitch.isOpen || this.glLost.active ? 0 : this.mode === 'play'
+    const scale = room ? this.timeScale : still || this.ads.isOpen || this.nationSwitch.isOpen || this.glLost?.active ? 0 : this.mode === 'play'
       ? this.autoFast.update(this.world, this.playerTeam, this.timeScale, real, settings.game.autoFast)
       : this.timeScale;
     {
@@ -2916,27 +3075,7 @@ export class Game {
       // Çizilmeyen dünyanın olayları birikmesin (olayları çizim siler)
       if (flat) this.world.events.length = 0;
       else this.renderer.frame(real, Math.min(this.acc / STEP, 1));
-      this.tutorial.update();
-      // Fazla kayıt uyarısı: e-posta penceresi ya da öğretici açıksa onlar kapanınca
-      if (this.cleanupDue && !this.login.isOpen && !this.modals.isOpen && !this.tutorial.busy) this.showCleanup();
-      // Destekçi bildirimi (abonelik bitti, kurucu destekçi): yükleme ekranı ve öteki pencereler kapanınca
-      if (this.supportDue && !this.cleanupDue && !this.login.isOpen && !this.modals.isOpen && !this.tutorial.busy && !this.ads.isOpen
-        && $('loading').classList.contains('hidden')) this.showSupportNotice();
-      // Kış güncellemesinin yenilikleri, sonra hoş geldin hediyesi (2026-12-21): öteki pencereler kapanınca, birer kez
-      if (!this.supportDue && !this.cleanupDue && !this.login.isOpen && !this.modals.isOpen && !this.tutorial.busy && !this.ads.isOpen
-        && !this.feedback.isOpen && !this.news.isOpen && !this.shop.isOpen && !this.poll.isOpen && $('loading').classList.contains('hidden')) {
-        if (this.winterDue()) this.showWinterNotice();
-        else if (this.giftDue) this.showGiftNotice();
-      }
-      // Geri bildirim teşekkürü (2026-12-01): hesabı olana ana menüde bir kez (hesabın haber izi; geri bildirim hesap ister)
-      if (currentAccount() && !thanksShown(FEEDBACK_NOTICE) && !this.cleanupDue && !this.login.isOpen && !this.modals.isOpen && !this.tutorial.busy
-        && !this.ads.isOpen && !this.feedback.isOpen && !this.poll.isOpen && $('loading').classList.contains('hidden')) this.showFeedbackNotice();
-      // Oylama uyarısı (2026-12-26): herkese bir kez; süreli olduğu için Play çağrısından önce
-      else if (this.pollNoteDue() && this.pollNoteReady() && !this.coverOpen && !this.friends.isOpen && !this.lobby.isOpen && !this.supportDue && !this.cleanupDue && !this.giftDue
-        && !this.tutorial.busy && $('loading').classList.contains('hidden')) this.showPollNote();
-      // Google Play kapalı test çağrısı: öteki bildirimler ve pencereler kapanınca, bir kez
-      else if (!this.supportDue && !this.cleanupDue && !this.login.isOpen && !this.modals.isOpen && !this.tutorial.busy && !this.ads.isOpen
-        && !this.feedback.isOpen && !this.news.isOpen && !this.poll.isOpen && $('loading').classList.contains('hidden') && !this.shownOnce.has(POLL_NOTE) && this.playTestDue()) this.showPlayTestNotice();
+      this.menuFrame();
       return;
     }
     const visible = document.visibilityState === 'visible';

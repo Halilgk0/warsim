@@ -180,7 +180,8 @@ export class MainMenu {
   isOpen = false;
   private el = $('mainmenu');
   private enemies = 2;
-  private mapId = terrainMap.id;
+  /** Seçili harita. Menü harita yüklenmeden açılır: açılışta ilk harita (main.ts onu yükler). */
+  private mapId = terrainMap.id || MAPS[0].id;
   private size = savedSize();
   private name = '';
   private tab: Tab = 'new';
@@ -314,7 +315,7 @@ export class MainMenu {
   open(notice = ''): void {
     this.isOpen = true;
     // Arka plandaki harita (son oynanan) seçili gelsin
-    this.mapId = terrainMap.id;
+    this.mapId = terrainMap.id || this.mapId;
     this.notice = notice;
     this.restoreDraft();
     this.el.classList.remove('hidden');
