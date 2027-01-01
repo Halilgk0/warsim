@@ -12,7 +12,7 @@ import { gearHeight, groundAngle } from '../sim/aircraft/flightModel';
 import { ATMO_PARS, linkAtmosphere } from './atmosphere';
 import { NozzleRig, staticNozzle } from './nozzle';
 import { GEAR_COVER, GEAR_EXTRA, GearRig, isGearJoint, tagWheels, type GearMeshes, type GearWheel, type GeoCut, type StayTag } from './gearMotion';
-import { FALLBACK_LIVERY, LIVERIES, MODEL_NATION, PAINT_LIVERIES, nationOf, type MarkSpot, type Nation } from './liveries';
+import { FALLBACK_LIVERY, LIVERIES, MODEL_NATION, PAINT_LIVERIES, PAINT_MARKS, nationOf, type MarkSpot, type Nation } from './liveries';
 import { skinMaterial, type SkinInfo } from './skin';
 import { LAMP, LampSet } from './lamps';
 import { missileGeometry, missileRackGeometry, pylonSpan, rocketPodSize, slipperTank, storeGeometry, storeMaterial, type Mount, type StoreColors } from './storeModels';
@@ -2271,7 +2271,9 @@ export function paintMaterial(model: string, paint: string, detail: number): THR
   let m = paintMats.get(id);
   if (!m) {
     const { info } = cached(model, detail);
-    m = markSkin(skinMaterial({ ...info, livery: PAINT_LIVERIES[`${model}-${paint}`] ?? info.livery }, detail));
+    const own = PAINT_MARKS[`${model}-${paint}`];
+    const marks = own && info.marks.map((s) => (s.fin ? s : s.fuselage ? { ...s, r: s.r * own.body } : { ...s, r: s.r * own.wing, p: s.p.clone().setX(s.p.x * own.wingX) }));
+    m = markSkin(skinMaterial({ ...info, livery: PAINT_LIVERIES[`${model}-${paint}`] ?? info.livery, ...(own ? { nation: own.nation, marks } : {}) }, detail));
     if (baked) {
       // Çıplak metalde büyük renkli bezeme: uzak keskinleştirme renk sınırında söner (skin.ts skFr)
       (m.userData.skinTrim as { value: number }).value = 1;

@@ -380,15 +380,16 @@ const PARS = /* glsl */ `
       vec2 e = 0.17 - 0.035 * a;
       SK_FILL( min( max( a.x - 1.0, a.y - w.x - e.x ), max( a.y - 1.0, a.x - w.y - e.y ) ), ${MK.WHITE} )
       SK_FILL( min( max( a.x - 1.0, a.y - w.x ), max( a.y - 1.0, a.x - w.y ) ), ${MK.WORN_BLACK} )
-    } else if ( nat == 8 || ( nat == 9 && kind < 1.5 ) ) {
+    } else if ( nat == 8 || ( ( nat == 9 || nat == 19 ) && kind < 1.5 ) ) {
       // Savaş sonrası RAF (1947'den): D tipi rozet gövdede ve kanatta aynı (mavi, beyaz, kırmızı; çaplar 3 : 2 : 1, sarı halka
-      // yok); kuyruk bayrağı eşit şeritli. Donanma (9): kuyruk bayrağı yok
+      // yok); kuyruk bayrağı eşit şeritli. Donanma (9): kuyruk bayrağı yok. Siyah gösteri boyasında (19) dışında ince beyaz halka
       if ( kind > 1.5 ) {
         float box = max( abs( q.x ) - 0.75, abs( q.y ) - 1.0 );
         SK_FILL( box, ${MK.RAF_BLUE_D} )
         SK_FILL( max( box, -q.x - 0.25 ), ${MK.WHITE} )
         SK_FILL( max( box, -q.x + 0.25 ), ${MK.RAF_RED_D} )
       } else {
+        if ( nat == 19 ) { SK_FILL( d - 1.07, ${MK.WHITE} ) }
         SK_FILL( d - 1.0, ${MK.RAF_BLUE_D} ) SK_FILL( d - 0.667, ${MK.WHITE} ) SK_FILL( d - 0.333, ${MK.RAF_RED_D} )
       }
     }

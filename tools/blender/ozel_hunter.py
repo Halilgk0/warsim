@@ -4,13 +4,15 @@
 # Dikiş, perçin, kapak, yazı yerleri ve kamuflajın sınırları kullanıcının beş görselinden, modelin yüzeyine geri yansıtılıp metreyle okundu.
 # Boya: üstte koyu yeşil ve koyu deniz grisi, altı gümüş; burnun ucu ve kuyruğun tepesi siyah, lülenin ağzında çıplak metal halka. Armaları gölgelendirici çizer.
 # Birlik, numara, pilot adı yok; bakım yazıları İngilizce.
+# DOKU_SUS=1: 1956–61'in gösteri kolunun simsiyah boyası (oyunda ayrı görünüm, skins.ts 'boya-karaoklar'): eğik, beyaz kenarlı kuyruk bayrağı boyada,
+# beyaz kenarlı armalar gölgelendiricide (liveries.ts PAINT_MARKS).
 MO = dict(
     kes=[(6.48, 0.03, 0.03, -0.03), (6.29, 0.216, 0.217, -0.214), (6.2, 0.261, 0.264, -0.26), (6.1, 0.303, 0.308, -0.303), (6.0, 0.338, 0.348, -0.341), (5.9, 0.364, 0.38, -0.36), (5.8, 0.386, 0.41, -0.376), (5.57, 0.423, 0.475, -0.407),
          (5.1, 0.503, 0.589, -0.495), (4.5, 0.565, 0.604, -0.553), (3.93, 0.6, 0.6, -0.6), (3.5, 0.618, 0.6, -0.622), (2.94, 0.63, 0.605, -0.645), (2.2, 0.655, 0.635, -0.67), (1.0, 0.675, 0.66, -0.68), (-0.6, 0.683, 0.665, -0.678),
          (-2.2, 0.687, 0.665, -0.672), (-3.33, 0.677, 0.66, -0.655), (-3.9, 0.668, 0.645, -0.645), (-4.47, 0.65, 0.62, -0.637), (-5.0, 0.623, 0.575, -0.62), (-5.7, 0.57, 0.502, -0.585), (-6.35, 0.502, 0.435, -0.518),
          (-6.77, 0.45, 0.362, -0.452), (-7.05, 0.397, 0.292, -0.412), (-7.3, 0.332, 0.222, -0.377), (-7.45, 0.287, 0.198, -0.363)],  # models.ts HF_HULL
     cy=[(6.5, 0.0), (5.57, 0.034), (5.1, 0.047), (4.5, 0.0255), (3.93, 0.0), (2.2, -0.0175), (-2.2, -0.0035), (-5.0, -0.0225), (-6.35, -0.0415), (-7.45, -0.0825)],
-    kol=0.15, govz=-7.42, bol=(2.4, -2.9), boya_parlak=0.66,
+    kol=0.15, govz=-7.42, bol=(2.4, -2.9), boya_parlak=0.52 if os.environ.get('DOKU_SUS') == '1' else 0.66,
     parca=[(11, lambda x0, x1, y0, y1, z0, z1: x1 > 3), (12, lambda x0, x1, y0, y1, z0, z1: x1 < 0.2 and y1 > 2), (15, lambda x0, x1, y0, y1, z0, z1: 1.5 < x1 < 2 and y0 > 0.7), (24, lambda x0, x1, y0, y1, z0, z1: x1 < 0.2 and y0 > 0.7 and z1 < -5),
            (20, lambda x0, x1, y0, y1, z0, z1: y0 > 0.48 and z0 > 2.9), (13, lambda x0, x1, y0, y1, z0, z1: x1 < 0.4 and y0 > 0.35 and z1 - z0 > 6), (17, lambda x0, x1, y0, y1, z0, z1: y1 < -0.35 and z0 > 1.5), (23, lambda x0, x1, y0, y1, z0, z1: x0 > 0.45 and x1 < 0.85)],
     ag={11: 1.0, 12: 1.06, 13: 1.0, 15: 0.96, 17: 0.95, 20: 0.95, 23: 0.95, 24: 0.9, 25: 0.8},
@@ -239,7 +241,9 @@ if ADIM == 'dikis':
     isle()
 
 if ADIM == 'son':
-    ARMA = dis & (np.hypot(Z + 3.65, Y - 0.01) < 0.46) | dik & (Z < -5.75) & (Z > -6.24) & (Y > 1.11) & (Y < 1.66) | kanU & (np.hypot(Z + 1.7, A - 3.94) < 0.53)
+    SUS = os.environ.get('DOKU_SUS') == '1'
+    BAY_ = [(-6.553, 1.66), (-5.83, 1.705), (-4.98, 1.026), (-5.717, 0.99)]  # gösteri boyasının kuyruk bayrağı
+    ARMA = dis & (np.hypot(Z + 3.65, Y - 0.01) < (0.56 if SUS else 0.46)) | dik & (Z < -5.75) & (Z > -6.24) & (Y > 1.11) & (Y < 1.66) | kanU & (np.hypot(Z + 1.7, A - 3.94) < 0.53)
     taban_metal([(6.5, 0xB6B5B0), (0.0, 0xB6B5B0), (-7.5, 0xAEACA6)], [(-7.5, 0.72), (-2.0, 0.6), (3.0, 0.5), (6.5, 0.35)], [(-7.5, 0.5), (6.5, 0.4)],
                 (5.745, 5.03, 4.45, 1.95, 0.72, -0.645, -2.19, -3.3, -5.46, -5.83, -7.24), (HF_ALT, [(6.5, 0.3), (-7.5, 0.3)]))
     parca_ton(sirt, 0xB6B5B0)
@@ -297,9 +301,12 @@ if ADIM == 'son':
     # Gümüş alt: yanda düz kenarlı, kanatta ve kuyrukta kenardan döner; top kaportaları, takım kapakları ve fren tümüyle
     alt = np.where(dis | kok, orta(Y - mo_ara(Z, HF_ALT) + pur_ * 0.5, 0.005), np.where(kan | yat, np.clip(0.5 - (NY + 0.34 + 0.05 * (n_or - 0.5)) / 0.08, 0, 1), np.where(ufak & (PI2 == 24), 0, (topk | kapak | fren | ufak) * 1.0))).astype(np.float32)
     alt = np.where(kok & (Z < 2.0), np.clip(0.5 - NY / 0.1, 0, 1), alt).astype(np.float32)
-    kat(np.ones(len(X), np.float32), GRI)
-    kat(yes, YES)
-    kat(alt, GUM, 0.14, 0.10, 0.10)
+    if SUS:
+        kat(np.ones(len(X), np.float32), lin(0x232427), 0.14, 0.10, 0.12)
+    else:
+        kat(np.ones(len(X), np.float32), GRI)
+        kat(yes, YES)
+        kat(alt, GUM, 0.14, 0.10, 0.10)
     levha_tonu(1.4)
     # Kapak ve çerçeve aralarında hafif açıklık farkı
     for z1_, z0_, y0_, y1_, t_ in ((5.745, 5.03, -0.09, 0.3, 0.02), (4.45, 1.95, -0.15, 0.6, -0.018), (0.72, -0.645, -0.1, 0.62, 0.018), (-2.19, -5.46, -0.2, 0.62, 0.014), (-5.83, -7.1, -0.3, 0.5, -0.02), (1.95, -0.645, -0.66, -0.3, -0.02)):
@@ -320,6 +327,13 @@ if ADIM == 'son':
     boya(ARALIK * 0.9, lin(0x3A3A37)[None])
     boya(boru * 1.0, lin(0x3B3A38)[None])
     # ---- İşaretler
+    if SUS:
+        # Eğik kuyruk bayrağı: önden kırmızı, beyaz, mavi; çevresinde beyaz pay
+        ara9_ = lambda t_, u_: tuple((1 - u_) * ((1 - t_) * p_ + t_ * q_) + u_ * ((1 - t_) * r_ + t_ * s_) for p_, q_, r_, s_ in zip(BAY_[0], BAY_[1], BAY_[3], BAY_[2]))
+        for yz_ in ('D', 'H'):
+            kalip(yz_, ('c', BAY_), lin(0xDAD8D0), 0.98, 0.1)
+            kalip(yz_, ('c', [ara9_(0.065, 0.06), ara9_(0.335, 0.06), ara9_(0.335, 0.94), ara9_(0.065, 0.94)]), lin(0x232B5C), 0.97, 0.12)
+            kalip(yz_, ('c', [ara9_(0.665, 0.06), ara9_(0.935, 0.06), ara9_(0.935, 0.94), ara9_(0.665, 0.94)]), lin(0xB8352F), 0.97, 0.12)
     SARI, KIRM, AKB, KOY = lin(0xD3A03A), lin(0xB3302C), lin(0xD6D4CC), lin(0x26282A)
     kalip('YL', ('c', [(4.055, 0.01), (3.46, 0.01), (3.452, 0.038), (3.324, -0.045), (3.452, -0.131), (3.46, -0.1), (4.055, -0.1)]), SARI, 0.97, 0.2)
     yazi_('YL', 'rn_rescue', 3.714, -0.048, 0.062, KOY, 0.95, 0.285, 0.0, 0.12)

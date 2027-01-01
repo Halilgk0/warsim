@@ -16,6 +16,7 @@ export const LOOK_RARITY: Readonly<Record<string, Rarity>> = {
   'boya-kizildis': 'siradisi',
   'boya-yabanarisi': 'siradisi',
   'boya-ormansisi': 'siradisi',
+  'boya-karaoklar': 'siradisi',
   'isik-renkli': 'nadir',
   'isik-sicak': 'nadir',
   'isik-kirmizi': 'nadir',
@@ -157,7 +158,7 @@ export const LOOK_TABLE: Readonly<Record<string, readonly [string, ...string[]]>
   su7b: ['su', 'kiragi', 'isik-renkli'],
   yak28b: ['su', 'kurdele-altin', 'isik-kirmizi'],
   tu4: ['su', 'kiragi', 'sus-altin', 'kizak'],
-  hunterf6: ['uk', 'kar', 'isik-renkli'],
+  hunterf6: ['uk', 'kar', 'boya-karaoklar', 'isik-renkli'],
 };
 
 /**

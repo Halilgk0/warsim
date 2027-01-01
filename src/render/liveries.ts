@@ -324,10 +324,10 @@ export const FALLBACK_LIVERY: Livery = { top: [NEUTRAL_GREY], under: LIGHT_GRAY,
 
 // ------------------------------------------------------------------------------------------------ ulusal armalar
 
-export type Nation = 'uk' | 'de' | 'us' | 'su' | 'jp' | 'fr' | 'ddr' | 'ukd' | 'ukn' | 'us42' | 'us47' | 'us47n' | 'ddr59' | 'brd' | 'brd2' | 'brd3' | 'brd4' | 'su50';
+export type Nation = 'uk' | 'de' | 'us' | 'su' | 'jp' | 'fr' | 'ddr' | 'ukd' | 'ukn' | 'us42' | 'us47' | 'us47n' | 'ddr59' | 'brd' | 'brd2' | 'brd3' | 'brd4' | 'su50' | 'uks';
 
 /** Gölgelendiricideki arma çizim kodu. */
-export const NATION_ID: Record<Nation, number> = { uk: 1, de: 2, us: 3, su: 4, jp: 5, fr: 6, ddr: 7, ukd: 8, ukn: 9, us42: 10, us47: 11, us47n: 12, ddr59: 13, brd: 14, brd2: 15, brd3: 16, brd4: 17, su50: 18 };
+export const NATION_ID: Record<Nation, number> = { uk: 1, de: 2, us: 3, su: 4, jp: 5, fr: 6, ddr: 7, ukd: 8, ukn: 9, us42: 10, us47: 11, us47n: 12, ddr59: 13, brd: 14, brd2: 15, brd3: 16, brd4: 17, su50: 18, uks: 19 };
 
 /** Ülkesinden başka arma taşıyan model (Doğu Almanya'nın MiG-15'i Almanya ağacında, arması Balkenkreuz değil). */
 // Savaş sonrası RAF (1947'den): D tipi rozet (ukd: sarı halkasız, kanatta da beyazlı). Donanma (ukn): aynı rozet, kuyruk bayrağı
@@ -347,6 +347,14 @@ export const PAINT_LIVERIES: Readonly<Record<string, Livery>> = {
   'f84fde-kizildis': { ...LIVERIES.f84fde, paint: 1 },
   'cl13-yabanarisi': { ...LIVERIES.cl13, paint: 2 },
   'cl13-ormansisi': { top: [0x868c8d], under: 0xa1a5a5, finish: 'matte', paint: 3 },
+  'hunter-karaoklar': { top: [0x232427], under: 0x232427, finish: 'gloss' },
+};
+/**
+ * Arması da farklı olan boya görünümleri: ülke arması, gövde ve kanat armasının büyüklük çarpanı, kanat armasının kökten uzaklık çarpanı.
+ * Hunter'ın siyah gösteri boyasında (uks) rozetin dışında beyaz halka var, kuyruk bayrağı eğik ve boyada.
+ */
+export const PAINT_MARKS: Readonly<Record<string, { nation: Nation; body: number; wing: number; wingX: number }>> = {
+  'hunter-karaoklar': { nation: 'uks', body: 1.1, wing: 0.775, wingX: 0.942 },
 };
 export function nationOf(origin: string | undefined): Nation | null {
   switch (origin) {
