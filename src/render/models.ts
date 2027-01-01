@@ -36480,7 +36480,7 @@ function lightningModel(): ModelDef {
     markR: 0.485,
     markY: -0.115,
     finMark: [-6.31, 0.314],
-    finMarkY: 1.156,
+    finMarkY: DETAIL ? 9 : 1.156, // dokuda boyalı (menteşeye koşut, yatık); sade modelde gölgelendirici çizer
     wingMark: [3.41, 0.625],
     wingMarkZ: -3.03,
     ownPitot: true,
