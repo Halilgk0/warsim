@@ -320,7 +320,7 @@ body.hud-off .hud-show:hover { background: rgba(20, 26, 23, 0.7); color: #fff; }
 .tr-mine.sel { box-shadow: 0 0 0 calc(2px * var(--ui)) var(--tw-gold); background: #fffdf5; }
 .tr-mine img { width: calc(86px * var(--ui)); height: calc(46px * var(--ui)); object-fit: contain; flex: none; filter: drop-shadow(0 calc(2px * var(--ui)) calc(2px * var(--ui)) rgba(60, 40, 10, 0.25)); }
 .tr-m-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: calc(2px * var(--ui)); }
-.tr-m-main b { font-size: calc(12.5px * var(--ui)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tr-m-main b { font-size: calc(12.5px * var(--ui)); line-height: 1.25; overflow-wrap: anywhere; }
 .tr-m-row { display: flex; align-items: baseline; gap: calc(6px * var(--ui)); flex-wrap: wrap; font-size: calc(11px * var(--ui)); font-weight: 700; }
 .tr-m-row em { font-family: var(--tw-serif); color: var(--tw-wine); font-size: calc(11.5px * var(--ui)); }
 .tr-m-row strong { font-variant-numeric: tabular-nums; font-size: calc(12px * var(--ui)); }

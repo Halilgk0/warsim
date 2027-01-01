@@ -3,7 +3,7 @@
 
 import type { Game } from '../game';
 import type { Structure } from '../sim/structures/structure';
-import { KEEP_KINDS, MOVABLE_KINDS, STRUCTURE_DEFS, STRUCT_GLYPH, shopRuleText } from '../sim/structures/structure';
+import { KEEP_KINDS, MOVABLE_KINDS, STRUCTURE_DEFS, STRUCT_GLYPH, isMine, shopRuleText } from '../sim/structures/structure';
 import { AA_WEAPONS, AA_SENSORS, type AASensorId, type AAWeaponId, type UpgradeOption } from '../sim/structures/airDefense';
 import { BASE_UPGRADES, type BaseUpgrade } from '../sim/structures/airbase';
 import { RADAR_LEVELS } from '../sim/structures/radar';
@@ -72,7 +72,7 @@ export class LeftPanel {
       if (s.aa) return this.aa(s);
       if (s.radar) return this.radar(s);
       if (s.factory) return this.factory(s);
-      if (s.kind === 'mine') return this.mine(s);
+      if (isMine(s.kind)) return this.mine(s);
       if (s.kind === 'townhall') return this.townhall(s);
       if (s.fire) return this.firestation(s);
       if (s.kind === 'cornershop' || s.kind === 'store') return this.shop(s, s.kind);
@@ -241,7 +241,7 @@ export class LeftPanel {
         <span>${L('Damar', 'Vein')}</span><span>${rich}</span>${w.economyEnabled ? `
         <span>${L('Üretim', 'Output')}</span><span>${s.active ? `${fmtMoney(out)}/${L('dk', 'min')}${dmg}` : `${L('inşaat', 'building')} ${pct(s.build)}`}</span>
         <span>${L('Toplam kazanç', 'Total earned')}</span><span>${fmtMoney(s.earned)}</span>
-        <span>${L('Geri ödeme', 'Payback')}</span><span>${s.active && out > 0 ? `≈ ${fmtDur((STRUCTURE_COST.mine / out) * 60)}` : '—'}</span>` : ''}
+        <span>${L('Geri ödeme', 'Payback')}</span><span>${s.active && out > 0 ? `≈ ${fmtDur((STRUCTURE_COST[s.kind] / out) * 60)}` : '—'}</span>` : ''}
       </div>
       ${w.economyEnabled ? `<p class="note">${L(
         'Damarın verimi yerden yere çok değişir ve haritada görünmez; kurmadan bilinmez. Düşman madenleri de bombalanabilir: yıkılan ocak ganimet getirir.',
@@ -325,7 +325,7 @@ export class LeftPanel {
     }
     if (fast) return `<button class="wide" data-act="repair" title="${L('Sandbox: onarım anında biter.', 'Sandbox: repairs finish at once.')}">${L('Onar', 'Repair')} · ${L('anında', 'instant')}${cost}</button>`;
     // Radar, batarya ve maden: yola bağlanıp itfaiye alanına alınırsa yarı fiyatına onarılır
-    const tip = s.kind === 'radar' || s.kind === 'aa' || s.kind === 'mine'
+    const tip = s.kind === 'radar' || s.kind === 'aa' || isMine(s.kind)
       ? `<p class="note">${L('Bu yapıya bir yol bağlarsan ve bir itfaiye merkezinin alanındaysa itfaiye yarı fiyatına onarır.', 'Connect a road to this structure and, if it is inside a fire station\'s area, crews repair it for half the price.')}</p>` : '';
     return `<button class="wide" data-act="repair" title="${L('Onarım yavaş ilerler, bedeli adım adım ödenir; yapı vurulursa 5 dk durur.', 'Repairs are slow and paid step by step; they pause for 5 min if the structure is hit.')}">${L('Onar', 'Repair')} · ${fmtDur(est.time)}${cost}</button>${tip}`;
   }
@@ -356,7 +356,7 @@ export class LeftPanel {
       if (s.aa && s.active) sub += ` · ${s.aa.mounts.map((m) => AA_WEAPONS[m.weapon].short).join(', ')}${s.aa.job ? ` · <i>${L('yükseltiliyor', 'upgrading')}</i>` : ''}`;
       if (s.factory && s.active) sub += s.factory.queue.length ? ` · ${L('üretimde', 'building')} ${esc(SPECS[s.factory.queue[0].specId].abbr)}` : ` · ${L('boşta', 'idle')}`;
       if (s.radar && s.active) sub += ` · ${L(`${s.radar.lastCount} temas`, count(s.radar.lastCount, 'contact'))}`;
-      if (s.kind === 'mine' && s.active) sub += ` · ${lower(richnessName(s.richness))}${w.economyEnabled ? ` · ${fmtMoney(w.mineOutput(s) * 60)}/${L('dk', 'min')}` : ''}`;
+      if (isMine(s.kind) && s.active) sub += ` · ${lower(richnessName(s.richness))}${w.economyEnabled ? ` · ${fmtMoney(w.mineOutput(s) * 60)}/${L('dk', 'min')}` : ''}`;
       return `<button class="row-btn" data-act="sel-struct" data-id="${s.id}"><span>${KIND_ICON[s.kind]} ${esc(s.name)}</span><small>${sub}</small></button>`;
     }).join('');
 
@@ -367,7 +367,7 @@ export class LeftPanel {
     ).join('');
 
     const tm = w.teams[me];
-    const mines = w.structures.filter((s) => s.team === me && s.kind === 'mine' && !s.destroyed);
+    const mines = w.structures.filter((s) => s.team === me && isMine(s.kind) && !s.destroyed);
     const shops = w.economyEnabled ? w.shopRate(me) : 0;
     const moneyHtml = w.economyEnabled ? `
       <h3>${L('Hazine', 'Treasury')}</h3>
@@ -656,7 +656,7 @@ export class LeftPanel {
         return;
       case 'market':
         // Maden panelinden: o madenin hazinesi; başka yerden: genel hazine
-        g.modals.openTreasury(s?.kind === 'mine' && s.team === g.playerTeam ? s.id : null);
+        g.modals.openTreasury(s && isMine(s.kind) && s.team === g.playerTeam ? s.id : null);
         return;
       case 'research-hd':
         g.modals.open('research', 'hd');

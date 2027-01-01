@@ -50,7 +50,7 @@ export function stationReaches(world: World, st: Structure, s: Structure): boole
  * ayrıca bir merkezin alanında olması gerekir; ikisinden biri yoksa elle onarılır.)
  */
 export function fireCrewFor(world: World, s: Structure): number {
-  const n = FIRE_CREW[s.kind] ?? (s.kind === 'radar' || s.kind === 'mine' ? 2 : s.kind === 'aa' ? ((s.aa?.level ?? 1) > 1 ? 3 : 2) : 0);
+  const n = FIRE_CREW[s.kind] ?? (s.kind === 'radar' || s.kind === 'mine' || s.kind === 'deepmine' ? 2 : s.kind === 'aa' ? ((s.aa?.level ?? 1) > 1 ? 3 : 2) : 0);
   // Hepsi yola bağlı olmalı (evler zaten yolun yanına kurulur; yolsuz eski kayıt evleri elle onarılır)
   return n > 0 && roadLinked(world, s) ? n : 0;
 }

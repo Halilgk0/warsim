@@ -215,7 +215,7 @@ export function names(): string[] {
   return [
     ...planes.map((id) => `ac-${id}`),
     ...AA_WEAPON_ORDER.map((id) => `gun-${id}`),
-    ...Array.from({ length: MINE_SHOTS }, (_, i) => `yapi-mine-${i}`),
+    ...['mine', 'deepmine'].flatMap((k) => Array.from({ length: MINE_SHOTS }, (_, i) => `yapi-${k}-${i}`)),
     ...planes.flatMap((id) => inks.map((k) => `plan/ac-${id}-${k}`)),
     ...AA_WEAPON_ORDER.flatMap((id) => inks.map((k) => `plan/gun-${id}-${k}`)),
     ...later.map((id) => `plan/ac-${id}-locked`),

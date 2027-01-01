@@ -9,6 +9,7 @@ import type { StructureKind } from '../sim/structures/structure';
 import { ARCH, BOX, CYL, DISC, GABLE, broadleafGeo, coniferGeo } from './props';
 import { SURF, type ArchBatch, type Surf } from './arch';
 import { autoParts } from './vehicleParts';
+import { deepMine } from './deepMine';
 import type { FestiveSink } from './winterDecor';
 
 const C = {
@@ -2085,7 +2086,7 @@ function park(b: ArchBatch, rng: Rng): void {
 // ------------------------------------------------------------------ maden
 
 /** İki nokta arasında dikdörtgen kesitli kiriş (halat, eğik destek, konveyör). */
-function beam(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, w: number, h = w): THREE.BufferGeometry {
+export function beam(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, w: number, h = w): THREE.BufferGeometry {
   const a = new THREE.Vector3(x0, y0, z0);
   const e = new THREE.Vector3(x1, y1, z1);
   const g = new THREE.BoxGeometry(w, h, a.distanceTo(e));
@@ -2096,7 +2097,7 @@ function beam(x0: number, y0: number, z0: number, x1: number, y1: number, z1: nu
 }
 
 /** Pasa ya da cevher yığını: düzensiz, tepesi basık koni (köşeleri oynatılmış; düz koni gibi durmaz). */
-function heap(b: ArchBatch, rng: Rng, x: number, z: number, r: number, h: number, col: number, y = 0): void {
+export function heap(b: ArchBatch, rng: Rng, x: number, z: number, r: number, h: number, col: number, y = 0): void {
   const g = new THREE.ConeGeometry(r, h, 11, 3, true).translate(0, h / 2, 0).toNonIndexed();
   const p = g.getAttribute('position');
   // Aynı yerdeki köşeler aynı kaysın (yüzeyde yarık açılmasın): konumdan türeyen sapma
@@ -2864,7 +2865,7 @@ export function buildDecorModel(kind: DecorModel, rng: Rng, b: ArchBatch, worn: 
 }
 
 /** Ortak parçalar (askerî yapılar da kullanır: structures.ts). */
-export const cityParts = { pad, flat, gableRoof, hipRoof, chimney, door, truck, car, lamp, tree };
+export const cityParts = { pad, flat, gableRoof, hipRoof, roofClutter, chimney, door, truck, car, lamp, tree };
 
 /** Şehir yapısının parçalarını yapının yığınına ekler. */
 export function buildCityModel(kind: StructureKind, rng: Rng, b: ArchBatch, level = 1): void {
@@ -2882,6 +2883,7 @@ export function buildCityModel(kind: StructureKind, rng: Rng, b: ArchBatch, leve
     case 'depot': depot(b, rng); break;
     case 'park': park(b, rng); break;
     case 'mine': mine(b, rng); break;
+    case 'deepmine': deepMine(b, rng); break;
     default: break;
   }
 }

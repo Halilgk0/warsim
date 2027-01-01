@@ -5,7 +5,7 @@
 // Yer seçerken telefonda raf kapanır; kazanç, düğmeler ve haritadaki paylar placing.ts'te.
 
 import type { Game } from '../game';
-import { STRUCTURE_DEFS, type StructureKind } from '../sim/structures/structure';
+import { STRUCTURE_DEFS, isMine, type StructureKind } from '../sim/structures/structure';
 import { TECH_BY_ID } from '../sim/tech';
 import { HOUSE_INCOME, ROAD_COST, SHOPS, fmtMoney } from '../sim/economy';
 import { ROAD_MAX } from '../sim/roads';
@@ -23,7 +23,7 @@ export type BuildSlot = StructureKind | 'road';
 const SHELF: Record<BuildTab, BuildSlot[]> = {
   military: ['airbase', 'aa', 'radar', 'factory'],
   homes: ['smallhouse', 'midhouse', 'house', 'apartment'],
-  economy: ['cornershop', 'store', 'mine'],
+  economy: ['cornershop', 'store', 'mine', 'deepmine'],
   city: ['townhall', 'road', 'firestation', 'park'],
 };
 const TAB_NAMES: Record<BuildTab, string> = {
@@ -39,7 +39,7 @@ export function buildTabOf(kind: BuildSlot): BuildTab {
 /** Kartta fiyatla yan yana sığan kısa ad (tam ad ayrıntı kartında). */
 const SHORT: Partial<Record<BuildSlot, string>> = {
   aa: L('Uçaksavar', 'Flak battery'), radar: L('Radar', 'Radar'), factory: L('Fabrika', 'Factory'), apartment: L('Apartman', 'Apartments'),
-  townhall: L('Belediye', 'Town hall'), firestation: L('İtfaiye', 'Fire station'), road: L('Yol', 'Road'), store: L('Mağaza', 'Dept. store'),
+  townhall: L('Belediye', 'Town hall'), firestation: L('İtfaiye', 'Fire station'), road: L('Yol', 'Road'), store: L('Mağaza', 'Dept. store'), deepmine: L('Derin maden', 'Deep mine'),
 };
 export function slotName(k: BuildSlot): string {
   return SHORT[k] ?? (k === 'road' ? '' : STRUCTURE_DEFS[k].name);
@@ -65,6 +65,7 @@ const EDGES: Partial<Record<BuildSlot, [number, number, number, number]>> = {
   store: [1.3, 0.724, 0.611, 0.613],
   park: [1.766, 0.646, 0.612, 0.503],
   mine: [2.243, 0.519, 0.668, 0.453],
+  deepmine: [1.763, 0.617, 0.67, 0.568],
 };
 
 /** Çizimin iki ön kenarına ölçü çizgileri (en ve boy, metre). */
@@ -241,7 +242,7 @@ export class BuildBar {
       return best ? { k: best, why: free > 0 ? L(`boşta ${free} kişi kaldı`, `only ${free} people free`) : L('boşta kimse yok', 'nobody is free') } : null;
     } else if (tab === 'economy') {
       if (!w.economyEnabled) return null;
-      if (!has('mine')) return can('mine', L('madenin yok', 'no mine yet'));
+      if (!mine.some((s) => isMine(s.kind))) return can('mine', L('madenin yok', 'no mine yet'));
       if (homes.length >= 3 && !has('cornershop') && !has('store')) return can('cornershop', L('dükkânın yok', 'no shop yet'));
     } else {
       if (!has('townhall')) return can('townhall', L('yollar buradan başlar', 'roads start here'));
@@ -266,6 +267,7 @@ export class BuildBar {
       case 'radar': return L('erken ihbar', 'early warning');
       case 'factory': return L('uçak ve top üretir', 'builds planes, guns');
       case 'mine': return econ ? L('verim yere göre', 'yield varies') : L('gelir getirmez', 'no income');
+      case 'deepmine': return econ ? L('daha verimli damar', 'richer veins') : L('gelir getirmez', 'no income');
       case 'townhall': return L('ana cadde açar', 'opens a main street');
       case 'road': return w.roads.some((r) => r.team === this.game.playerTeam) ? L('evler için', 'for homes') : L('önce belediye', 'town hall first');
       case 'firestation': return this.staffed() ? L('yakını onarır', 'repairs nearby') : L(`${FIRE_STAFF[1]} boşta kişi ister`, `needs ${FIRE_STAFF[1]} free people`);

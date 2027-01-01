@@ -6,7 +6,7 @@
 import type { World } from '../sim/world';
 import { SPECS, ROLE_NAMES } from '../sim/aircraft/specs';
 import { HOUSE_INCOME, MAINT_CREW, MARKET_ON, SELL_RATE, SHOPS, STRUCTURE_COST, aircraftPrice, fmtMoney, richnessName, richnessTier } from '../sim/economy';
-import { STRUCTURE_DEFS, type Structure, type StructureKind } from '../sim/structures/structure';
+import { STRUCTURE_DEFS, isMine, type Structure, type StructureKind } from '../sim/structures/structure';
 import type { Airbase, Airframe } from '../sim/structures/airbase';
 import { aircraftThumb, mineThumb } from '../render/thumbs';
 import { bar, esc, fmtDur, fmtStamp, fmtTime, hpColor, nf, pct } from './dom';
@@ -37,7 +37,7 @@ const CREST = `<svg class="tw-crest" viewBox="0 0 64 56" aria-hidden="true">
   </g>
 </svg>`;
 
-const ownMines = (w: World, team: number): Structure[] => w.structures.filter((s) => s.team === team && s.kind === 'mine' && !s.destroyed);
+const ownMines = (w: World, team: number): Structure[] => w.structures.filter((s) => s.team === team && isMine(s.kind) && !s.destroyed);
 
 /** Pencere başlığı (arma, ad, alt satır). mineId: tek madenin hazinesi. */
 export function marketTitle(w: World, team: number, mineId: number | null): string {
@@ -62,7 +62,7 @@ function vein(s: Structure): string {
 function mineCard(w: World, s: Structure, tag: string, sel: boolean): string {
   const hp = (s.hp / s.maxHp) * 100;
   return `<button class="tr-mine${sel ? ' sel' : ''}" data-act="mk-mine" data-id="${s.id}" title="${L('Madene git ve hazinesini aç', 'Go to the mine and open its treasury')}">
-    <img src="${mineThumb(s.id)}" alt="">
+    <img src="${mineThumb(s)}" alt="">
     <span class="tr-m-main">
       <b>${esc(s.name)}</b>
       <span class="tr-m-row">${vein(s)}${tag ? `<em>${tag}</em>` : ''}</span>
@@ -80,10 +80,10 @@ function mineHero(w: World, team: number, s: Structure): string {
   const rank = [...all].sort((a, b) => w.mineOutput(b) - w.mineOutput(a)).indexOf(s) + 1;
   const hp = (s.hp / s.maxHp) * 100;
   const loss = Math.round((1 - (0.3 + 0.7 * (s.hp / s.maxHp))) * 100);
-  const cost = STRUCTURE_COST.mine;
+  const cost = STRUCTURE_COST[s.kind];
   const kv = (k: string, v: string): string => `<span>${k}</span><b>${v}</b>`;
   return `<div class="tr-hero">
-    <img src="${mineThumb(s.id)}" alt="">
+    <img src="${mineThumb(s)}" alt="">
     <div class="tr-h-main">
       <div class="tr-h-top"><b>${esc(s.name)}</b>${vein(s)}</div>
       <div class="tr-kv">
@@ -157,7 +157,7 @@ export function marketBody(w: World, team: number, baseId: number | null, mineId
   const active = mines.filter((s) => s.active);
   const best = active.reduce<Structure | null>((n, s) => (!n || s.richness > n.richness ? s : n), null);
   const hurt = mines.filter((s) => s.active && s.hp < s.maxHp).length;
-  const avgPay = active.length ? (STRUCTURE_COST.mine / Math.max(1, w.mineRate(team) / active.length)) * 60 : 0;
+  const avgPay = active.length ? (active.reduce((a, s) => a + STRUCTURE_COST[s.kind], 0) / Math.max(1, w.mineRate(team))) * 60 : 0;
   const fact = (k: string, v: string): string => `<span>${k}</span><b>${v}</b>`;
   const facts = mines.length ? `<div class="tr-facts">
       ${fact(L('Ocak sayısı', 'Mines'), `${mines.length}${mines.length > active.length ? ` <i>(${L(`${mines.length - active.length} inşaatta`, `${mines.length - active.length} building`)})</i>` : ''}`)}
@@ -166,15 +166,15 @@ export function marketBody(w: World, team: number, baseId: number | null, mineId
       ${fact(L('En zengin damar', 'Richest vein'), best ? `${richnessName(best.richness)} <i>(${esc(best.name)})</i>` : '—')}
       ${fact(L('Ortalama geri ödeme', 'Average payback'), avgPay > 0 ? `≈ ${fmtDur(avgPay)}` : '—')}
       ${fact(L('Hasarlı ocak', 'Damaged mines'), hurt ? `${hurt}` : L('yok', 'none'))}
-      ${fact(L('Sıradaki ocağın fiyatı', 'Next mine costs'), fmtMoney(w.structureCost(team, 'mine')))}
+      ${fact(L('Sıradaki ocağın fiyatı', 'Next mine costs'), `${fmtMoney(w.structureCost(team, 'mine'))} <i>(${L('derin', 'deep')} ${fmtMoney(w.structureCost(team, 'deepmine'))})</i>`)}
     </div>` : '';
   const more = mines.length - shown.length;
   const minesHtml = `
     ${head(L('Madenler', 'Mines'), mines.length ? `${nf.format(w.mineRate(team))} ${perMin()}` : '', `<button class="link" data-act="mk-build">${L('Maden kur ›', 'Build a mine ›')}</button>`)}
     ${mines.length ? `<div class="tr-mines">${cards}</div>${more > 0 ? `<p class="tw-none">${L(`ve ${more} ocak daha (burada en çok getiren üç ocak ve en son kurulan görünür)`, `and ${count(more, 'more mine')} (the three top earners and the newest are shown here)`)}</p>` : ''}${facts}`
       : `<p class="tw-none">${L(
-        'Henüz maden ocağı yok. İnşa<span class="kbd"> (B)</span> → Ekonomi → Maden ocağı. Damarın verimi kurmadan bilinmez: bazı yerler zengin, çoğu orta ya da zayıf.',
-        'No mines yet. Build<span class="kbd"> (B)</span> → Economy → Mine. The yield is unknown until you build: a few spots are rich, most are average or poor.',
+        'Henüz maden ocağı yok. İnşa<span class="kbd"> (B)</span> → Ekonomi → Maden ocağı. Damarın verimi kurmadan bilinmez: bazı yerler zengin, çoğu orta ya da zayıf. Derin maden ocağı pahalıdır ama verimli damarı daha sık bulur.',
+        'No mines yet. Build<span class="kbd"> (B)</span> → Economy → Mine. The yield is unknown until you build: a few spots are rich, most are average or poor. A deep mine costs more but finds rich veins more often.',
       )}</p>`}
     <p class="tw-note">${L(
       'Her yeni ocak %30 daha pahalı. Hasarlı ocak daha az üretir; düşman ocakları da hedef olabilir. Karta dokununca o madene gidilir.',

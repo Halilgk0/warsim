@@ -10,7 +10,7 @@
 // - Kışın evlerin çoğu, yazın azı (sabah ve akşam) tüter; fabrika ve maden hep. Yıkık, ağır hasarlı ve inşaattaki yapı tütmez.
 
 import * as THREE from 'three';
-import type { Structure } from '../sim/structures/structure';
+import { isMine, type Structure } from '../sim/structures/structure';
 import { mulberry32, smoothstep } from '../core/math';
 import { SURF } from './arch';
 import { WIND, linkAtmosphere } from './atmosphere';
@@ -307,7 +307,7 @@ export class Hearth {
     };
     for (const v of views) {
       const s = v.s;
-      const big = s.kind === 'factory' || s.kind === 'airbase' || s.kind === 'mine';
+      const big = s.kind === 'factory' || s.kind === 'airbase' || isMine(s.kind);
       if (s.hp <= 0 || s.build < 1 || !seen(v.group, s.kind === 'airbase' ? 1500 : s.def.radius, big ? L.far * BIG : L.far)) continue;
       // Ağır hasarda ocak söner (yapı zaten kendi dumanıyla tüter)
       const k = smoothstep(0.35, 0.6, s.hp / s.maxHp);

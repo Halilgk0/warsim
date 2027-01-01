@@ -11,7 +11,7 @@ import * as dm from '../dmath';
 import { nextSimId, peekSimId, reserveSimId, rnd } from '../rng';
 
 export type StructureKind =
-  | 'airbase' | 'aa' | 'radar' | 'factory' | 'mine'
+  | 'airbase' | 'aa' | 'radar' | 'factory' | 'mine' | 'deepmine'
   | 'townhall' | 'firestation' | 'smallhouse' | 'midhouse' | 'house' | 'apartment' | 'cornershop' | 'store' | 'shops' | 'office' | 'depot' | 'park';
 
 /** Askerî tesis, şehir yapısı ya da ekonomi yapısı. */
@@ -28,6 +28,8 @@ export const MOVABLE_KINDS: ReadonlySet<StructureKind> = new Set<StructureKind>(
  * yıkıntısı kaldırılabilir (2026-12-28, oyuncu bildirimi #112).
  */
 export const KEEP_KINDS: ReadonlySet<StructureKind> = new Set<StructureKind>(['airbase', 'factory', 'townhall']);
+/** Maden ocakları: sıradan ve derin (2027-01-02). Gelir, onarım, hedef ve yerleşim kuralları ikisinde ortak. */
+export const isMine = (kind: StructureKind): boolean => kind === 'mine' || kind === 'deepmine';
 export const ROAD_KINDS: ReadonlySet<StructureKind> = new Set<StructureKind>(['smallhouse', 'midhouse', 'house', 'apartment', 'cornershop', 'store', 'firestation']);
 
 export interface StructureDef {
@@ -89,6 +91,12 @@ export const STRUCTURE_DEFS: Record<StructureKind, StructureDef> = {
     kind: 'mine', category: 'economy', name: L('Maden ocağı', 'Mine'), buildTime: 150, hp: 900, radius: 60, halfW: 70, halfL: 55, maxRelief: 140,
     desc: L('Pasif gelir. Damarın verimi yere göre çok değişir ve kurmadan bilinmez; bazı yerler zengin, çoğu orta ya da zayıf. Hasar görürse üretim düşer.',
       'Passive income. Ore yield varies a lot by place and is unknown until you build; a few spots are rich, most are average or poor. Damage cuts output.'),
+  },
+  // Derin maden ocağı (2027-01-02, kullanıcı isteği): beton kuyu kuleleri. Damarı economy.ts deepRichness, kazancı DEEP_MINE_GAIN
+  deepmine: {
+    kind: 'deepmine', category: 'economy', name: L('Derin maden ocağı', 'Deep mine'), buildTime: 240, hp: 1200, radius: 70, halfW: 80, halfL: 62, maxRelief: 140,
+    desc: L('Beton kuleli, modern ve derin kuyu. Derindeki damarlara da indiği için verimli damar bulma olasılığı maden ocağından yüksektir; aynı damardan da biraz daha fazla kazandırır. Verim kurmadan bilinmez; hasar görürse üretim düşer.',
+      'A modern deep shaft with concrete winding towers. It also reaches the veins far below, so it finds a good one more often than an ordinary mine, and it earns a little more from the same vein. The yield is unknown until you build; damage cuts output.'),
   },
   // ---------------------------------------------------------------- şehir
   // Belediye binası: kasabanın merkezi. Önünden ana cadde çıkar (roads.ts TOWN_ROAD); evler yollara dizilir. Gelir
@@ -263,5 +271,5 @@ export class Structure {
 
 /** Harita etiketi ve listelerde kullanılan simge. */
 export const STRUCT_GLYPH: Record<StructureKind, string> = {
-  airbase: '✈', aa: '◎', radar: '◉', factory: '▣', mine: '⛏', townhall: '♜', firestation: '♨', smallhouse: '⌂', midhouse: '⌂', house: '⌂', apartment: '▥', cornershop: '◨', store: '▦', shops: '◫', office: '▮', depot: '▭', park: '♣',
+  airbase: '✈', aa: '◎', radar: '◉', factory: '▣', mine: '⛏', deepmine: '⚒', townhall: '♜', firestation: '♨', smallhouse: '⌂', midhouse: '⌂', house: '⌂', apartment: '▥', cornershop: '◨', store: '▦', shops: '◫', office: '▮', depot: '▭', park: '♣',
 };

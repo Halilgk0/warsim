@@ -5,7 +5,7 @@
 // dönen ve sonradan eklenen parçalar kendi küçük ağlarında.
 
 import * as THREE from 'three';
-import type { Structure } from '../sim/structures/structure';
+import { isMine, type Structure } from '../sim/structures/structure';
 import { AASite, AA_WEAPONS, type AAWeaponId } from '../sim/structures/airDefense';
 import { AA_VEHICLE_GEO } from '../sim/structures/aaVehicleGeo';
 import { vehicleFloor } from '../sim/structures/aaWeapons';
@@ -16,6 +16,7 @@ import { SPECS } from '../sim/aircraft/specs';
 import { gearHeight, groundAngle } from '../sim/aircraft/flightModel';
 import { modelDetail, quality, settings } from '../ui/settings';
 import { buildCityModel, cityParts as P, setFestiveSink } from './cityModels';
+import { deepMineLamps, deepMineSites } from './deepMine';
 import { FESTIVE_KINDS, doorWreaths, eaveLights, festiveSink, garlands, xmasTree, yardTree, type FestiveSink } from './winterDecor';
 import { winterOn } from '../ui/xmas';
 import { PALETTE } from './palette';
@@ -1768,7 +1769,7 @@ export class StructureRings {
       }
       for (const [i, s] of mine.entries()) {
         const city = s.def.category !== 'military';
-        const r = s.kind === 'airbase' ? 1400 : city ? Math.max(s.def.halfW, s.def.halfL) * (s.kind === 'mine' ? 1.25 : 1.05) : s.def.radius * 1.6 + 20;
+        const r = s.kind === 'airbase' ? 1400 : city ? Math.max(s.def.halfW, s.def.halfL) * (isMine(s.kind) ? 1.25 : 1.05) : s.def.radius * 1.6 + 20;
         l.mesh.setMatrixAt(i, m.makeScale(r, r, r).setPosition(s.pos.x, s.pos.y + 2, s.pos.z));
         l.mesh.setColorAt(i, c.set(PALETTE.team[s.team]));
       }
@@ -2951,6 +2952,11 @@ export class StructureView {
             setFestiveSink(null);
           }
           if (fest) this.festive(b, fest);
+          if (s.kind === 'deepmine') {
+            const lamps = new LampSet();
+            deepMineLamps(lamps);
+            lamps.build(g);
+          }
         }
         break;
     }
@@ -3641,10 +3647,11 @@ export class StructureView {
         this.group.updateMatrixWorld(true);
         const bb = new THREE.Box3().setFromObject(this.group);
         this.clipTop = Math.max(1, bb.max.y - this.group.matrixWorld.elements[13]);
-        const info = bodyInfo(this.group);
+        const info = s.kind === 'deepmine' ? deepMineSites() : bodyInfo(this.group);
         this.clipMain = Math.min(this.clipTop, info?.mainTop ?? this.clipTop);
         this.scaffold = buildScaffold(s.kind, s.id * 7919 + 17, info);
         if (this.scaffold) this.group.add(this.scaffold);
+        this.lampsOn(false);
       }
       // Ana gövde inşaatın %90'ında tamamlanır, baca ve kuleler son %10'da; alt 0,5 m (temel) baştan görünür
       const k = s.build;
@@ -3652,6 +3659,7 @@ export class StructureView {
       setArchCut(mt, this.group.matrixWorld.elements[13] + 0.5 + h);
     } else if (!this.built) {
       this.built = true;
+      if (this.rising) this.lampsOn(true);
       this.rising = false;
       setArchCut(mt, null);
       if (this.scaffold) {
@@ -3674,7 +3682,7 @@ export class StructureView {
         for (const o of this.decorParts) o.visible = false;
         for (const o of [this.modelCode, this.upgradeGroup, ...this.models.map((m) => m.group)]) if (o) o.scale.y = RUIN_Y;
         setArchLit(mt, 0);
-        this.darken();
+        this.lampsOn(false);
       }
     }
     if (s.aa) this.syncAA(s.aa, simDt);
@@ -3936,10 +3944,13 @@ export class StructureView {
     if (this.rangefinder && aa.mounts[0]) this.rangefinder.rotation.y = Math.PI / 2 - aa.mounts[0].yaw;
   }
 
-  /** Yıkıntıda ışık yanmaz: pist, kapı ve direk lambaları söner (yıkık üssün pist ışıkları gece yanmaya devam ediyordu). */
-  private darken(): void {
+  /**
+   * Yıkıntıda ve inşaatta ışık yanmaz: pist, kapı ve direk lambaları söner (yıkık üssün pist ışıkları gece yanmaya devam ediyordu;
+   * yükselen yapıda daha kurulmamış kulenin lambası havada asılı kalırdı).
+   */
+  private lampsOn(on: boolean): void {
     this.group.traverse((o) => {
-      if (o.userData.lamp) o.visible = false;
+      if (o.userData.lamp) o.visible = on;
     });
   }
 
@@ -3995,7 +4006,7 @@ export class StructureView {
       ub.build(this.upgradeGroup, this.mat);
       ul.build(this.upgradeGroup);
       // Yıkık üs kayıttan yüklenince tesisler lambalar söndükten sonra kuruluyor
-      if (dead) this.darken();
+      if (dead) this.lampsOn(false);
     }
     // Yerde bekleyen uçaklar (gerçek ölçekte): en yenisi önce, sığdığı ilk park yerine (hangar ağızları, T2 hangarlar,
     // çadır hangarlar, sığınaklar, siperler), kalanlar aprona

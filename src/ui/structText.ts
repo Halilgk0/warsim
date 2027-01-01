@@ -14,6 +14,8 @@ export function structDesc(w: World, team: number, kind: StructureKind): string 
   switch (kind) {
     case 'mine':
       return econ ? STRUCTURE_DEFS.mine.desc : L('Ocak ve tesisleri. Bu maçta her şey bedava: gelir getirmez.', 'A mine and its works. Everything is free in this match: it brings in no income.');
+    case 'deepmine':
+      return econ ? STRUCTURE_DEFS.deepmine.desc : L('Beton kuleli, modern ve derin ocak. Bu maçta her şey bedava: gelir getirmez.', 'A modern, deep mine with concrete towers. Everything is free in this match: it brings in no income.');
     case 'townhall':
       return econ ? STRUCTURE_DEFS.townhall.desc : L(
         'Saat kuleli belediye binası ve meydanı. Önünden ana cadde çıkar; evler ancak yolların yanına kurulur. Ekranında süren araştırma ve üretim görünür.',

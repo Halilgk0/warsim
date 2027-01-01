@@ -40,11 +40,11 @@ const KMH = L('km/sa', 'km/h');
 
 // Eskort (tek başına) ve üs transferi kartlarda yok: eskort bombardıman ve taarruzun içinde, transfer üs panelinden
 /** Hedef haritasında adıyla gösterilen yapılar (evler ve park yalnız nokta). */
-const MAJOR_KINDS: ReadonlySet<StructureKind> = new Set<StructureKind>(['airbase', 'factory', 'aa', 'radar', 'mine', 'townhall', 'firestation']);
+const MAJOR_KINDS: ReadonlySet<StructureKind> = new Set<StructureKind>(['airbase', 'factory', 'aa', 'radar', 'mine', 'deepmine', 'townhall', 'firestation']);
 /** Hedef haritasındaki kısa adlar. */
 const KIND_SHORT: Partial<Record<StructureKind, string>> = {
   airbase: L('Üs', 'Base'), factory: L('Fabrika', 'Factory'), aa: L('Uçaksavar', 'Flak'), radar: L('Radar', 'Radar'),
-  mine: L('Maden', 'Mine'), townhall: L('Belediye', 'Town hall'), firestation: L('İtfaiye', 'Fire station'),
+  mine: L('Maden', 'Mine'), deepmine: L('Derin maden', 'Deep mine'), townhall: L('Belediye', 'Town hall'), firestation: L('İtfaiye', 'Fire station'),
 };
 
 // Avcı taraması planlayıcıdan kalktı (2026-11-26, kullanıcı: devriye ve önlemeyle aynı işi görüyor); sim türü eski kayıtlar ve senaryolar için kalır
@@ -1507,7 +1507,7 @@ export class Planner {
       }
       // Adlar: seçili önce, sonra önemli yapılar türe göre; başka bir adın üstüne binen ad yazılmaz (üs çevresinde yapılar sık)
       if (big) {
-        const PRI: Partial<Record<StructureKind, number>> = { airbase: 0, factory: 1, aa: 2, radar: 3, mine: 4, townhall: 5, firestation: 6 };
+        const PRI: Partial<Record<StructureKind, number>> = { airbase: 0, factory: 1, aa: 2, radar: 3, mine: 4, deepmine: 4, townhall: 5, firestation: 6 };
         const cand = list.filter((t) => t.major || t === sel).map((t) => ({ t, x: sx(t.x), y: sz(t.z) }))
           .filter((c) => c.x > -20 && c.y > -20 && c.x < S + 20 && c.y < S + 20)
           .sort((a, b) => (a.t === sel ? -1 : b.t === sel ? 1 : (PRI[a.t.kind] ?? 9) - (PRI[b.t.kind] ?? 9) || a.t.d - b.t.d));

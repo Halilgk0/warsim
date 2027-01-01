@@ -4,7 +4,8 @@
 //  - Düşman yapısı yıkmak (yapı maliyetinin bir kısmı ganimet/ödül)
 //  - Düşman uçağı düşürmek (uçak fiyatının bir kısmı)
 //  - Görev ödülleri (missionResult.ts)
-//  - Maden ocağı: pasif gelir; verim yere göre değişir ve haritada görünmez (kurmadan bilinmez)
+//  - Maden ocağı: pasif gelir; verim yere göre değişir ve haritada görünmez (kurmadan bilinmez). Derin maden ocağı verimli damarı
+//    daha sık bulur ve aynı damardan biraz daha fazla kazandırır
 //  - Evler: pasif gelir (kira), ev büyüdükçe artar; yakındaki her park +%10
 //  - Dükkânlar: pasif gelir; çevresindeki evler artırır (SHOPS)
 // Giderler: her inşaat, üs tesisi, uçaksavar kurulumu, araştırma ve uçak üretimi.
@@ -70,6 +71,7 @@ export const STRUCTURE_COST: Record<StructureKind, number> = {
   radar: 15000,
   factory: 37800,
   mine: 11000,
+  deepmine: 18000,
   townhall: 5500,
   firestation: 4200,
   smallhouse: 900,
@@ -210,19 +212,43 @@ export function gunRefund(cost: number): number {
  */
 export const MINE_RATE = 550 / 60;
 
+/** Derin maden ocağı aynı damardan bu kadar fazlasını çıkarır (2027-01-02; "biraz daha fazla"). */
+export const DEEP_MINE_GAIN = 1.2;
+
+type Fbm = ReturnType<typeof makeFbm>;
 const fbmOre = makeFbm(31337, 4);
 const fbmOre2 = makeFbm(27182, 3);
+// Derindeki damarlar: yüzeydekilerden bağımsız ikinci bir katman
+const fbmDeep = makeFbm(16180, 4);
+const fbmDeep2 = makeFbm(14142, 3);
 
 /**
  * Maden verimi (0,1 … 2,2): birkaç zengin damar bölgesi, çoğu yer orta ya da zayıf. Tepelerde biraz daha zengin.
  * Haritada gösterilmez; oyuncu kurduktan sonra öğrenir.
  */
 export function oreRichness(x: number, z: number): number {
+  return veinAt(fbmOre, fbmOre2, x, z);
+}
+
+/**
+ * Derin maden ocağının verimi: yüzeydeki damar ile derindekinden hangisi iyiyse. Aynı yerde sıradan ocaktan kötü çıkmaz. Üç haritada
+ * 6.000'er uygun yerde (200 km): zengin damar %8 → %16, verimli ve üstü %36 → %60, ortalama verim 0,79 → 1,05.
+ */
+export function deepRichness(x: number, z: number): number {
+  return Math.max(oreRichness(x, z), veinAt(fbmDeep, fbmDeep2, x, z));
+}
+
+/** Kurulan yapının damarı (maden değilse 0). */
+export function mineRichness(kind: StructureKind, x: number, z: number): number {
+  return kind === 'mine' ? oreRichness(x, z) : kind === 'deepmine' ? deepRichness(x, z) : 0;
+}
+
+function veinAt(belt: Fbm, spot: Fbm, x: number, z: number): number {
   const half = MAP_SIZE / 2;
   if (Math.abs(x) > half || Math.abs(z) > half) return 0.1;
   // Damar kuşakları birkaç km boyunda: her tarafın bölgesinde hem zengin hem fakir yerler olur
-  const big = fbmOre(x / 6500, z / 6500) * 0.5 + 0.5;
-  const small = fbmOre2(x / 2200, z / 2200);
+  const big = belt(x / 6500, z / 6500) * 0.5 + 0.5;
+  const small = spot(x / 2200, z / 2200);
   const h = terrainHeight(x, z);
   const hill = 1 + 0.15 * smoothstep(250, 1200, h);
   const v = dm.pow(clamp(big + small * 0.35 - 0.2, 0, 1), 1.5) * 3.6 * hill;

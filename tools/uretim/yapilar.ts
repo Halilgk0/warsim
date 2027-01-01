@@ -23,7 +23,7 @@ type Rect = [x0: number, z0: number, x1: number, z1: number];
 
 /** Modelin çeşidi (tohum): raftaki örnek. Kurulan yapının tasarımı bundan bağımsızdır. */
 const SEEDS: Partial<Record<StructureKind, number>> = {
-  townhall: 3, firestation: 2, smallhouse: 18, midhouse: 20, house: 10, apartment: 9, cornershop: 15, store: 1, park: 9, mine: 977,
+  townhall: 3, firestation: 2, smallhouse: 18, midhouse: 20, house: 10, apartment: 9, cornershop: 15, store: 1, park: 9, mine: 977, deepmine: 4,
 };
 /** Tesislerden kesilen parça (yapının kendi ekseninde, m); üs ayrı kurulur. */
 const CUTS: Partial<Record<StructureKind, Rect>> = { radar: [-25, -25, 25, 25], factory: [-170, -190, 170, 150] };

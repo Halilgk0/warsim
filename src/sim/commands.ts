@@ -127,7 +127,7 @@ export interface CommandResult {
 
 /** İnşa rafındaki yapılar (ui/build.ts SHELF; yol ayrı komut). Raftan kalkmış eski türler (shops, office, depot) kurulmaz. */
 const BUILD_KINDS: ReadonlySet<StructureKind> = new Set<StructureKind>([
-  'airbase', 'aa', 'radar', 'factory', 'smallhouse', 'midhouse', 'house', 'apartment', 'cornershop', 'store', 'mine', 'townhall', 'firestation', 'park',
+  'airbase', 'aa', 'radar', 'factory', 'smallhouse', 'midhouse', 'house', 'apartment', 'cornershop', 'store', 'mine', 'deepmine', 'townhall', 'firestation', 'park',
 ]);
 
 /** Sandbox anahtarları (ui/sandboxMatch.ts SB_KEYS). */

@@ -20,7 +20,7 @@ import { MISSION_NAMES, TASK_NAMES, TASK_SPLIT, defaultLoadout, fightsAir, fille
 import { calledOff, updateStanding, type HistoryEntry, type StandingOrder } from './standing';
 import type { FormationType } from './ai/formation';
 import type { BeltId } from './aircraft/ammo';
-import { KEEP_KINDS, MOVABLE_KINDS, ROAD_KINDS, Structure, STRUCTURE_DEFS, flattenStructure, footprintsOverlap, type StructureKind } from './structures/structure';
+import { KEEP_KINDS, MOVABLE_KINDS, ROAD_KINDS, Structure, STRUCTURE_DEFS, flattenStructure, footprintsOverlap, isMine, type StructureKind } from './structures/structure';
 import {
   GRID, LOT_LINE, ROAD_MAX, ROAD_MIN, ROAD_REACH, ROAD_SLOPE, ROAD_VERGE, TOWN_ROAD, lotAt, nearestRoad, projectOnRoad, roadComponents, roadHitsRect, type Road,
 } from './roads';
@@ -33,8 +33,8 @@ import { type Behavior, Commander, alertScramble } from './commander';
 import { SantaSky, santaHit, stepSanta } from './santa';
 import type { MaintGift } from './campaign';
 import {
-  APARTMENT_HOMES, BASE_UPGRADE_COST, HOUSE_INCOME, KILL_REWARD, MAINT_CREW, MARKET_ON, MINE_RATE, PARK_BONUS, PARK_RANGE, ROAD_COST, SELLERS, SELL_RATE, SHOPS, SHOP_CAP, START_MONEY, STRUCTURE_COST, STRUCTURE_REWARD, aircraftPrice, disposeRefund, fmtMoney, gunRefund,
-  oreRichness, researchCost, type LedgerEntry, type MarketOffer, type MoneyCat,
+  APARTMENT_HOMES, BASE_UPGRADE_COST, DEEP_MINE_GAIN, HOUSE_INCOME, KILL_REWARD, MAINT_CREW, MARKET_ON, MINE_RATE, PARK_BONUS, PARK_RANGE, ROAD_COST, SELLERS, SELL_RATE, SHOPS, SHOP_CAP, START_MONEY, STRUCTURE_COST, STRUCTURE_REWARD, aircraftPrice, disposeRefund, fmtMoney, gunRefund,
+  mineRichness, researchCost, type LedgerEntry, type MarketOffer, type MoneyCat,
   passiveIncomeName,
 } from './economy';
 import { footprintStats, groundLevel, lineOfSight, resetTerrainEdits, terrainHeight } from './terrain';
@@ -162,7 +162,7 @@ export type SandboxKey = Exclude<keyof Sandbox, 'money'>;
 export interface WorldRules { endless?: boolean; maxSpeed?: number; clock?: { start: number; rate: number }; season?: 'winter' | 'summer' }
 
 /** Birbirinin yanına (yalnız taban payıyla) kurulabilen yapılar. */
-const SIDE_BY_SIDE: ReadonlySet<StructureKind> = new Set<StructureKind>(['mine', 'aa', 'radar']);
+const SIDE_BY_SIDE: ReadonlySet<StructureKind> = new Set<StructureKind>(['mine', 'deepmine', 'aa', 'radar']);
 
 /** Botların kasabasında sokak açılacak yerler: yol boyunca her bu kadar metrede bir arsa boş bırakılır (m). */
 const JUNCTION = 100;
@@ -695,7 +695,7 @@ export class World implements SimCtx {
   /** Madenlerin şu anki toplam üretimi (kr/dk). */
   mineRate(team: number): number {
     let sum = 0;
-    for (const s of this.structures) if (s.team === team && s.kind === 'mine' && s.active) sum += this.mineOutput(s);
+    for (const s of this.structures) if (s.team === team && isMine(s.kind) && s.active) sum += this.mineOutput(s);
     return sum * 60;
   }
 
@@ -768,11 +768,11 @@ export class World implements SimCtx {
 
   /** Bir madenin saniyelik geliri (hasar üretimi düşürür). */
   mineOutput(s: Structure): number {
-    return MINE_RATE * s.richness * (0.3 + 0.7 * (s.hp / s.maxHp));
+    return MINE_RATE * (s.kind === 'deepmine' ? DEEP_MINE_GAIN : 1) * s.richness * (0.3 + 0.7 * (s.hp / s.maxHp));
   }
 
   /**
-   * İnşaat maliyeti: her yeni maden öncekilerden %30 pahalı (sınırsız kartopu olmasın). Hava üssü kalmamış taraf yenisini
+   * İnşaat maliyeti: her yeni maden öncekilerden %30 pahalı (sınırsız kartopu olmasın; iki tür birlikte sayılır). Hava üssü kalmamış taraf yenisini
    * yarı fiyatına kurar: üs başlangıç parasından pahalı, son üssünü kaybeden yoksa toparlanamıyordu.
    */
   structureCost(team: number, kind: StructureKind): number {
@@ -781,8 +781,8 @@ export class World implements SimCtx {
       const has = this.structures.some((s) => s.team === team && s.kind === 'airbase' && !s.destroyed);
       return has ? base : Math.round(base / 2 / 50) * 50;
     }
-    if (kind !== 'mine') return base;
-    const n = this.structures.filter((s) => s.team === team && s.kind === 'mine' && !s.destroyed).length;
+    if (!isMine(kind)) return base;
+    const n = this.structures.filter((s) => s.team === team && isMine(s.kind) && !s.destroyed).length;
     return Math.round((base * (1 + 0.3 * n)) / 50) * 50;
   }
 
@@ -1292,7 +1292,7 @@ export class World implements SimCtx {
       stats = footprintStats(x, z, def.halfW, def.halfL, h);
     }
     // Damar verimi doğal araziye göre (düzleştirmeden önce)
-    const rich = kind === 'mine' ? oreRichness(x, z) : 0;
+    const rich = mineRichness(kind, x, z);
     flattenStructure(kind, x, z, h, elev);
     const s = new Structure(team, kind, name, new Vector3(x, elev, z), h, built);
     s.richness = rich;
@@ -1660,7 +1660,7 @@ export class World implements SimCtx {
     if (!chk.ok) return null;
     const def = STRUCTURE_DEFS[kind];
     if (!this.pay(team, this.structureCost(team, kind), `${L('İnşaat', 'Construction')}: ${def.name}`, 'build')) return null;
-    const rich = kind === 'mine' ? oreRichness(x, z) : 0;
+    const rich = mineRichness(kind, x, z);
     flattenStructure(kind, x, z, headingRad, chk.elevation);
     const s = new Structure(team, kind, this.structureName(team, kind), new Vector3(x, chk.elevation, z), headingRad, false);
     s.richness = rich;
@@ -2857,7 +2857,7 @@ export class World implements SimCtx {
       }
       return;
     }
-    if (s.kind === 'mine' && s.active && this.economyEnabled) {
+    if (isMine(s.kind) && s.active && this.economyEnabled) {
       const inc = this.mineOutput(s) * dt;
       const t = this.teams[s.team];
       s.earned += inc;

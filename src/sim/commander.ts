@@ -4,7 +4,7 @@ import type { World } from './world';
 import type { Airbase } from './structures/airbase';
 import { TAXI_TIME } from './structures/taxi';
 import type { Aircraft } from './aircraft/aircraft';
-import { KEEP_KINDS, STRUCTURE_DEFS, type Structure } from './structures/structure';
+import { KEEP_KINDS, STRUCTURE_DEFS, isMine, type Structure } from './structures/structure';
 import { SPECS, SPEC_LIST, type AircraftSpec, type Role } from './aircraft/specs';
 import { defaultPlan, type MissionPlan } from './ai/missions';
 import type { LaunchGroup } from './world';
@@ -319,8 +319,11 @@ type RaidStage = 'outer' | 'base';
 const OUTER_RAIDS = 2;
 const OUTER_TIME = 1500;
 
+/** Botun bu kadar ocağı olunca sıradakiler derin maden (2027-01-02). */
+const DEEP_AFTER = 3;
+
 /** Yatırım fonunun sıradaki hedefi. */
-type Invest = { kind: 'mine' | 'airbase'; cost: number } | { kind: 'factory'; cost: number; base: Airbase };
+type Invest = { kind: 'mine' | 'deepmine' | 'airbase'; cost: number } | { kind: 'factory'; cost: number; base: Airbase };
 
 /** Askeri fonun sıradaki alımı. */
 type Need =
@@ -678,12 +681,14 @@ export class Commander {
    */
   private nextInvest(world: World): Invest | null {
     const own = world.structures.filter((s) => s.team === this.team && !s.destroyed);
-    const mines = own.filter((s) => s.kind === 'mine');
+    const mines = own.filter((s) => isMine(s.kind));
     const bases = own.filter((s) => s.kind === 'airbase');
     // Ağır hasarlı maden önce onarılır (onarım parası yeni madene gitmesin), sonra yenisi
     const mineHurt = mines.some((m) => m.hp < m.maxHp * 0.6);
     const mineOk = mines.length < this.minesWanted(world, bases.length) && !mines.some((m) => m.build < 1) && !mineHurt;
-    const mine: Invest = { kind: 'mine', cost: world.structureCost(this.team, 'mine') };
+    // İlk üçü sıradan ocak (ucuz ve çabuk), sonrakiler derin maden: her yeni ocak %30 pahalandığı için az sayıda verimli ocak daha iyi
+    const pit = mines.length < DEEP_AFTER ? 'mine' : 'deepmine';
+    const mine: Invest = { kind: pit, cost: world.structureCost(this.team, pit) };
     // İlk 3 maden üsten önce (2026-11-13; 4 botları fazla güçlendirdi): üs birikimi beklerken madenler 240 dakika 2'de kalıyordu; bir maden kendini
     // birkaç dakikada öder. Üs yeri art arda bulunamazsa sıra bir süre madene ve fabrikaya geçer
     if (mineOk && mines.length < 3) return mine;
@@ -754,7 +759,7 @@ export class Commander {
     const f = st.fire;
     if (!f || free < FIRE_SPARE * 2) return;
     for (const s of world.structures) {
-      if (s.team !== this.team || s.destroyed || (s.kind !== 'mine' && s.kind !== 'aa' && s.kind !== 'radar')) continue;
+      if (s.team !== this.team || s.destroyed || (!isMine(s.kind) && s.kind !== 'aa' && s.kind !== 'radar')) continue;
       if (dm.hypot2(s.pos.x - st.pos.x, s.pos.z - st.pos.z) > f.radius || roadLinked(world, s)) continue;
       if ((this.linkTried.get(s.id) ?? -1e9) > world.time - 600) continue;
       this.linkTried.set(s.id, world.time);
@@ -1015,13 +1020,13 @@ export class Commander {
     const main = bases[0];
     if (!main) return;
     let placed = false;
-    if (inv.kind === 'mine') {
+    if (inv.kind === 'mine' || inv.kind === 'deepmine') {
       // Damar verimi görünmez: yapay zekâ da rastgele yer dener, ama düşmana bakan yöne değil (madenler arkada kalsın)
       const base = bases[Math.floor(rnd() * bases.length)];
       const a = this.awayAngle(world, base) + (rnd() - 0.5) * 2 * 1.9;
       const r = 4000 + rnd() * 14000;
-      const spot = world.findSpot(this.team, 'mine', base.s.pos.x + dm.cos(a) * r, base.s.pos.z + dm.sin(a) * r, 0, 2400, this.homeSeed++);
-      placed = !!spot && !!world.placeStructure(this.team, 'mine', spot.x, spot.z, 0);
+      const spot = world.findSpot(this.team, inv.kind, base.s.pos.x + dm.cos(a) * r, base.s.pos.z + dm.sin(a) * r, 0, 2400, this.homeSeed++);
+      placed = !!spot && !!world.placeStructure(this.team, inv.kind, spot.x, spot.z, 0);
     } else if (inv.kind === 'factory') placed = !!world.placeBaseFactory(inv.base);
     else {
       // Yeni üs hedef ülkeye doğru, ana üssün 20–35 km ötesine: baskın yolu kısalır, tek üse bağlı kalınmaz
@@ -1127,7 +1132,7 @@ export class Commander {
   private aaSpot(world: World, bases: Airbase[], avoid: (x: number, z: number) => boolean): { x: number; z: number } | null {
     const own = world.structures.filter((s) => s.team === this.team && !s.destroyed);
     const aa = world.structures.filter((s) => s.team === this.team && s.kind === 'aa' && !longGone(world, s));
-    const mines = own.filter((s) => s.kind === 'mine' && s.build >= 1).sort((a, b) => world.mineOutput(b) - world.mineOutput(a));
+    const mines = own.filter((s) => isMine(s.kind) && s.build >= 1).sort((a, b) => world.mineOutput(b) - world.mineOutput(a));
     const want = [
       ...bases.flatMap((b) => [b.runwayPoint(500, -450), b.runwayPoint(-900, 850)]),
       ...mines.slice(0, 2).map((s) => s.pos),
@@ -1369,7 +1374,7 @@ export class Commander {
     const anchor = bases[0];
     const weights = outer.map((s) => {
       const guard = s.kind === 'aa' && !!anchor && dm.hypot2(s.pos.x - anchor.pos.x, s.pos.z - anchor.pos.z) < 4000;
-      const w = guard ? 4 : s.kind === 'radar' || s.kind === 'factory' ? 3 : s.kind === 'mine' ? 2 : s.def.category === 'city' ? 0.3 : 1.5;
+      const w = guard ? 4 : s.kind === 'radar' || s.kind === 'factory' ? 3 : isMine(s.kind) ? 2 : s.def.category === 'city' ? 0.3 : 1.5;
       return w * (1 + 2 * (1 - s.hp / s.maxHp));
     });
     return Commander.pick(outer, weights);
@@ -1384,7 +1389,7 @@ export class Commander {
     // Ju 87 kolu tek yönde 50 dk uçuyor, eskortun yakıtı dönüşe zor yetiyordu)
     const home = world.airbasesOf(this.team)[0]?.s.pos;
     const near = (s: Structure) => (home ? 1 / (1 + dm.pow(dm.hypot2(s.pos.x - home.x, s.pos.z - home.z) / 45000, 4)) : 1);
-    return Commander.pick(targets, targets.map((s) => near(s) * (s.kind === 'factory' ? 4 : s.kind === 'airbase' ? 3 : s.kind === 'radar' ? 2.5 : s.kind === 'mine' ? 2 : s.def.category === 'city' ? 0.3 : 1.5)));
+    return Commander.pick(targets, targets.map((s) => near(s) * (s.kind === 'factory' ? 4 : s.kind === 'airbase' ? 3 : s.kind === 'radar' ? 2.5 : isMine(s.kind) ? 2 : s.def.category === 'city' ? 0.3 : 1.5)));
   }
 
   /**

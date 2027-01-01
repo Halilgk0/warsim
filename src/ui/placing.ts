@@ -6,7 +6,7 @@
 import { Vector3 } from 'three';
 import type { Game } from '../game';
 import type { Structure, StructureKind } from '../sim/structures/structure';
-import { STRUCTURE_DEFS } from '../sim/structures/structure';
+import { STRUCTURE_DEFS, isMine } from '../sim/structures/structure';
 import { APARTMENT_HOMES, HOUSE_INCOME, PARK_BONUS, PARK_RANGE, ROAD_COST, SHOPS, SHOP_CAP, fmtMoney } from '../sim/economy';
 import { groundLevel } from '../sim/terrain';
 import { shelfArt, slotName } from './build';
@@ -196,7 +196,7 @@ export class Placing {
       const people = STRUCTURE_DEFS[kind].population ?? 0;
       return { big: `${self ? '' : '+'}${perMin(rent * (1 + PARK_BONUS * parks.length))}`, small: [L(`${people} kişi`, `${people} people`), ...gains].join(', '), tags };
     }
-    if (kind === 'mine') return { ...good, small: L('damarın verimi kurulunca belli olur', 'the yield is known once it is built') };
+    if (isMine(kind)) return { ...good, small: L('damarın verimi kurulunca belli olur', 'the yield is known once it is built') };
     return good;
   }
 

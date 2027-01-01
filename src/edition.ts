@@ -42,13 +42,13 @@ export const EARLY_FEATURES: { id: string; tr: string; en: string }[] = [
   },
   {
     id: 'nesil2-jetler',
-    tr: 'İkinci nesil jetlerin ilk yedisi, ABD araştırma ağacında: F9F-2 Panther, F-84F Thunderstreak, A-4B Skyhawk, F-100D Super Sabre, F8U-2 Crusader, F-104A Starfighter ve B-66B Destroyer. Art yakıcı, ses duvarını aşma, güdümlü füzeler, onlardan kaçmak için flare ve chaff.',
-    en: 'The first seven second-generation jets, in the US research tree: F9F-2 Panther, F-84F Thunderstreak, A-4B Skyhawk, F-100D Super Sabre, F8U-2 Crusader, F-104A Starfighter and B-66B Destroyer. Afterburners, breaking the sound barrier, guided missiles, and flares and chaff to escape them.',
+    tr: 'Yeni jetlerin ilk yedisi, ABD araştırma ağacında: F9F-2 Panther, F-84F Thunderstreak, A-4B Skyhawk, F-100D Super Sabre, F8U-2 Crusader, F-104A Starfighter ve B-66B Destroyer. Art yakıcı, ses duvarını aşma, güdümlü füzeler, onlardan kaçmak için flare ve chaff.',
+    en: 'The first seven new jets, in the US research tree: F9F-2 Panther, F-84F Thunderstreak, A-4B Skyhawk, F-100D Super Sabre, F8U-2 Crusader, F-104A Starfighter and B-66B Destroyer. Afterburners, breaking the sound barrier, guided missiles, and flares and chaff to escape them.',
   },
   {
     id: 'nesil2-almanya',
-    tr: 'Almanya’nın ilk üç ikinci nesil jeti: Batı Almanya’dan F-84F Thunderstreak ve CL-13 Sabre Mk.6, Doğu Almanya’dan Il-28. Sovyetler Birliği’nin Il-28’i ve ABD’nin F-86F Sabre’ı da baştan yapıldı.',
-    en: 'Germany’s first three second-generation jets: the F-84F Thunderstreak and CL-13 Sabre Mk.6 from West Germany and the Il-28 from East Germany. The Soviet Il-28 and the American F-86F Sabre have been rebuilt too.',
+    tr: 'Almanya’nın üç yeni jeti: Batı Almanya’dan F-84F Thunderstreak ve CL-13 Sabre Mk.6, Doğu Almanya’dan Il-28. Sovyetler Birliği’nin Il-28’i ve ABD’nin F-86F Sabre’ı da baştan yapıldı.',
+    en: 'Three new jets for Germany: the F-84F Thunderstreak and CL-13 Sabre Mk.6 from West Germany and the Il-28 from East Germany. The Soviet Il-28 and the American F-86F Sabre have been rebuilt too.',
   },
   {
     id: 'nesil2-sovyet',
@@ -64,6 +64,16 @@ export const EARLY_FEATURES: { id: string; tr: string; en: string }[] = [
     id: 'sergi-hangari',
     tr: 'Özelleştirme yenilendi: uçaklar artık kapalı bir sergi hangarında, tekerlekleri üstünde duruyor. Sürükleyip çevrelerinde dolaş, gündüz ve gece ışığında bak. Üç yeni sıradışı boya: F-84F’e köpekbalığı ağızlı Kızıl diş, CL-13 Sabre’a sarı-siyah Yaban arısı ve yeşil-gri Orman sisi.',
     en: 'Customise has a new home: aircraft now stand on their wheels in a closed showroom hangar. Drag to walk around them and see them by day or by night. Three new uncommon paints: Red fang, with a shark mouth, for the F-84F, and the yellow-and-black Wasp and green-and-grey Forest mist for the CL-13 Sabre.',
+  },
+  {
+    id: 'derin-maden',
+    tr: 'Derin maden ocağı (İnşa → Ekonomi): iki beton kuyu kulesi olan modern bir ocak. Maden ocağından daha derine iner; verimli damar bulma olasılığı daha yüksektir ve aynı damardan biraz daha fazla kazandırır. Kurması daha pahalıdır ve daha uzun sürer.',
+    en: 'Deep mine (Build → Economy): a modern mine with two concrete winding towers. It digs deeper than the ordinary mine, so it is more likely to find a rich vein, and it earns a little more from the same vein. It costs more and takes longer to build.',
+  },
+  {
+    id: 'jet-nesilleri',
+    tr: 'Araştırma ağacındaki jetler yeniden dizildi: art yakıcısı ya da havadan havaya füzesi olan her jet artık ikinci nesilde. Buccaneer S.2 ve F-104G, araştırılınca işaret fişeği ve radarı yanıltan şeritler atar.',
+    en: 'The jets in the research trees have been rearranged: every jet with an afterburner or air-to-air missiles now belongs to the second generation. Once researched, the Buccaneer S.2 and the F-104G release flares and chaff.',
   },
 ];
 

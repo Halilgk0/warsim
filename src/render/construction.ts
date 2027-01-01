@@ -42,6 +42,8 @@ export interface BodyInfo {
   clusters: THREE.Box3[];
   /** Ana gövdenin yüksekliği (ince baca ve kuleler hariç; yerel y). */
   mainTop: number;
+  /** Vincin yeri (x, z), altında kalan yükseklik, kolun boyu ve yönü; yoksa en büyük binanın köşesinde. */
+  crane?: readonly [number, number, number, number, number];
 }
 
 /**
@@ -232,7 +234,8 @@ export function buildScaffold(kind: string, seed: number, info: BodyInfo | null)
     if (i > 0) return;
     const w = x1 - x0;
     const d = z1 - z0;
-    if (Math.max(w, d) > 26 && H > 8) crane(parts, x1 + 5, z0 - 5, H, Math.min(60, Math.max(w, d) * 0.7), Math.atan2(-(x1 + 5 - (x0 + x1) / 2), (z0 + z1) / 2 - (z0 - 5)));
+    if (info.crane) crane(parts, ...info.crane);
+    else if (Math.max(w, d) > 26 && H > 8) crane(parts, x1 + 5, z0 - 5, H, Math.min(60, Math.max(w, d) * 0.7), Math.atan2(-(x1 + 5 - (x0 + x1) / 2), (z0 + z1) / 2 - (z0 - 5)));
     materials(parts, x0 + 1, z1 + 4.5, 0, rng);
   });
   const g = mergeGeometries(parts);
