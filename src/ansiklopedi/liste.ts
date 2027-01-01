@@ -134,6 +134,9 @@ export const ENCYCLOPEDIA_SECRET: Record<string, string> = {
   su7b: 'sukhoi-su-7b',
   yak28b: 'yakovlev-yak-28b',
   tu4: 'tupolev-tu-4',
+  venomfb4: 'de-havilland-venom-fb4',
+  hunterf6: 'hawker-hunter-f6',
+  javelin9: 'gloster-javelin-faw9',
 };
 
 export const ENC_TR = '/ansiklopedi/';

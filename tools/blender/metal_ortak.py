@@ -4,12 +4,15 @@
 #   MO['parca']: gövdeye kaynaklı öbeklerin numarası [(no, kutu ölçütü)]: 11 kanat, 12 dikey kuyruk, 13 kuyruk eteği ya da sırt borusu, 14 çit,
 #     15 yatay kuyruk, 16 karın yüzgeci, 17 top kaportası, 18 boru ve direk, 20 kokpit çerçeveleri, 23 kanat kökü, 24 ve 25 küçük parçalar; kabuk 10
 #   MO['kabuk'] (isteğe bağlı): gövde kabuğunun kutu ölçütü; MO['frenkanat']: hava freni kanadın üstünde, kanatla aynı boyada
+#   MO['kabuk_ek'] (isteğe bağlı): ayrı duran öteki gövde kabuklarının kutu ölçütleri (ayrı burun, hava ağzı kaportası); MO['disyuz'](yüz merkezi, normal, kabuk no):
+#     çok kabuklu gövdenin dış yüzü (0 ana kabuk, 1… kabuk_ek sırası)
 #   MO['bolme']: öbeğin bir bölümünü başka parçaya ayırır [(no, yüz merkezi, normal ve numaradan maske)]
 #   MO['govz'], MO['bol']: dış kabuğun arka sınırı, öne ve arkaya bölündüğü z'ler; MO['cift']: aynadaki eşinin dokusunu paylaşan eklemler
 #   MO['ic'](X, Y, Z, NX, NY): kabuğun içi (hava ağzı, lüle)
 #   MO['tup'] (isteğe bağlı): kanattaki motor kaportaları, bir yandakiler [dict(kes=[z, yarı en, üst, alt], cx=[z, |x|], bol=(z…))]; öbek numarası 22.
 #     Yüzleri MD (dış yan), MC (gövdeye bakan yan), MY (ikisi), MT (sırt, |x|), MB (karın, |x|), MG (bütün çevre)
 #   MO['ekyuz'](m, X, Y, Z, NX, NY, NZ, P, Yuz) (isteğe bağlı): uçağın kendi ek yüzleri {ad: Yuz}
+#   KATMAN['parlak'] (tarif boyarken): parlaklık çarpanı, ör. radarın mat burun konisi
 #   MO['boya_parlak'] (isteğe bağlı): boyanın parlaklığı (yoksa 0,38; bkz. boya_ortak.py)
 
 def mo_kes(q, i):
@@ -107,6 +110,12 @@ if ADIM == 'uv':
             if MO.get('kabuk'):  # en büyük öbek kabuk değilse (kanadı tek parça, kısa gövdeli uçak): kutu ölçütüne uyanların en büyüğü
                 alan = alan * np.array([bool(MO['kabuk'](*(f9_(P[pk_ == i][..., a9_] if a9_ else np.abs(P[pk_ == i][..., 0])) for a9_ in range(3) for f9_ in (np.min, np.max)))) for i in idler])
             kab = pk_ == idler[np.argmax(alan)]
+            ekn_ = np.zeros(len(A), np.int64)
+            for n9_, olc_ in enumerate(MO.get('kabuk_ek', ()), 1):
+                for i in idler:
+                    f_ = pk_ == i
+                    if olc_(*(f9_(P[f_][..., a9_] if a9_ else np.abs(P[f_][..., 0])) for a9_ in range(3) for f9_ in (np.min, np.max))):
+                        kab, ekn_ = kab | f_, np.where(f_, n9_, ekn_)
             prc = np.full(len(A), 25, np.int64)
             for i in idler:
                 f_ = pk_ == i
@@ -123,10 +132,10 @@ if ADIM == 'uv':
             # Kabuğun dış yüzü: burun, orta, arka (MO['bol'] kesitlerinden) ve sol, sağ yarı; dudağın içi, lülelerin içi ve aradaki kamalar kendi adalarında
             d_ = (nn[:, 0] * c[:, 0] + nn[:, 1] * c[:, 1]) / np.maximum(np.hypot(c[:, 0], c[:, 1]), 1e-6)
             r_ = np.hypot(c[:, 0], c[:, 1]) / np.maximum(np.hypot(mo_kes(c[:, 2], 1) * c[:, 0], np.where(c[:, 1] > 0, mo_kes(c[:, 2], 2), -mo_kes(c[:, 2], 3)) * c[:, 1]) / np.maximum(np.hypot(c[:, 0], c[:, 1]), 1e-6), 1e-6)
-            gv = kab & (d_ > 0.12) & (c[:, 2] > MO['govz']) & (r_ > 0.8)
+            gv = kab & (MO['disyuz'](c, nn, ekn_) if MO.get('disyuz') else (d_ > 0.12) & (c[:, 2] > MO['govz']) & (r_ > 0.8))
             sol_ = c[:, 0] > 0
             bol = np.where(c[:, 2] > MO['bol'][0], 0, np.where(c[:, 2] < MO['bol'][1], 2, 1))
-            harita = np.where(gv, 1 + 1 * ~sol_ + 10 * bol, 0)
+            harita = np.where(gv, 1 + 1 * ~sol_ + 10 * bol + 400 * ekn_, 0)
             tuv = np.zeros(len(A), bool)
             if MO.get('tup'):
                 # Motor kaportalarının dış yüzü de gövde gibi: dış ve iç yarı, boyuna bölünmüş adalar
@@ -799,7 +808,7 @@ if ADIM == 'son':
     # ================================================================ Çıplak metalin ortak adımları. Uçağın dosyası sırayla çağırır:
     # taban_metal, parça tonları, kanat_metal, yatay_metal, kuyruk_metal, (kendi boyası), vidalar, dikis_kiri, bulasik, sizinti…, cikti
     KOYU = lin(0x2A2927)
-    KATMAN = {'celik': np.zeros(len(X), np.float32), 'kirli': np.zeros(len(X), np.float32), 'mat': np.zeros(len(X), np.float32)}
+    KATMAN = {'celik': np.zeros(len(X), np.float32), 'kirli': np.zeros(len(X), np.float32), 'mat': np.zeros(len(X), np.float32), 'parlak': np.ones(len(X), np.float32)}
     VDK = lin(0x302D28)[None]
     ARALIK = np.zeros(len(X), bool)
     ARMA = np.zeros(len(X), bool)
@@ -1117,7 +1126,7 @@ if ADIM == 'son':
         g1 = g1 * (1 - b0_) + (MO.get('boya_parlak', 0.38) + 0.12 * b1 + 0.10 * (n_or - 0.5)) * (1 - 0.3 * KIR1) * b0_
         g1 = np.where(ic_h & (Z < 0) | ARALIK, 0.12, g1)
         g1 = g1 * (1 - 0.30 * np.clip(halo * 1.6, 0, 1) * lek) * (1 - 0.30 * np.clip(cv * 1.4, 0, 1))
-        g1 = np.maximum(g1, SURTUK)
+        g1 = np.maximum(g1, SURTUK) * KATMAN['parlak']  # KATMAN['parlak']: tarifin kendi parlaklık çarpanı (ör. mat burun konisi)
         MO_PARLAK, MO_BOYA = tasir(np.clip(g1, 0.03, 0.92).astype(np.float32), 0.5), tasir(PAY1.astype(np.float32), 0.0)
         print('PARLAKLIK ortanca gövde', round(float(np.median(g1[dis])), 3) if dis.any() else '-', 'hepsi', round(float(np.median(g1)), 3), 'boya payı', round(float(np.median(PAY1)), 3))
         for ad_, m_ in (('gövde ön', dis & (Z > 2)), ('gövde orta', dis & (Z < 2) & (Z > -2)), ('gövde arka', dis & (Z < -2)), ('kanat üst', kanU), ('kanat alt', kanA), ('kuyruk', dik & ~dum_), ('dümen', dum_), ('yatay', yat & ust), ('çit', cit), ('etek', sirt)):
