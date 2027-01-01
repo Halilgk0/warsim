@@ -161,6 +161,7 @@ export const LOOK_TABLE: Readonly<Record<string, readonly [string, ...string[]]>
   hunterf6: ['uk', 'kar', 'boya-karaoklar', 'isik-renkli'],
   venomfb4: ['uk', 'kurdele-yesil', 'isik-sicak'],
   javelin9: ['uk', 'kiragi', 'isik-kirmizi'],
+  buccaneers2: ['uk', 'kurdele-altin', 'isik-renkli'],
 };
 
 /**
@@ -176,6 +177,7 @@ export const LOOK_FROM: Readonly<Record<string, string>> = {
   yak23: '2027-01-06', mig17: '2027-01-06', mig19pt: '2027-01-06', mig21: '2027-01-06', su7b: '2027-01-06',
   yak28b: '2027-01-08', tu4: '2027-01-08',
   hunterf6: '2027-01-12', venomfb4: '2027-01-12', javelin9: '2027-01-12',
+  buccaneers2: '2027-01-12',
 };
 
 /** Bütün görünümlerin sayısı. */

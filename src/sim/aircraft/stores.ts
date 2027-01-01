@@ -367,6 +367,8 @@ export const STORES: Record<string, StoreDef> = Object.fromEntries([
   // Hunter'ın 100 ve 230 (imparatorluk) galonluk kanat altı tankları
   { ...tank('tank364', 'Kanat altı tankı (455 L)', 364, 45, 0.03, ['drop_tanks'], ['wing']), carriers: ['hunterf6'] },
   { ...tank('tank836', 'Büyük jet tankı (1.045 L)', 836, 90, 0.05, ['drop_tanks', 'f_bigtank'], ['wing']), carriers: ['hunterf6'] },
+  // Buccaneer'in 250 galonluk kanat altı tankı
+  { ...tank('tank909', 'Kanat altı tankı (1.136 L)', 909, 95, 0.045, ['drop_tanks', 'f_bigtank'], ['wing']), carriers: ['buccaneers2'] },
   // Attacker'ın 250 galonluk karın tankı: geniş, yassı, gövdenin altına oturur
   tank('tank850', 'Karın tankı (1140 L)', 850, 85, 0.06, ['drop_tanks', 'f_bigtank']),
   tank('tip550', 'Kanat ucu tankı (870 L)', 550, 60, 0.025, ['j_tiptank'], ['tip']),
@@ -1370,6 +1372,22 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
       { id: 'lb1000x6', name: '6 × 1000 lb', place: [P('b', 'lb1000', 3)] },
       { id: 'lb500x8', name: '8 × 500 lb', place: [P('b', 'lb500', 4)] },
       { id: 'mix', name: '6 × 1000 lb + 2 × 1000 lb (kanat)', place: [P('b', 'lb1000', 3), P('w', 'lb1000')] },
+    ],
+  },
+  // Buccaneer S.2: dönen kapağın içinde 4 × 1.000 lb, kanat altında dört askı (toplam 12.000 lb'ye kadar; burada askı başına bir bomba). Yerleri görsellerden
+  buccaneers2: {
+    maxLoad: 3700,
+    hardpoints: [
+      hp('b', 'Bomba bölmesi', 'bay', 1, 4, 1820, ['bomb']),
+      hp('w', 'Kanat altı (iç)', 'wing', 2, 1, 1361, ['bomb', 'rocket', 'tank'], { at: 0.428 }),
+      hp('o', 'Kanat altı (dış)', 'wing', 2, 1, 1361, ['bomb', 'rocket', 'missile'], { at: 0.638 }),
+    ],
+    presets: [
+      { id: 'lb1000x4', name: '4 × 1000 lb', place: [P('b', 'lb1000', 4)] },
+      { id: 'lb1000x8', name: '4 × 1000 lb + 4 × 1000 lb (kanat)', place: [P('b', 'lb1000', 4), P('w', 'lb1000'), P('o', 'lb1000')] },
+      { id: 'rk', name: '4 × 1000 lb + 4 × Matra 155', place: [P('b', 'lb1000', 4), P('w', 'matra155'), P('o', 'matra155')] },
+      { id: 'tank', name: '4 × 1000 lb + iki dış tank', place: [P('b', 'lb1000', 4), P('w', 'tank909')] },
+      { id: 'ir', name: '4 × 1000 lb + 2 × Sidewinder', place: [P('b', 'lb1000', 4), P('o', 'aim9b')] },
     ],
   },
   // B-57B: dönen kapakta 4500 lb (iç), dış kanadın dört askısında 2800 lb (bomba ya da roket)
