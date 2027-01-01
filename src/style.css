@@ -3153,6 +3153,7 @@ button.active, button.active:hover, .seg button.active, .mm-tabs button.active, 
 .lc-t { color: var(--muted); font-weight: 600; font-size: calc(10.5px * var(--ui)); }
 .lc-lock { color: #ecc98a; font-weight: 700; font-size: calc(10.5px * var(--ui)); }
 .lbars { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(8px * var(--ui)); margin-top: calc(3px * var(--ui)); }
+.lbars.n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .lbar { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; column-gap: calc(4px * var(--ui)); font-size: calc(10px * var(--ui)); }
 .lbar span { color: var(--muted); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lbar b { font-weight: 700; color: #dfe6e2; white-space: nowrap; }
@@ -3164,7 +3165,7 @@ button.active, button.active:hover, .seg button.active, .mm-tabs button.active, 
 .lbelt { display: flex; align-items: center; justify-content: space-between; gap: calc(8px * var(--ui)); margin-top: calc(10px * var(--ui)); padding-top: calc(8px * var(--ui)); border-top: 1px solid var(--line); font-size: calc(12px * var(--ui)); }
 .lbelt small { color: var(--muted); font-weight: 600; }
 .lbelt + .belts { margin-top: calc(6px * var(--ui)); }
-@media (max-width: 560px) { .lbars { grid-template-columns: 1fr; gap: calc(3px * var(--ui)); } }
+@media (max-width: 560px) { .lbars, .lbars.n4 { grid-template-columns: 1fr; gap: calc(3px * var(--ui)); } }
 
 /* Serbest yükleme (2026-11-25): önden uçak, altında askı kutuları ve kanattaki yerlerine çizgiler; seçili askının yükleri altta */
 .hp-plane { position: relative; margin: calc(6px * var(--ui)) 0 calc(4px * var(--ui)); }

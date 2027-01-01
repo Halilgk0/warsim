@@ -1816,7 +1816,7 @@ const DEFS: AircraftDef[] = [
     // 20.000 ft'in üstünde (oyunda her yükseklikte). 710 mph, M 0,93 (ikisi ancak deniz seviyesinde tutar: 1.141 km/sa); tavan 52.800 ft; tırmanış
     // 5.400 ft/dk (ortalama: itki/ağırlık oranı başlangıçta çok daha fazlasını verir). Menzil 954 mil; iç yakıt ağırlıklardan (~2.900 kg, yaklaşık).
     // Kanatta dört 30 mm ADEN (mermi sayısı yaklaşık), kanat altında dört Firestreak. AI.17 radarı, iki kişi.
-    id: 'javelin9', name: 'Gloster Javelin FAW.9', abbr: 'Javelin FAW.9', origin: 'Birleşik Krallık', year: 1959,
+    id: 'javelin9', name: 'Gloster Javelin FAW.9', abbr: 'Javelin', origin: 'Birleşik Krallık', year: 1959,
     generation: 'J1', role: 'fighter', model: 'javelin',
     description: 'Gecede ve kötü havada bombardıman uçağı avlamak için yapılmış iki kişilik, iki motorlu, delta kanatlı büyük avcı. Radarı geceyi ve bulutu aşar; kanadının altında dört Firestreak, içinde dört 30 mm top taşır. Geniş kanadı yüksekte iyi tutunur ama uçak ağırdır ve sesi aşamaz: avcılarla dönmek yerine bombardıman kollarına saldırmalı.',
     hp: 290, armor: 0.12, crew: 2, engine: jet('2 × Armstrong Siddeley Sapphire 7R', 48.9, { count: 2, abKn: 54.7, spool: 5.5, tsfc: 0.092 }),
