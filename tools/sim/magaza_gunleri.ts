@@ -14,10 +14,11 @@ const hata = (...x: unknown[]) => {
   bad++;
   if (bad < 12) console.log('HATA', ...x);
 };
-// Görünüm tablosu katalogla aynı mı
+// Görünüm tablosu katalogla aynı mı (görünümü olmayan uçağın satırı yoktur)
 for (const p of skinPlanes()) {
+  if (!LOOK_TABLE[p.id]) continue;
   const row = [NATIONS.find((n) => n.origin === p.origin)?.id, ...skinsFor(p).map((k) => k.id)].join();
-  if ((LOOK_TABLE[p.id] ?? []).join() !== row) hata('tablo', p.id, LOOK_TABLE[p.id], row);
+  if (LOOK_TABLE[p.id].join() !== row) hata('tablo', p.id, LOOK_TABLE[p.id], row);
 }
 for (const id of Object.keys(LOOK_TABLE)) if (!skinPlanes().some((p) => p.id === id)) hata('tabloda fazla', id);
 

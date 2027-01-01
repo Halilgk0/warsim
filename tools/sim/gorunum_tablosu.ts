@@ -1,9 +1,9 @@
 // Görünümlerin sabit tablosunu (src/net/looks.ts LOOK_TABLE) uçak katalogu ile karşılaştırır, günlük mağazanın dörtlülerini denetler.
 //   node tools/sim/calistir.mjs gorunum_tablosu [gün sayısı (730)]
-// Ağaca yeni uçak eklenince çalıştır: eksik satırı yazar, LOOK_TABLE'a yapıştırılır. Hata varsa çıkış kodu 1.
+// Tabloya satır eklenince ve uçak kimliği değişince çalıştır. Görünümü olmayan uçak hata değildir, adı yazılır. Hata varsa çıkış kodu 1.
 import { existsSync } from 'node:fs';
 import { NATIONS } from '../../src/sim/nations';
-import { SKINS, ruleLooks, skinPlanes } from '../../src/skins';
+import { SKINS, skinPlanes } from '../../src/skins';
 import { LOOK_FROM, LOOK_RARITY, LOOK_TABLE, LOOK_TOTAL, RARITIES, isLook, lookKey } from '../../src/net/looks';
 import { KEY_COST, SHOP_ROLLS, SHOP_SLOTS, dailyOffers, offerNation, shopDay, shopDayEnd } from '../../src/net/shop';
 
@@ -19,14 +19,11 @@ const planes = skinPlanes();
 const ids = new Set(planes.map((p) => p.id));
 for (const p of planes) {
   const nation = NATIONS.find((n) => n.origin === p.origin)?.id;
-  const rule = ruleLooks(p);
   const row = LOOK_TABLE[p.id];
-  if (!row) fail(`tabloda yok, ekle:  ${p.id}: [${[nation, ...rule].map((x) => `'${x}'`).join(', ')}],`);
-  else {
-    if (row[0] !== nation) fail(`${p.id}: tabloda ülke ${row[0]}, katalogda ${nation}`);
-    if (row.slice(1).join() !== rule.join()) console.log(`not   ${p.id}: tablo ${row.slice(1).join()}, kural ${rule.join()} (satıştan sonra tablo geçerli)`);
-  }
+  if (row && row[0] !== nation) fail(`${p.id}: tabloda ülke ${row[0]}, katalogda ${nation}`);
 }
+const plain = planes.filter((p) => !LOOK_TABLE[p.id]).map((p) => p.id);
+if (plain.length) console.log(`not   görünümü olmayan uçaklar (olabilir): ${plain.join(', ')}`);
 for (const id of Object.keys(LOOK_TABLE)) if (!ids.has(id)) fail(`${id}: tabloda var, ağaçta yok (oyuncularda olabilir: satırı silme)`);
 for (const [id, row] of Object.entries(LOOK_TABLE)) for (const l of row.slice(1)) if (!SKINS[l]) fail(`${id}: tanımsız görünüm ${l}`);
 check(Object.keys(SKINS).every((l) => LOOK_RARITY[l]) && Object.keys(LOOK_RARITY).every((l) => SKINS[l]), 'her görünümün basamağı var');

@@ -231,13 +231,13 @@ export class CustomizeBox {
     }
   }
 
-  /** Uçağı seç: liste, kartlar ve model. Önizleme: kuşanılmış görünüm, yoksa en nadiri (süsler hemen görünsün). */
+  /** Uçağı seç: liste, kartlar ve model. Önizleme: kuşanılmış görünüm, yoksa en nadiri (süsler hemen görünsün); hiç görünümü yoksa kendi boyası. */
   private show(spec: AircraftSpec): void {
     this.spec = spec;
     this.origin = spec.origin;
     const eq = equippedSkin(spec);
     const own = skinsFor(spec);
-    this.look = eq ? eq.id : own[own.length - 1].id;
+    this.look = eq?.id ?? own[own.length - 1]?.id ?? '';
     for (const b of this.el.querySelectorAll<HTMLElement>('[data-cz="nat"]')) b.classList.toggle('active', b.dataset.v === this.origin);
     this.renderList();
     this.renderSkins();

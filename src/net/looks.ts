@@ -28,10 +28,10 @@ export const LOOK_RARITY: Readonly<Record<string, Rarity>> = {
 };
 
 /**
- * Bütün görünümler: uçak → [ülke, görünümler (basitten ayrıntılıya)]. İlk hâlini skins.ts'in kuralı üretti (uçağın kimliğinden); artık
- * sabittir, satılan görünüm kural değişince değişmesin. Araştırma ağacına yeni uçak eklenince satırını
- * `node tools/sim/calistir.mjs gorunum_tablosu` yazar (tablo eksik ya da katalogla uyuşmazsa hata verir). Tablo değişince mağazanın
- * sırası da değişir: yayındaki siteye eklenen satır LOOK_FROM'a da yazılır (net/shop.ts).
+ * Bütün görünümler: uçak → [ülke, görünümler (basitten ayrıntılıya)]. Satırlar sabittir: satılan görünüm sonradan değişmez. Yeni uçağa
+ * yılbaşı görünümü eklenmez (2027-01-01 kullanıcı kararı); satırı yalnız görselle verilen bir boyası varsa yazılır, yoksa uçak tabloya
+ * girmez. Denetimi `node tools/sim/calistir.mjs gorunum_tablosu`. Tablo değişince mağazanın sırası da değişir: yayındaki siteye eklenen
+ * satır LOOK_FROM'a da yazılır (net/shop.ts).
  */
 export const LOOK_TABLE: Readonly<Record<string, readonly [string, ...string[]]>> = {
   hurricane1: ['uk', 'kiragi', 'isik-renkli', 'geyik'],

@@ -2257,7 +2257,9 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     yılbaşı görünümü, nadirlik, uçak başına en çok 2; "sadece boya yapma": ışıklı ve ayrıntılı 3B süsler). Erken erişimde ve günlük
     mağazayla ana oyunda (`edition.ts` `LOOKS`). Görünümler `skins.ts`: Kırağı (yaygın; buz kristali gölgelendiricisi), Hediye kurdelesi (sıradışı; gövdede kurdele ve fiyonk,
     üç renk), Karlı sabah (sıradışı; kar gölgelendiricisi + buz sarkıtları), Işık zinciri (nadir; renkli, sıcak beyaz, kırmızı), Yılbaşı süsleri
-    (destansı; sim, toplar, yıldız, çelenk), Yılbaşı gecesi (efsanevi; hepsi bir arada); `skinsFor` uçağın türüne göre iki tanesini verir. Sahiplik ve seçim hesapta (`/looks`, `/looks/worn`; `looksSync.ts`, son
+    (destansı; sim, toplar, yıldız, çelenk), Yılbaşı gecesi (efsanevi; hepsi bir arada). Hangi uçakta hangisi olduğu `net/looks.ts` `LOOK_TABLE`'da.
+    **Yeni uçağa yılbaşı görünümü eklenmez** (2027-01-01 kullanıcı kararı): satırı yalnız görselle verilen bir boyası varsa yazılır, yoksa uçak
+    tabloya girmez ve pencerede yalnız "Standart" kartıyla durur. Sahiplik ve seçim hesapta (`/looks`, `/looks/worn`; `looksSync.ts`, son
     bilinen liste cihazda `warsim.gorunum.hesap`); görünüm yalnız sahip olunduysa kuşanılır, kilitli kartta "Günlük mağazada çıkar". Pencere `ui/customize.ts` (ana menüde haberlerin
     altında kart, dar ekranda üst çubukta düğme; kendi çizicisi, sergi hangarı, gece/gündüz; aşağıda). Ülke sekmeleri başlığın yanında tek satır,
     önlerinde uçakların ulusal işareti (`NATION_MARK`, elle SVG), açıklama altta tek satır (2026-12-18, kullanıcı: geniş ekranda sağ
@@ -2296,12 +2298,12 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
   - **Boya görünümü** (2026-12-27; `SkinDef.paint`): uçağın kendi dokusunun yerine geçen boya; üstüne süs eklenmez. Dosyalar
     `public/ucak` ve `ucak4k` içinde `<tür>-<boya>_albedo` ve `_aos` (geometri, normal ve seyrek kopya uçağın kendisinden). Yüklenmesi
     `models.ts` `requestPaint` / `ensurePaint`; kırılan parçalar ve park eden uçaklar da onunla boyanır. Düşük kalitede ve dokusu inene dek
-    kodla boyanan karşılığı `PAINT_LIVERIES` (`liveries.ts`). Yeni boya: `DOKU_SUS=1` ile pişirme (README), `skins.ts` `SKINS` ve `PAINT`
+    kodla boyanan karşılığı `PAINT_LIVERIES` (`liveries.ts`). Yeni boya: `DOKU_SUS=1` ile pişirme (README), `skins.ts` `SKINS`
     (uçak başına birden çok olabilir), `net/looks.ts` (`LOOK_FROM`: mağazaya gireceği gün; tabloda duran uçağa sonradan eklenen görünüm
     `uçak:görünüm` anahtarıyla), mağaza resmi (`tools/uretim/magaza.ts`), sonra `tools/sim/gorunum_tablosu`. Dokuya girmeyen küçük parçası
     (numara, perde, kırmızı kama) `models.ts` `paintTrims`: kökte ya da bir eklemde durur, yalnız o boyada görünür.
   - **Ren geyiği ve Noel Baba'nın kızağı** (2026-12-11/12, kullanıcı isteği; kış yayınıyla ana oyunda). Ren geyiği (destansı, `geyik`): destansı ya da
-    efsanevi görünümü olmayan 24 avcı ve jete (`skins.ts` `REINDEER`): dallı boynuzlar (`festiveGeo.ts` `antlerGeo`; deri koşum yok,
+    efsanevi görünümü olmayan 24 avcı ve jete: dallı boynuzlar (`festiveGeo.ts` `antlerGeo`; deri koşum yok,
     kullanıcı), küçük altın çanlar, kırmızı burun (pervanelide göbeğin ucunda, jette burun ucunda; lamba çekirdeği küçük, yoksa burun beyaz
     görünüyordu). Boynuzlar ön camın önünde, burnun sırtında. Yoklama tam kesitlerle (`festive.ts` `fullSlicesOf`: gövde, cam ve
     `ModelShape.details`: anten direği ve teli, namlu, pitot, pervane; eskiden bunlar görünmüyordu, kızak telin içinden geçiyordu).

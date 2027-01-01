@@ -8,13 +8,13 @@
 //   - Yılbaşı süsleri (destansı): gövdeye sarılmış sim, kanat altında toplar, kuyrukta yıldız, burunda çelenk, hücum kenarında ışık.
 //   - Yılbaşı gecesi (efsanevi): hepsi bir arada: kar ve buz sarkıtları, her kenarda renkli ışıklar, sim, toplar, çelenk, yıldız.
 //     Bu görünümdeki uçak düşerken patlamasına havai fişekler karışır (render/festiveFx.ts).
-// Her uçağa iki görünüm (`ruleLooks`): biri alt basamaklardan (kırağı, kurdele ya da kar), biri üst basamaklardan (ışık, süs ya da
-// gece; jetlere yalnız ışık). Hangi uçakta hangisinin olduğu net/looks.ts'teki tablodadır (`LOOK_TABLE`), bu kural yalnız yeni uçağın
-// satırını üretir. Sahip olunanlar ve seçimler hesaptadır (looksSync.ts verir); oyunda oyuncunun kendi uçaklarına uygulanır
-// (render/festive.ts).
+// Hangi uçakta hangisinin olduğu net/looks.ts'teki tablodadır (`LOOK_TABLE`; çoğunda biri alt, biri üst basamaktan iki görünüm). Yeni uçağa
+// yılbaşı görünümü eklenmez (2027-01-01 kullanıcı kararı): görünümü yalnız kullanıcının görselle verdiği boyadır, o da yoksa uçağın tabloda
+// satırı olmaz ve yalnız kendi boyasıyla durur. Sahip olunanlar ve seçimler hesaptadır (looksSync.ts verir); oyunda oyuncunun kendi
+// uçaklarına uygulanır (render/festive.ts).
 // Kimi uçağa üçüncü görünüm (2026-12-11, kullanıcı isteği):
 //   - Ren geyiği (destansı): burnun üstünde dallı boynuzlar, boynuzlarda küçük altın çanlar, yanıp sönen kırmızı burun (gece
-//     uzaktan parlar). Destansı ya da efsanevi görünümü hiç olmayan 24 avcı ve jet (`REINDEER`; deri koşum yok, kullanıcı kararı).
+//     uzaktan parlar). Destansı ya da efsanevi görünümü hiç olmayan 24 avcı ve jet (deri koşum yok, kullanıcı kararı).
 //   - Noel Baba'nın kızağı (efsanevi): yalnız büyük bombardıman uçaklarında (kanat açıklığı 24 m ve üstü); sırtta kızıl-altın
 //     kızak, hediye çuvalı, fenerler, çanlar; hücum kenarında sıcak ışıklar. Uçağın altına bir şey konmaz (park, kalkış, bomba
 //     bölmesi, taretler serbest). Düşerken patlamasından hediyeler ve altın yıldız tozu saçılır.
@@ -22,7 +22,7 @@
 // görünüm. Süs, ışık ve kar yok; yalnız kaplamanın dokusu değişir (models.ts paintMaterial, dosyası <tür>-<paint>), yılbaşıyla ilgisi yok:
 //   - Kızıl diş (Batı Alman F-84F'i): köpekbalığı ağzı ve göz, kırmızı halkalar, uçlar ve kuyruk çizgileri.
 //   - Yaban arısı (CL-13 Sabre): sarı burun ve kuyruk önü, beyaz kenarlı kara dişler.
-// Yalnız kendi uçağında bulunur (`PAINT`).
+// Yalnız kendi uçağında bulunur (dokusu o uçak için pişmiştir).
 
 import { SPEC_LIST, type AircraftSpec } from './sim/aircraft/specs';
 import { aircraftNode } from './sim/tech';
@@ -164,66 +164,12 @@ export const SKINS: Record<string, SkinDef> = Object.fromEntries(
   Object.entries(DEFS).map(([id, d]) => [id, { ...d, rarity: LOOK_RARITY[id] }]),
 );
 
-/**
- * Ren geyiği görünümü verilen 24 avcı ve jet: destansı ya da efsanevi görünümü olmayanlar (üst görünümü ışık zinciri). Beaufighter
- * (kokpitin önünde boynuza yer yok), DDR MiG-15, F-84G ve MiG-9 dışarıda; her ülkeden 3–6 uçak.
- */
-const REINDEER = new Set([
-  'hurricane1', 'meteor3', 'meteor8', 'attacker', 'vampire',
-  'bf109e', 'fw190a5', 'me262', 'me262u4', 'he162',
-  'p51d', 'f6f5', 'f8f', 'f4u4', 'f80c', 'f86f',
-  'mig3', 'la5fn', 'yak3', 'su9', 'mig15',
-  'a6m5', 'f86f40', 'kikka',
-]);
-
-/** Boya görünümü olan uçaklar: kendi boyası süssüz, süslüsü burada (dokusu yalnız o uçak için pişmiş). */
-const PAINT: Readonly<Record<string, readonly string[]>> = { f84fde: ['boya-kizildis'], cl13: ['boya-yabanarisi', 'boya-ormansisi'], hunterf6: ['boya-karaoklar'] };
-
-/** Noel Baba'nın kızağını taşıyabilecek büyük bombardıman uçağı (kanat açıklığı 24 m ve üstü). */
-export function sleighFits(spec: AircraftSpec): boolean {
-  return spec.role === 'bomber' && spec.span >= 24;
-}
-
-/** Kimlikten kararlı sayı (FNV-1a). */
-function hash(s: string): number {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 0x01000193) >>> 0;
-  }
-  return h;
-}
-
-const KURDELE = ['kurdele-kirmizi', 'kurdele-altin', 'kurdele-yesil'];
-const ISIK = ['isik-renkli', 'isik-sicak', 'isik-kirmizi'];
-const SUS = ['sus-altin', 'sus-gumus'];
-
-/** Uçağın görünümleri, basitten ayrıntılıya. Tablodaki uçakta sabit; tabloya henüz girmemiş uçakta kuraldan. */
+/** Uçağın görünümleri, basitten ayrıntılıya (tablodan); tabloda satırı olmayan uçağın görünümü yoktur. */
 export function skinsFor(spec: AircraftSpec): SkinDef[] {
-  const row = LOOK_TABLE[spec.id];
-  return (row ? row.slice(1) : ruleLooks(spec)).map((id) => SKINS[id]);
+  return (LOOK_TABLE[spec.id] ?? []).slice(1).map((id) => SKINS[id]);
 }
 
-/**
- * Yeni uçağa görünüm seçme kuralı (tablonun satırını bu üretir; tools/sim/gorunum_tablosu.ts): biri alt basamaklardan, biri üst
- * basamaklardan. Jete yalnız ışık (süs topları ve yıldız ok kanatta ve ince kuyrukta yakışmıyor); büyük uçağa ve taarruz uçağına
- * daha çok süs, avcıya daha çok ışık. Kimine üçüncüsü: ren geyiği (`REINDEER`) ya da Noel Baba'nın kızağı (`sleighFits`).
- */
-export function ruleLooks(spec: AircraftSpec): string[] {
-  const h = hash(spec.id);
-  const low = ['kiragi', KURDELE[(h >>> 6) % KURDELE.length], 'kar'][(h >>> 2) % 3];
-  const isik = ISIK[h % ISIK.length];
-  const sus = SUS[(h >>> 4) % SUS.length];
-  const r = ((h >>> 10) % 100) / 100;
-  let high: string;
-  if (spec.engine.kind === 'jet') high = isik;
-  else if (spec.role === 'bomber' || spec.engine.count >= 2) high = r < 0.25 ? 'gece' : r < 0.75 ? sus : isik;
-  else if (spec.role === 'attacker' || spec.role === 'diveBomber') high = r < 0.22 ? 'gece' : r < 0.72 ? sus : isik;
-  else high = r < 0.2 ? 'gece' : r < 0.48 ? sus : isik;
-  return [low, ...(PAINT[spec.id] ?? []), high, ...(REINDEER.has(spec.id) ? ['geyik'] : []), ...(sleighFits(spec) ? ['kizak'] : [])];
-}
-
-/** Araştırma ağacındaki uçurulabilen uçaklar (görünümü olanlar). */
+/** Araştırma ağacındaki uçurulabilen uçaklar. */
 export function skinPlanes(): AircraftSpec[] {
   return SPEC_LIST.filter((s) => {
     const node = aircraftNode(s.id);
@@ -260,7 +206,7 @@ export function ownsSkin(specId: string, skinId: string): boolean {
   return owned.has(lookKey(specId, skinId));
 }
 
-/** Sahip olunan görünüm sayısı ve bütün görünümlerin sayısı (uçak başına iki ya da üç). */
+/** Sahip olunan görünüm sayısı ve bütün görünümlerin sayısı. */
 export function collection(): { have: number; total: number } {
   const planes = skinPlanes();
   let have = 0;
