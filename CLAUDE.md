@@ -871,10 +871,20 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
         yükseklikte yanar (bilinçli sadeleştirme).
       - Boya `ozel_<uçak>.py`. Ortak adımlar `metal_ortak.py`; gövdeden ayrı kabukları olan uçakta (Javelin'in motor gövdeleri) `MO['kabuk_ek']` ve
         `MO['disyuz']`, tek boyanın parlaklığını kısmak için piksel başına çarpan `KATMAN['parlak']` (radar başlığı ayna gibi çıkıyordu).
-      - Gösteri boyaları sıradışı görünüm: Hunter'ın siyahı `boya-karaoklar`. İngiliz rozeti ve tek kuyruğun bayrağı oyunda çizilir (`skin.ts`); çift
+        `_aos` dokusunun mavi kanalı uçağın cilasına göre okunur (`skin.ts`): `liveries.ts` `finish: 'gloss'` uçakta çıplak metali, `'metal'` uçakta
+        boyayı işaretler. Cilalı boyalı uçağın tarifinde `MO['cilali'] = True` ve `boya_parlak` ≈ 0,5 olmalı; unutulunca bütün gövde ayna gibi
+        çıkıyor (Hunter, Venom ve Javelin öyle çıkmıştı). Mavi kanalın ortancası cilalıda 0 olmalı.
+      - Gösteri boyaları sıradışı görünüm: Hunter'ın siyahı `boya-karaoklar`, Scimitar'ın deneme uçağı boyası `boya-deneysel`. İngiliz rozeti ve tek kuyruğun bayrağı oyunda çizilir (`skin.ts`); çift
         kuyrukta (Venom) bayrak dokuda. Dikey kuyruğu boyalı uçakta (Javelin) `finMarkY: 9` oyunun bayrağını kapatır.
+      - Buccaneer bombardıman uçağıdır ama alçaktan taarruza da çıkar (`strikeDuty`, `missionFits`). Taarruzda hedefe gidip dönene dek ağır uçağın
+        sınırları (55° yatış, 7° alçalma, kaçınma yok) kalkar: `aircraft.ts` `heavy`. Roketi ve Sidewinder'ı yalnız taarruzda listelenir; füzesini
+        yalnız önünden geçen düşmana atar (`brain.ts`, `missileSnap`). G sınırı 5,5 (1965 mürettebat notları: hafifken 6, bombayla 5,45); 4 iken
+        dalışa yatamıyor, bombalar 4 km öteye düşüyordu. Ölçüm (6'şar koşu): bomba 6/6, roket 5/6, uçaksavara roket 4/4 yıkım; iniş 24/24, yaralı 16/16.
       - Ölçüm (4'e 4, kayıp bizim–onların): Hunter–MiG-15 2–15, Hunter–MiG-17F 12–8, Venom–F-84G 0–14, Venom–MiG-15 3–6, Javelin–MiG-15 0–32
-        (füzeler; flare'i olmayana karşı). 4 Javelin 6 B-17'nin ortalama 4,7'sini düşürür, 1,3'ünü kaybeder.
+        (füzeler; flare'i olmayana karşı), Scimitar–MiG-15 (yalnız top) 16–22. 4 Javelin 6 B-17'nin ortalama 4,7'sini düşürür, 1,3'ünü kaybeder.
+        Lightning (yalnız top): MiG-21F-13 33–30 (16 koşu), MiG-19S 17–2; Il-28 kolunu üsten 41 km önde 16/16 düşürür (8 kayıp).
+      - Boyanan destek çubuğu destek kalır: `painted` (ve `hunTint`) `stayRod`'un `userData.stay` etiketini taşır; takım katlanırken çubuk gövdedeki
+        ucundan bacağa yeniden uzanır (2027-01-01'e dek MiG-21, Su-7B, Yak-23, Yak-28B, B-29 ve Tu-4'te bacağa yapışık dönüyordu).
     - Kolun yoldaki tırmanışı ve devriye (2026-12-25, yeni jetler; ölçüm `tools/sim/devriye_jet`):
       - Lider en iyi tırmanma hızının biraz üstünde tırmanır (`perf.vy` + 0,06 Mach; `groupClimb`), gazı %95'te tutar ve kol dağılınca kısar;
         kanat adamı liderden dik tırmanmaz, önce hızlanır (`limitFollow`). Yavaş tiplerle giden jet onların temposunda tırmanır (`jetsOnly`).

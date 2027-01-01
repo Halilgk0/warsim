@@ -52,8 +52,13 @@ export const EARLY_FEATURES: { id: string; tr: string; en: string }[] = [
   },
   {
     id: 'nesil2-sovyet',
-    tr: 'Sovyetler Birliği’nin yedi yeni uçağı: Yak-23, MiG-17F, MiG-19PT, MiG-21F-13, Su-7B, Yak-28B ve dört motorlu Tu-4. Almanya’ya da F-104G Starfighter, G.91 R/3 ve MiG-19S geldi. ABD’nin B-29’u baştan yapıldı; füzelerin ve roketlerin artık kendi modelleri var, füzenin kilit alanı ekranda görünür. Sırada İngiltere ve Japonya var.',
-    en: 'Seven new aircraft for the Soviet Union: Yak-23, MiG-17F, MiG-19PT, MiG-21F-13, Su-7B, Yak-28B and the four-engined Tu-4. Germany also gets the F-104G Starfighter, G.91 R/3 and MiG-19S. The American B-29 has been rebuilt; missiles and rockets now have models of their own, and a missile’s lock zone is drawn on the screen. The United Kingdom and Japan are next.',
+    tr: 'Sovyetler Birliği’nin yedi yeni uçağı: Yak-23, MiG-17F, MiG-19PT, MiG-21F-13, Su-7B, Yak-28B ve dört motorlu Tu-4. Almanya’ya da F-104G Starfighter, G.91 R/3 ve MiG-19S geldi. ABD’nin B-29’u baştan yapıldı; füzelerin ve roketlerin artık kendi modelleri var, füzenin kilit alanı ekranda görünür.',
+    en: 'Seven new aircraft for the Soviet Union: Yak-23, MiG-17F, MiG-19PT, MiG-21F-13, Su-7B, Yak-28B and the four-engined Tu-4. Germany also gets the F-104G Starfighter, G.91 R/3 and MiG-19S. The American B-29 has been rebuilt; missiles and rockets now have models of their own, and a missile’s lock zone is drawn on the screen.',
+  },
+  {
+    id: 'nesil2-ingiltere',
+    tr: 'İngiltere’nin altı yeni jeti: Venom FB.4, Hunter F.6, Javelin FAW.9, Scimitar F.1, Lightning F.6 ve Buccaneer S.2. Yanlarında ısı güdümlü yeni füzeler: Firestreak, Red Top ve deneme füzesi SRAAM. Hunter’ın siyah gösteri boyası ile Scimitar’ın deneysel boyası günlük mağazaya sıradışı görünüm olarak geliyor. Sırada Japonya var.',
+    en: 'Six new jets for the United Kingdom: Venom FB.4, Hunter F.6, Javelin FAW.9, Scimitar F.1, Lightning F.6 and Buccaneer S.2. With them come new heat-seeking missiles: the Firestreak, the Red Top and the experimental SRAAM. The Hunter’s black display paint and the Scimitar’s experimental paint arrive in the daily shop as uncommon looks. Japan is next.',
   },
   {
     id: 'sergi-hangari',
