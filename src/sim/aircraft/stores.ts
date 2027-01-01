@@ -142,12 +142,12 @@ export interface Hardpoint {
   spots?: readonly (readonly [number, number, number])[];
   /** Ters Y çift ray (F-100D): dikey askının iki kola ayrıldığı yer (|x|, y); kollar füzelere 45° iner, füzeler artı duruşta. */
   fork?: readonly [number, number];
-  /** Bu tür yükten askı başına yalnız bir tane (F-104G'nin gövde altı: tek bomba ama iki füzelik ray). */
-  single?: StoreKind;
+  /** Bu tür yüklerden askı başına yalnız bir tane (F-104G'nin gövde altı: tek bomba ama iki füzelik ray). */
+  single?: readonly StoreKind[];
 }
 
 /** Bu yükten askı başına en fazla kaç tane (ağırlık sınırı hariç). */
-export const maxOn = (h: Hardpoint, s: StoreDef): number => (h.single === s.kind ? 1 : h.maxN);
+export const maxOn = (h: Hardpoint, s: StoreDef): number => (h.single?.includes(s.kind) ? 1 : h.maxN);
 
 /** i. füzenin raydaki yeri; ray tablosu yoksa askının açıklık oranından yaklaşık. */
 export function missileSpot(s: AircraftSpec, h: Hardpoint, i: number): readonly [number, number, number] {
@@ -207,6 +207,8 @@ export const ROCKETS: Record<string, RocketDef> = {
  *    sn'de dönmeye başlar.
  *  - AIM-9D (Donanma, 1965): azotla soğutulan arayıcı (2,5°, 12°/sn), 5 sn yanan Hercules Mk 36 motoru (12,8 kN), 11 kg'lık sürekli çubuk başlık.
  *  - AIM-9C (Donanma, 1965): D'nin gövdesinde yarı etkin radar arayıcı; yalnız Crusader'da. Karşıdan da atılır: 3.000 m'de ~6 mil. Kütlesi yaklaşık.
+ *  - Firestreak (1957), Red Top (1964), SRAAM (1977'de yalnız deneme atışları; Hunter F.6'dan da): en wikipedia. Boy, çap, açıklık, kütle, başlık ve
+ *    menzil oradan; motorun itkisi ve yanma süresi belgelenen hıza göre (Firestreak uçağın hızının üstüne Mach 1,6, Red Top Mach 3,2).
  */
 export const MISSILES = {
   aim9b: {
@@ -252,6 +254,30 @@ export const MISSILES = {
     rangeMin: 900, rangeMax: 4800, navGain: 3.2, guideDelay: 0.5, life: 20,
     fuse: 9, blastRadius: 11, damage: 34, launchG: 2.5, dud: 0.14, rank: 1,
   },
+  // Firestreak: 22,7 kg'lık başlık (AIM-9B'ninkinin beş katı), ağır ve geniş gövde; yalnız arkadan (en wikipedia)
+  firestreak: {
+    id: 'firestreak', name: 'Firestreak', short: 'Firestreak', seeker: 'ir', length: 3.19, dia: 0.223, span: 0.75,
+    mass: 136, propellant: 35, thrust: 36700, burn: 2, cdA: 0.022, nMax: 15,
+    fov: 4, gimbal: 30, track: 11, aspect: 42, sense: 9500, sunAngle: 5, sunRate: 0.8, groundRate: 0.14, lure: 0.5,
+    rangeMin: 1200, rangeMax: 6400, navGain: 3.2, guideDelay: 0.5, life: 20,
+    fuse: 10, blastRadius: 14, damage: 80, launchG: 3, dud: 0.15, rank: 2,
+  },
+  // Red Top: 31 kg'lık başlık, soğutulan arayıcı; sesten hızlı uçan hedefi önden de görebilir (oyunda yandan)
+  redtop: {
+    id: 'redtop', name: 'Red Top', short: 'Red Top', seeker: 'ir', length: 3.32, dia: 0.23, span: 0.91,
+    mass: 154, propellant: 42, thrust: 47000, burn: 2, cdA: 0.021, nMax: 18,
+    fov: 3, gimbal: 40, track: 14, aspect: 80, sense: 14000, sunAngle: 4, sunRate: 0.5, groundRate: 0.08, lure: 0.4,
+    rangeMin: 1000, rangeMax: 12000, navGain: 3.4, guideDelay: 0.5, life: 30,
+    fuse: 10, blastRadius: 15, damage: 100, launchG: 4, dud: 0.12, rank: 3.5,
+  },
+  // SRAAM: borusundan atılan kısa menzilli deneme füzesi; kanadı yok, egzozu saptırılarak döner
+  sraam: {
+    id: 'sraam', name: 'SRAAM', short: 'SRAAM', seeker: 'ir', length: 2.75, dia: 0.165, span: 0.32,
+    mass: 70, propellant: 20, thrust: 20000, burn: 2, cdA: 0.0125, nMax: 19,
+    fov: 3, gimbal: 45, track: 16.5, aspect: 55, sense: 9000, sunAngle: 4, sunRate: 0.6, groundRate: 0.1, lure: 0.45,
+    rangeMin: 250, rangeMax: 2000, navGain: 3.5, guideDelay: 0.25, life: 8,
+    fuse: 8, blastRadius: 10, damage: 34, launchG: 7.3, dud: 0.15, rank: 3,
+  },
 } as const satisfies Record<string, MissileDef>;
 
 const bombDrag = (kg: number) => 0.006 + 0.05 * dm.pow(kg / 1000, 0.75);
@@ -268,6 +294,7 @@ const tank = (id: string, name: string, fuel: number, empty: number, drag: numbe
 
 const DE: Family[] = ['de'];
 const SU: Family[] = ['su'];
+const UK: Family[] = ['uk'];
 const LB: Family[] = ['uk', 'us', 'fr'];
 const JP: Family[] = ['jp'];
 
@@ -309,13 +336,18 @@ export const STORES: Record<string, StoreDef> = Object.fromEntries([
   // 16 borulu UB-16-57U (boş 54, dolu 117 kg): MiG-21 ve Su-7
   { id: 'ub16', name: 'UB-16-57U roket gondolu (16 × S-5)', short: 'UB-16-57U', kind: 'rocket', rounds: 16, mass: 117, drag: 0.018, carriers: ['mig21', 'su7b'], mounts: ['wing'], rocket: ROCKETS.s5 },
   { id: 'matra116', name: 'Matra 116M roket gondolu (19 × SNEB)', short: 'Matra 116M', kind: 'rocket', rounds: 19, mass: 162, drag: 0.022, carriers: ['g91r3'], mounts: ['wing'], rocket: ROCKETS.sneb },
+  // Hunter'ın ve Buccaneer'in 18 borulu Matra 155'i (boş ~58 kg)
+  { id: 'matra155', name: 'Matra 155 roket gondolu (18 × SNEB)', short: 'Matra 155', kind: 'rocket', rounds: 18, mass: 180, drag: 0.022, carriers: ['hunterf6', 'buccaneers2'], mounts: ['wing'], rocket: ROCKETS.sneb },
   // Havadan havaya füzeler
-  missile(MISSILES.aim9b, ['f104a', 'f100d', 'f8u2', 'a4b', 'cl13', 'f104g'], 'j2_ir'),
+  { ...missile(MISSILES.aim9b, ['f104a', 'f100d', 'f8u2', 'a4b', 'cl13', 'f104g', 'scimitar', 'buccaneers2'], 'j2_ir'), families: ['us', 'uk'] },
   missile(MISSILES.aim9e, ['f100d'], 'us_aim9e'),
   missile(MISSILES.aim9j, ['f100d'], 'us_aim9j'),
   missile(MISSILES.aim9d, ['f8u2'], 'us_aim9d'),
   missile(MISSILES.aim9c, ['f8u2'], 'us_aim9c'),
   { ...missile(MISSILES.r3s, ['mig19pt', 'mig21'], 'su_r3s'), families: SU },
+  { ...missile(MISSILES.firestreak, ['javelin9', 'lightningf6'], 'uk_firestreak'), families: UK },
+  { ...missile(MISSILES.redtop, ['lightningf6'], 'uk_redtop'), families: UK },
+  { ...missile(MISSILES.sraam, ['hunterf6'], 'uk_sraam'), families: UK },
   // Atılabilir yakıt tankları
   tank('tank150', 'Küçük tank (200 L)', 150, 22, 0.035, ['drop_tanks']),
   tank('tank220', 'Orta tank (300 L)', 220, 28, 0.04, ['drop_tanks']),
@@ -332,6 +364,9 @@ export const STORES: Record<string, StoreDef> = Object.fromEntries([
   { ...tank('tank400', 'Gövde altı tankı (490 L)', 400, 45, 0.035, ['drop_tanks'], ['center']), carriers: ['mig21'] },
   { ...tank('tank510', 'Gövde altı jet tankı (640 L)', 515, 60, 0.03, ['drop_tanks'], ['center']), carriers: ['su7b'] },
   { ...tank('tip150', 'Kanat ucu tankı (195 L)', 155, 20, 0.018, ['drop_tanks'], ['tip']), carriers: ['yak23'] },
+  // Hunter'ın 100 ve 230 (imparatorluk) galonluk kanat altı tankları
+  { ...tank('tank364', 'Kanat altı tankı (455 L)', 364, 45, 0.03, ['drop_tanks'], ['wing']), carriers: ['hunterf6'] },
+  { ...tank('tank836', 'Büyük jet tankı (1.045 L)', 836, 90, 0.05, ['drop_tanks', 'f_bigtank'], ['wing']), carriers: ['hunterf6'] },
   // Attacker'ın 250 galonluk karın tankı: geniş, yassı, gövdenin altına oturur
   tank('tank850', 'Karın tankı (1140 L)', 850, 85, 0.06, ['drop_tanks', 'f_bigtank']),
   tank('tip550', 'Kanat ucu tankı (870 L)', 550, 60, 0.025, ['j_tiptank'], ['tip']),
@@ -603,6 +638,29 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
       { id: 'fb', name: '2 × FAB-50', place: [P('w', 'fab50')] },
     ],
   },
+  // Hunter F.6: dört kanat altı askısı, toplam 7.400 lb (wikipedia). İçte 1.000 lb bomba, tank, Matra 155 ya da (1977 denemeleri) iki SRAAM borusu;
+  // dışta bomba, 100 galonluk tank ya da Matra 155. Boruların yeri fotoğraftan ölçüldü
+  hunterf6: {
+    maxLoad: 3350,
+    hardpoints: [
+      W(950, ['bomb', 'tank', 'rocket', 'missile'], 2, {
+        name: 'Kanat altı (iç)', at: 0.565, single: ['bomb', 'tank', 'rocket'],
+        spots: [[-2.805, -0.665, -0.315], [2.805, -0.665, -0.315], [-3.095, -0.665, -0.315], [3.095, -0.665, -0.315]],
+      }),
+      hp('o', 'Kanat altı (dış)', 'wing', 2, 1, 454, ['bomb', 'tank', 'rocket'], { at: 0.75 }),
+    ],
+    presets: [
+      { id: 'tank', name: 'İki dış tank', place: [P('w', 'tank364')] },
+      { id: 'tankb', name: 'Büyük dış tanklar', place: [P('w', 'tank836')] },
+      { id: 'tank4', name: 'Büyük dış tanklar + iki tank', place: [P('w', 'tank836'), P('o', 'tank364')] },
+      { id: 'fb', name: '2 × 1000 lb', place: [P('w', 'lb1000')] },
+      { id: 'fb4', name: '4 × 1000 lb', place: [P('w', 'lb1000'), P('o', 'lb1000')] },
+      { id: 'rk', name: '4 × Matra 155 (72 roket)', place: [P('w', 'matra155'), P('o', 'matra155')] },
+      { id: 'rkb', name: '2 × Matra 155 + 2 × 1000 lb', place: [P('w', 'lb1000'), P('o', 'matra155')] },
+      { id: 'sraam', name: '4 × SRAAM', place: [P('w', 'sraam', 2)] },
+      { id: 'sraamt', name: '4 × SRAAM + iki dış tank', place: [P('w', 'sraam', 2), P('o', 'tank364')] },
+    ],
+  },
   // F-104G: beş askı (de.wikipedia: 5 × 500 lb ya da 2 × 1.000 lb, dört Sidewinder rayı, dört 645–740 L tank). Kanat uçlarında füze ya da tank, gövde
   // altında tek bomba ya da "katamaran" denen iki füzelik ray, kanat altında bomba ya da tank
   f104g: {
@@ -610,7 +668,7 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
     hardpoints: [
       hp('t', 'Kanat ucu', 'tip', 2, 1, 570, ['missile', 'tank'], { at: 1, spots: [[-3.5, -0.33, -1.1], [3.5, -0.33, -1.1]] }),
       W(660, ['bomb', 'tank'], 1, { at: 0.6 }),
-      C(910, ['bomb', 'missile'], 2, { single: 'bomb', spots: [[-0.37, -0.93, 2.15], [0.37, -0.93, 2.15]] }),
+      C(910, ['bomb', 'missile'], 2, { single: ['bomb'], spots: [[-0.37, -0.93, 2.15], [0.37, -0.93, 2.15]] }),
     ],
     presets: [
       { id: 'aim9', name: '4 × AIM-9B', place: [P('t', 'aim9b'), P('c', 'aim9b', 2)] },
@@ -1466,7 +1524,7 @@ export interface LoadCheck {
 }
 
 /** Aynı mühimmatın düğümü ülkenin ağacında başkaysa (Almanya'nın lisansla yaptığı AIM-9B): menşe → { ortak düğüm: ülkenin düğümü }. */
-const ORIGIN_REQ: Record<string, Record<string, string>> = { Almanya: { j2_ir: 'de_aim9b' } };
+const ORIGIN_REQ: Record<string, Record<string, string>> = { Almanya: { j2_ir: 'de_aim9b' }, 'Birleşik Krallık': { j2_ir: 'uk_aim9b' } };
 /** Mühimmatın bu uçakta istediği araştırma düğümleri. */
 export function storeReqs(spec: AircraftSpec, s: StoreDef): string[] {
   const own = ORIGIN_REQ[spec.origin];

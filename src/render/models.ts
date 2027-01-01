@@ -1779,7 +1779,7 @@ const SKIN_KINDS = new Set([
   // Almanya, 1961 (2026-12-29)
   'f104g', 'g91', 'mig19',
   // Sovyetler Birliği, 1950'ler (2026-12-30)
-  'mig19pt', 'mig17', 'mig21', 'su7b', 'yak23', 'yak28', 'tu4',
+  'mig19pt', 'mig17', 'mig21', 'su7b', 'yak23', 'yak28', 'tu4', 'hunter',
 ]);
 interface SkinTex { albedo: THREE.Texture; normal: THREE.Texture; aos: THREE.Texture }
 /** Yüklenmiş tür: parçaları, şimdiki dokuları (4K gelince o), kendi 2K dokuları ve bu dokuları takan malzemeler. */
@@ -37183,21 +37183,21 @@ function bodySide(c: CachedModel, y: number, z: number): number | null {
 function missileMesh(
   c: CachedModel, kind: string, spec: AircraftSpec, h: Hardpoint, slot: { store: StoreDef; n0: number; side?: 1 | -1 }, col: StoreColors, mat: THREE.Material, detail: number,
 ): THREE.InstancedMesh {
-  const at = missileSlots(c, spec, h, slot.n0, slot.side);
   const id = slot.store.missile!.id;
+  const at = missileSlots(c, spec, h, slot.n0, slot.side);
   const mesh = new THREE.InstancedMesh(missileGeometry(id, detail ? 1 : 0), mat, at.length);
   mesh.userData.lod = missileGeometry(id, 2);
   const m = new THREE.Matrix4();
   at.forEach((s, i) => mesh.setMatrixAt(i, m.makeRotationZ(-Math.atan2(s.up.x, s.up.y)).setPosition(s.p)));
   mesh.frustumCulled = false;
   const rack = (q: number) => {
-    const key = `${kind}|${h.id}|${slot.n0}|${slot.side ?? 0}|${col.under}|${q}`;
+    const key = `${kind}|${h.id}|${id}|${slot.n0}|${slot.side ?? 0}|${col.under}|${q}`;
     let g = rackCache.get(key);
     if (!g) {
       const surface = h.kind === 'cheek' ? (y: number, z: number) => bodySide(c, y, z) : (x: number, z: number) => c.probe.vertical(x, z, false)?.point.y ?? null;
       // Çift ray tek füzeyle de iki koluyla takılı
       const rails = h.fork || h.kind === 'center' ? missileSlots(c, spec, h, slot.side ? h.maxN : h.pylons * h.maxN, slot.side) : at;
-      rackCache.set(key, (g = missileRackGeometry({ kind: h.kind === 'cheek' || h.kind === 'tip' || h.kind === 'center' ? h.kind : 'wing', at: rails, surface, fork: h.fork }, col, q)));
+      rackCache.set(key, (g = missileRackGeometry({ kind: h.kind === 'cheek' || h.kind === 'tip' || h.kind === 'center' ? h.kind : 'wing', at: rails, surface, fork: h.fork, id }, col, q)));
     }
     return g;
   };
@@ -37258,6 +37258,9 @@ export function buildStoreMeshes(
       if (st.id === 'tank400') [len, rad] = [4.25, 0.225];
       if (st.id === 'tank510') [len, rad] = [4.5, 0.25];
       if (st.id === 'tip150') [len, rad] = [2.7, 0.18];
+      // Hunter'ın 100 ve 230 galonluğu
+      if (st.id === 'tank364') [len, rad] = [3.5, 0.232];
+      if (st.id === 'tank836') [len, rad] = [4.95, 0.293];
     } else if (st.rounds) {
       [len, rad] = rocketPodSize(st.id);
     } else if (st.kind === 'rocket') {

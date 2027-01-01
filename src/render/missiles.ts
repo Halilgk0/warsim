@@ -14,7 +14,7 @@ import { linkAtmosphere, WIND, type Atmosphere } from './atmosphere';
 import { FlameJet } from './nozzle';
 import { NOISE3, noiseU } from './noiseTex';
 import { skinFlash } from './skin';
-import { AIM9, canardShaft, missileGeometry, storeMaterial } from './storeModels';
+import { canardShaft, missileGeometry, missileSize, storeMaterial } from './storeModels';
 
 /** Şeridin biçimi: füzenin motor dumanı ya da flare'in izi (decoys.ts). */
 export interface RibbonLook {
@@ -517,7 +517,8 @@ export class MissileViews {
       const pose = this.poseOf(m, time, this.poses.has(m.id) ? null : o.upOf(m.ownerId));
       _m.compose(_p, _q, _one.setScalar(sc));
       const dist = _p.distanceTo(cam.position);
-      const px = (AIM9.L * sc) / Math.max(dist * o.pxAngle, 1e-6);
+      const len = missileSize(m.def.id).L;
+      const px = (len * sc) / Math.max(dist * o.pxAngle, 1e-6);
       const b = this.bodyOf(m.def.id);
       if (px > 60) {
         b.near.setMatrixAt(b.n, _m);
@@ -525,7 +526,7 @@ export class MissileViews {
         b.n++;
       } else b.far.setMatrixAt(b.f++, _m);
       if (m.burn <= 0) continue;
-      const tail = _tail.copy(_p).addScaledVector(m.axis, (-AIM9.L / 2) * sc);
+      const tail = _tail.copy(_p).addScaledVector(m.axis, (-len / 2) * sc);
       // Duman alevin içinden değil, ucuna yakın yerden başlar
       if (o.effects) this.smoke.feed(m.id, _puff.copy(tail).addScaledVector(m.axis, -0.9 * sc), time, m.def.burn);
       const f = Math.min(1, m.t * 14) * Math.min(1, m.burn * 5 + 0.15);

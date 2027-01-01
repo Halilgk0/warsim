@@ -22,6 +22,7 @@ import type { AircraftSpec } from './aircraft/specs';
 import type { ModCategory, Era } from './tech';
 import type { ModEffects } from './mods';
 import type { NationId } from './nations';
+import { STORES } from './aircraft/stores';
 import { L } from '../i18n';
 
 type Apply = (m: ModEffects) => void;
@@ -56,6 +57,8 @@ const jetEng = (re: RegExp): Applies => (s) => s.engine.kind === 'jet' && re.tes
 const jet: Applies = (s) => s.engine.kind === 'jet';
 const fighter: Applies = (s) => s.role === 'fighter';
 const fixedGuns: Applies = (s) => s.guns.length > 0;
+/** Bu füzeyi taşıyabilen uçaklar. */
+const carries = (id: string): Applies => (s) => !!STORES[id]?.carriers?.includes(s.id);
 const and = (...f: Applies[]): Applies => (s) => f.every((g) => g(s));
 const single: Applies = (s) => !s.engine.twoStage;
 
@@ -206,9 +209,16 @@ const VARIANTS: Record<NationId, Record<string, Variant>> = {
     },
     j_swept: {
       name: L('Ok kanat araştırması (Hawker P.1052)', 'Swept-wing research (Hawker P.1052)'),
-      desc: L('1948’de uçan Hawker P.1052 ve Supermarine Type 510 ile 35° ok kanat denendi; Hunter ve Swift bu deneylerden doğdu. İngiliz ağacında ok kanatlı uçak yok: hidrolik kumandaların önkoşulu.',
-        'The Hawker P.1052 and Supermarine Type 510, flown in 1948, tried out a 35° swept wing; the Hunter and Swift grew out of them. The British tree has no swept-wing aircraft: this is the prerequisite for powered controls.'),
-      effect: L('Hidrolik kumandaların önkoşulu', 'Prerequisite for powered controls'),
+      desc: L('1948’de uçan Hawker P.1052 ve Supermarine Type 510 ile 35° ok kanat denendi: geriye yatık kanat ses hızına yaklaşırken şok dalgasını geciktirir. Hunter ve Scimitar bu deneylerden doğdu. Hidrolik kumandaların da önkoşulu.',
+        'The Hawker P.1052 and Supermarine Type 510, flown in 1948, tried out a 35° swept wing: sweeping the wing back delays the shock wave near the speed of sound. The Hunter and Scimitar grew out of them. Also the prerequisite for powered controls.'),
+      effect: L('Hunter, Scimitar, Lightning, Buccaneer', 'Hunter, Scimitar, Lightning, Buccaneer'),
+    },
+    j_radarsight: {
+      name: L('ARI 5820 mesafe radarı', 'ARI 5820 ranging radar'),
+      desc: L('Hunter’ın burnundaki küçük mesafe radarı hedefin uzaklığını ölçüp jiroskoplu nişangâha verir: pilot uzaklığı göz kararı ayarlamaz, ön nişan tam çıkar. Javelin ve Lightning’in önleme radarları da nişangâha bağlıdır.',
+        'The small ranging radar in the Hunter’s nose measures the distance to the target and feeds it to the gyro gunsight: the pilot no longer sets the range by eye and the lead comes out exact. The interception radars of the Javelin and Lightning feed the sight too.'),
+      effect: L('Radarlı İngiliz avcıları: nişan hatası −%28', 'British fighters with radar: aiming error −28%'),
+      fx: { apply: RADAR_SIGHT, applies: (s) => fighter(s) && !!s.radar },
     },
     j_eject: {
       name: L('Martin-Baker fırlatma koltuğu', 'Martin-Baker ejection seat'),
@@ -785,6 +795,87 @@ export const NATION_NODES: NationNode[] = [
     effect: L('Bombardıman uçakları: yatay bombardıman hatası −%20', 'Bombers: level-bombing error −20%'),
     fx: { apply: (m) => { m.bombsightMul *= 0.8; }, applies: (s) => s.role === 'bomber' },
   }),
+  // İngiltere'nin 1950'ler ve 60'lar jetleri (2027-01-01; en wikipedia: Ghost, Avon, ADEN, Sapphire, Spey, Firestreak, Red Top, SRAAM). SRAAM yalnız denendi
+  node({
+    id: 'uk_ghost', nation: 'uk', era: 3, cat: 'motor', time: 220, requires: ['j_centrifugal'],
+    name: L('de Havilland Ghost', 'de Havilland Ghost'),
+    desc: L('Goblin’in büyüğü: Frank Halford’un tek yüzlü santrifüj kompresörlü motoru 2,2 ton iter. 1948’de Ghost takılmış bir Vampire 18.119 metreye çıkıp irtifa rekoru kırdı; dünyanın ilk jet yolcu uçağı Comet de dört Ghost’la uçtu. Venom’un motoru.',
+      'The Goblin’s big brother: Frank Halford’s engine with a single-sided centrifugal compressor pushes with 2.2 tonnes. In 1948 a Vampire fitted with a Ghost climbed to 18,119 metres, an altitude record; the Comet, the world’s first jet airliner, flew on four Ghosts. The engine of the Venom.'),
+    effect: L('Venom FB.4', 'Venom FB.4'),
+    fx: { apply: () => {}, applies: jetEng(/Ghost/) },
+  }),
+  node({
+    id: 'uk_avon', nation: 'uk', era: 4, cat: 'motor', time: 280, requires: ['j_nene'],
+    name: L('Rolls-Royce Avon 200', 'Rolls-Royce Avon 200'),
+    desc: L('Rolls-Royce’un seri üretime giren ilk eksenel jet motoru. İlk Hunter’ların Avon’u yüksekte toplar ateşlenince duman yutup boğuluyordu; kompresörü baştan tasarlanan 200 serisi bunu çözdü ve itkiyi 4,6 tona çıkardı.',
+      'Rolls-Royce’s first axial-flow jet engine to enter production. The Avons of the first Hunters choked on gun smoke when the cannon were fired up high; the 200 series, with a completely redesigned compressor, cured that and raised thrust to 4.6 tonnes.'),
+    effect: L('Hunter F.6, Scimitar F.1', 'Hunter F.6, Scimitar F.1'),
+    fx: { apply: () => {}, applies: jetEng(/Avon 20/) },
+  }),
+  node({
+    id: 'uk_aden', nation: 'uk', era: 4, cat: 'silah', time: 260, requires: ['w_hispano'],
+    name: L('30 mm ADEN topu', '30 mm ADEN cannon'),
+    desc: L('Alman MG 213’ten yola çıkan döner yataklı top: beş fişek yatağı namlunun arkasında döner, dakikada 1.200–1.400 mermi atar. Hunter’ın dört topu mermileriyle birlikte tek pakettir; inen uçağın altından indirilir, dolusu takılır ve uçak birkaç dakikada yeniden kalkar.',
+      'A revolver cannon derived from the German MG 213: five chambers turn behind the barrel and it fires 1,200–1,400 rounds a minute. The Hunter’s four guns and their ammunition form a single pack: it is lowered out of a landed aircraft, a full one is winched in, and the Hunter is off again within minutes.'),
+    effect: L('Hunter F.6, Javelin FAW.9, Scimitar F.1, Lightning F.6', 'Hunter F.6, Javelin FAW.9, Scimitar F.1, Lightning F.6'),
+    fx: { apply: () => {}, applies: (s) => s.guns.some((g) => g.type === 'aden') },
+  }),
+  node({
+    id: 'uk_avonrb', nation: 'uk', era: 4, cat: 'motor', time: 320, requires: ['uk_avon'],
+    name: L('Avon 301R ve art yakıcı', 'Avon 301R and reheat'),
+    desc: L('Lightning’de iki Avon yan yana değil üst üste durur: gövde dar kalır, bir motor dursa da uçak yana sapmaz. Art yakıcı türbinden çıkan sıcak gaza yeniden yakıt püskürtür; motor başına itki 5,8 tondan 7,4 tona çıkar. Lightning bununla neredeyse dik tırmanır, yakıtı da birkaç dakikada biter.',
+      'In the Lightning two Avons sit one above the other, not side by side: the fuselage stays narrow and the aircraft does not swing if one engine stops. Reheat sprays fuel into the hot gas behind the turbine once more; thrust per engine rises from 5.8 to 7.4 tonnes. With it the Lightning climbs almost straight up and drains its fuel in minutes.'),
+    effect: L('Lightning F.6', 'Lightning F.6'),
+    fx: { apply: () => {}, applies: jetEng(/Avon 301/) },
+  }),
+  node({
+    id: 'uk_sapphire', nation: 'uk', era: 4, cat: 'motor', time: 300, requires: ['j_nene'],
+    name: L('Armstrong Siddeley Sapphire', 'Armstrong Siddeley Sapphire'),
+    desc: L('Metropolitan-Vickers’in ilk eksenel motorlarından gelen Sapphire ABD’de J65 adıyla da üretildi; F-84F ve A-4 onunla uçtu. Javelin FAW.9’un Sapphire 7R’sinde küçük bir art yakıcı var: ince havada motor başına itkiyi 5 tondan 5,6 tona çıkarır.',
+      'Descended from Metropolitan-Vickers’ first axial engines, the Sapphire was also built in America as the J65 and flew the F-84F and the A-4. The Sapphire 7R of the Javelin FAW.9 has a small reheat system: in thin air it raises thrust per engine from 5 to 5.6 tonnes.'),
+    effect: L('Javelin FAW.9', 'Javelin FAW.9'),
+    fx: { apply: () => {}, applies: jetEng(/Sapphire/) },
+  }),
+  node({
+    id: 'uk_spey', nation: 'uk', era: 4, cat: 'motor', time: 320, requires: ['uk_avon'],
+    name: L('Rolls-Royce Spey ve üflemeli kanat', 'Rolls-Royce Spey and blown wing'),
+    desc: L('Yolcu uçağı için tasarlanan çift akışlı motor: havanın bir bölümü yanma odasının dışından dolaşır, 5 ton itki çok daha az yakıtla gelir. Buccaneer S.2’de kompresörden alınan hava kanadın, flapların ve yatay kuyruğun üstüne üflenir; ağır uçak uçak gemisine yavaşça inebilir.',
+      'A bypass engine designed for an airliner: part of the air flows around the combustion chambers, so 5 tonnes of thrust come for much less fuel. In the Buccaneer S.2 air bled from the compressor is blown over the wing, flaps and tailplane, letting the heavy aircraft land slowly enough for a carrier.'),
+    effect: L('Buccaneer S.2', 'Buccaneer S.2'),
+    fx: { apply: () => {}, applies: jetEng(/Spey/) },
+  }),
+  node({
+    id: 'uk_firestreak', nation: 'uk', era: 4, cat: 'silah', time: 300, requires: ['j_radarsight'],
+    name: L('Firestreak', 'Firestreak'),
+    desc: L('Britanya’nın ilk ısı güdümlü füzesi (1958). Sekizgen cam burnunun ardındaki arayıcı amonyakla soğutulur ve sıcak egzozu izler: hedefin arkasından, 1–6 km’den atılır. 136 kilo gelir, başlığı Sidewinder’ınkinin beş katı ağırdır: yakınından geçmesi bile yeter.',
+      'Britain’s first heat-seeking missile (1958). Behind its faceted glass nose the seeker is cooled with ammonia and follows hot exhaust: it is fired from behind the target, from 1–6 km. It weighs 136 kg and its warhead is five times as heavy as a Sidewinder’s: even a near miss is enough.'),
+    effect: L('Firestreak: Javelin FAW.9, Lightning F.6', 'Firestreak: Javelin FAW.9, Lightning F.6'),
+    fx: { apply: () => {}, applies: carries('firestreak') },
+  }),
+  node({
+    id: 'uk_redtop', nation: 'uk', era: 4, cat: 'silah', time: 380, requires: ['uk_firestreak'],
+    name: L('Red Top', 'Red Top'),
+    desc: L('Firestreak’in ardılı (1964): yuvarlak cam burun, daha geniş kanat, daha güçlü motor ve 31 kiloluk başlık. Daha duyarlı arayıcısı hızla ısınan uçağı yandan da görür, 12 km’ye kadar uçar. Lightning gövdesinin iki yanında birer tane taşır.',
+      'The Firestreak’s successor (1964): a rounded glass nose, wider wings, a stronger motor and a 31 kg warhead. Its more sensitive seeker sees an aircraft heated by its own speed from the side as well, and it flies as far as 12 km. The Lightning carries one on each side of its fuselage.'),
+    effect: L('Red Top: Lightning F.6', 'Red Top: Lightning F.6'),
+    fx: { apply: () => {}, applies: carries('redtop') },
+  }),
+  node({
+    id: 'uk_aim9b', nation: 'uk', era: 4, cat: 'silah', time: 300, requires: ['j_radarsight'],
+    name: L('AIM-9B Sidewinder', 'AIM-9B Sidewinder'),
+    desc: L('Kraliyet Donanması kendi uçaklarına Amerikan Sidewinder’ını aldı. Arayıcısı yalnız sıcak egzozu görür: hedefin arkasından, düz uçarken ve 1–4 km’den atılır. Sert dönen hedefi ve güneşe kaçanı kaybeder. Buccaneer onu kendini korumak için taşır.',
+      'The Royal Navy bought the American Sidewinder for its own aircraft. Its seeker sees only hot exhaust: it is fired from behind the target, in steady flight, from 1–4 km. It loses targets that turn hard or run towards the sun. The Buccaneer carries it for self-defence.'),
+    effect: L('AIM-9B: Scimitar F.1, Buccaneer S.2', 'AIM-9B: Scimitar F.1, Buccaneer S.2'),
+    fx: { apply: () => {}, applies: carries('aim9b') },
+  }),
+  node({
+    id: 'uk_sraam', nation: 'uk', era: 4, cat: 'silah', time: 400, requires: ['uk_aden', 'uk_firestreak'],
+    name: L('SRAAM (deneme füzesi)', 'SRAAM (trial missile)'),
+    desc: L('Hawker Siddeley’in yakın dövüş için tasarladığı kanatsız füze. Borusundan fırlar fırlamaz egzozunu yana saptırıp döner; 250 metreden 2 km’ye dek atılır. 1977’de bir Hunter F.6’dan ve yerden sekiz deneme atışı yapıldı, füze hizmete girmedi.',
+      'A wingless missile designed by Hawker Siddeley for close combat. The moment it leaves its tube it swings its exhaust sideways and turns; it is fired from 250 metres out to 2 km. In 1977 eight trial rounds were fired from the ground and from a Hunter F.6; the missile never entered service.'),
+    effect: L('SRAAM: Hunter F.6', 'SRAAM: Hunter F.6'),
+    fx: { apply: () => {}, applies: carries('sraam') },
+  }),
   node({
     id: 'us_r3350', nation: 'us', era: 2, cat: 'motor', time: 150, requires: ['m_radial2'],
     name: L('Wright R-3350 Duplex Cyclone', 'Wright R-3350 Duplex Cyclone'),
@@ -1029,8 +1120,8 @@ export const NATION_NODES: NationNode[] = [
 
 /** Ülkede gizlenen ortak düğümler: ülkenin hiçbir uçağına yaramaz, görünen hiçbir düğümün önkoşulu değil. */
 export const NATION_HIDE: Record<NationId, readonly string[]> = {
-  // İngiliz jet avcılarında (Meteor, Vampire, Attacker) radar telemetresi yoktu (Hunter'la geldi)
-  uk: ['m_turbo', 'j_axial', 'a_diveflap', 'w_30mm', 'j_37mm', 'j_tiptank', 'j_radarsight'],
+  // 30 mm'lik top kendi düğümünde (uk_aden), eksenel motor uk_avon'da
+  uk: ['m_turbo', 'j_axial', 'a_diveflap', 'w_30mm', 'j_37mm', 'j_tiptank'],
   us: ['w_30mm', 'j_37mm'],
   // Luftwaffe pilotlarında G elbisesi yoktu
   de: ['m_turbo', 'rockets', 'n_rocketsight', 'j_37mm', 'j_tiptank', 'p_gsuit'],

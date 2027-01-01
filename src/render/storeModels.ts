@@ -683,6 +683,11 @@ const STAR_TANKS = new Set(['tip500', 'tank575']);
 /** MiG-19'un 760 litresi, F-100 ve F-84F'nin 275 galonu: silindire yakın uzun gövde, sivrilen iki uç. */
 const LONG_TANK: Prof = [[0, 0], [0.008, 0.16], [0.03, 0.36], [0.075, 0.6], [0.13, 0.79], [0.2, 0.92], [0.28, 0.985], [0.34, 1], [0.6, 1], [0.68, 0.965], [0.77, 0.85], [0.86, 0.64], [0.93, 0.4], [0.98, 0.17], [1, 0.05], [1, 0]];
 
+/** Hunter'ın tankları: sırtı koyu deniz grisi, altı krem. */
+const UK_TANKS = new Set(['tank364', 'tank836']);
+const UK_TANK_TOP: Look = { color: 0x7c8082, shine: 0.6, k: 2 };
+const UK_TANK_LOW: Look = { color: 0xc6c3b5, shine: 0.6, k: 2 };
+
 export interface StoreColors {
   /** Uçağın alt rengi (askı, tank, gondol). */
   under: number;
@@ -705,7 +710,7 @@ function tankShape(id: string, slipper = false): { prof: Prof; sx: number; sy: n
   if (slipper) return { prof: TANK, sx: 1.4, sy: 0.5 };
   if (id === 'tank850') return { prof: TANK, sx: 1.3, sy: 0.62 };
   if (id === 'tank450') return { prof: JET_TANK, sx: 1, sy: 1 };
-  if (id === 'tank590' || id === 'tank890' || id === 'tank400' || id === 'tank510') return { prof: LONG_TANK, sx: 1, sy: 1 };
+  if (id === 'tank590' || id === 'tank890' || id === 'tank400' || id === 'tank510' || UK_TANKS.has(id)) return { prof: LONG_TANK, sx: 1, sy: 1 };
   if (id === 'tip550' || id === 'tip150') return { prof: TIP_TANK, sx: 1, sy: 1 };
   if (STAR_TANKS.has(id)) return { prof: STAR_TANK, sx: 1, sy: 1 };
   return { prof: TANK, sx: 1, sy: 1 };
@@ -727,7 +732,8 @@ function tank(t: Tris, st: StoreDef, L: number, R: number, q: number, col: Store
   const { prof: p0, sx, sy } = tankShape(st.id, slipper);
   const cy = (1 - sy) * R;
   const metal = col.metalTanks;
-  const paint: Look = metal ? { color: 0xb3b7bb, shine: 1.5, k: 2 } : { color: col.under, shine: 0.6, k: 2 };
+  const two = UK_TANKS.has(st.id);
+  const paint: Look = two ? UK_TANK_TOP : metal ? { color: 0xb3b7bb, shine: 1.5, k: 2 } : { color: col.under, shine: 0.6, k: 2 };
   const seam: Look = metal ? { color: 0x83878c, shine: 1.2 } : { color: darker(col.under, 0.82), shine: 0.5 };
   const seg = q === 1 ? 28 : q === 0 ? 8 : 6;
   let prof = scaleProf(p0, L, R);
@@ -735,7 +741,7 @@ function tank(t: Tris, st: StoreDef, L: number, R: number, q: number, col: Store
   // Sac halkaların ekleri (perçinli; gölgelendirici çizer): aralarının ortasından bölünür, her parça kendi ekine en yakın
   t.seams = [0.085, 0.27, 0.46, 0.65, 0.85].map((f) => L / 2 - f * L);
   if (q === 1) prof = cut(prof, t.seams.slice(1).map((z, i) => (z + t.seams[i]) / 2));
-  revolve(t, prof, { seg, sx, sy, cy, sharp: [prof.length - 2], look: paint });
+  revolve(t, prof, { seg, sx, sy, cy, sharp: [prof.length - 2], look: two ? (_z, a) => (Math.cos(a) > -0.18 ? UK_TANK_TOP : UK_TANK_LOW) : paint });
   if (q === 2) return;
   const rAt = (z: number) => profR(prof, z);
   if (q === 1) {
@@ -808,6 +814,12 @@ function tank(t: Tris, st: StoreDef, L: number, R: number, q: number, col: Store
       ring(0.57, 0.035, 0x9c2f27);
       ring(0.47, 0.012, YELLOW);
     }
+  }
+  // Hunter'ın 230 galonluğu: kuyrukta geriye yatık, uçları aşağı sarkan iki kanatçık; altta iki küçük kutu (fotoğraftan)
+  if (st.id === 'tank836') {
+    const zt = (f: number) => L / 2 - f * L;
+    for (const s of [1, -1]) plate(t, [[0.03, zt(0.995)], [R * 1.6, zt(1.07)], [R * 1.6, zt(1.04)], [0.05, zt(0.9)]], V(0, cy, 0), V(s * 0.956, -0.292, 0), V(0, 0, 1), 0.014, UK_TANK_TOP);
+    if (q === 1) for (const f of [0.38, 0.55]) tube(t, V(0, cy - R * 0.97, zt(f)), V(0, cy - R * 1.13, zt(f)), 0.075, 0.07, 4, UK_TANK_LOW);
   }
   // MiG-21'in PTB-490'ı: kuyrukta X düzeninde dört kanatçık
   if (st.id === 'tank400') fins(t, R * 1.6, -L / 2 + L * 0.17, -L / 2 + L * 0.015, L * 0.07, 0.01, paint, q);
@@ -901,6 +913,12 @@ const ROCKET_PODS: Record<string, RocketPodDef> = {
     L: 1.5, R: 0.197, tube: 0.0355, rings: [[0, 1], [0.077, 6], [0.152, 12]],
     prof: [[0, 0], [0, 0.186], [0.014, 0.197], [1.12, 0.197], [1.32, 0.158], [1.5, 0.098], [1.5, 0.08], [1.36, 0.07], [1.36, 0]],
     look: { color: 0xb4b7b0, shine: 0.6, k: 2 }, seams: [0.09, 0.56, 1.06], text: 'MATRA 116M  19 × 68 MM',
+  },
+  // Matra 155: on sekiz boru (6 + 12), önü hafif konik (Hunter, Buccaneer)
+  matra155: {
+    L: 1.88, R: 0.19, tube: 0.0355, rings: [[0.073, 6], [0.147, 12]],
+    prof: [[0, 0], [0, 0.178], [0.016, 0.19], [1.42, 0.19], [1.68, 0.15], [1.88, 0.1], [1.88, 0.082], [1.72, 0.07], [1.72, 0]],
+    look: { color: 0xa9ada7, shine: 0.6, k: 2 }, seams: [0.1, 0.7, 1.36], text: 'MATRA 155  18 × 68 MM',
   },
   // 5 + 11 boru
   ub16: {
@@ -1235,8 +1253,112 @@ const MISSILE_SHAPES: Record<string, MissileShape> = {
   },
 };
 
+/**
+ * İngiliz füzeleri (2027-01-01; kullanıcının görsellerinden ölçüldü): gövdesi Sidewinder'a benzemeyen türler. s, burundan geriye metre; ortası başlangıç
+ * noktasında. Firestreak: sekiz yüzlü kalem uçlu cam burun, iki koyu cam bilezik, beyaz gövde. Red Top: yarım küre cam, geniş zeytin kanatlar.
+ * SRAAM: kanatsız; atılana dek tüpünde durur (tüp askının parçası: tubeRack), kuyruktaki küçük yüzeyleri tüpten çıkınca açılır.
+ */
+interface UkMissile { L: number; R: number; shaft: number; fin: [number, number][]; finLook: Look }
+const UKM = {
+  white: { color: 0xe2e2dc, shine: 0.75 }, dark: { color: 0x232424, shine: 1.6 }, collar: { color: 0x30312f, shine: 0.7 }, pane: { color: 0xb4b9b3, shine: 2.6 }, rib: { color: 0xe9e8e0, shine: 0.6 },
+  grey: { color: 0xc3c7c2, shine: 0.85 }, olive: { color: 0x74775f, shine: 0.45 }, sooty: { color: 0x565848, shine: 0.5 }, band: { color: 0x7d8068, shine: 0.5 }, strake: { color: 0xd3d3cb, shine: 1.1 },
+  tube: { color: 0xa6a7a3, shine: 1.7, k: 2 }, seam: { color: 0x7f817c, shine: 0.6 },
+} as const;
+const UK_MISSILES: Record<string, UkMissile> = {
+  firestreak: { L: 3.19, R: 0.1115, shaft: 2.82, fin: [[0.1, 2.77], [0.27, 2.755], [0.27, 2.88], [0.1, 2.86]], finLook: UKM.white },
+  redtop: { L: 3.32, R: 0.115, shaft: 3.11, fin: [[0.105, 2.99], [0.305, 3.17], [0.305, 3.2], [0.105, 3.18]], finLook: UKM.olive },
+  sraam: { L: 2.75, R: 0.082, shaft: 2.66, fin: [[0.078, 2.58], [0.16, 2.64], [0.16, 2.72], [0.078, 2.72]], finLook: UKM.grey },
+};
+/** Türün boyu ve yarıçapı (askının, alevin ve dumanın yeri). */
+export const missileSize = (id: string): { L: number; R: number } => UK_MISSILES[id] ?? AIM9;
+
+function ukMissile(t: Tris, id: string, d: UkMissile, q: number, part: 'all' | 'body' | 'canard'): void {
+  const { L, R } = d;
+  const z = (s: number) => L / 2 - s;
+  const W = V(0, 0, 1);
+  if (part === 'canard') {
+    plate(t, d.fin.map(([r, s]): [number, number] => [r, d.shaft - s]), V(0, 0, 0), V(0, 1, 0), W, id === 'sraam' ? 0.005 : 0.012, d.finLook);
+    return;
+  }
+  const seg = q === 1 ? 24 : q === 0 ? 10 : 6;
+  const cyl = (a: number, b: number, l: Look, r = R) => revolve(t, [[z(a), r], [z(b), r]], { seg, look: l });
+  const tail = (pts: [number, number][], bore: number, l: Look) => {
+    const e = pts[pts.length - 1];
+    revolve(t, pts.map(([s, r]): [number, number] => [z(s), r]), { seg, look: l });
+    if (q === 2) revolve(t, [[z(e[0]), e[1]], [z(e[0]), 0]], { seg, sharp: [0], look: NOZZLE });
+    else revolve(t, [[z(e[0]), e[1]], [z(e[0]), bore], [z(e[0] - 0.12), bore * 0.72], [z(e[0] - 0.12), 0]], { seg, sharp: [0, 1, 2], look: NOZZLE });
+  };
+  const four = (f: (U: THREE.Vector3, n: THREE.Vector3) => void) => {
+    for (let k = 0; k < (q === 2 ? 2 : 4); k++) {
+      const a = Math.PI / 4 + (k * Math.PI) / 2;
+      const U = V(Math.sin(a), Math.cos(a), 0);
+      f(U, V(0, 0, 0).crossVectors(U, W).normalize());
+    }
+  };
+  /** Uzakta karşılıklı iki kanat tek levha. */
+  const blade = (U: THREE.Vector3, p: [number, number][], th: number, l: Look) => {
+    if (q === 2) plate(t, [...p.map(([r, s]): [number, number] => [r, z(s)]), ...p.slice().reverse().map(([r, s]): [number, number] => [-r, z(s)])], V(0, 0, 0), U, W, 0, l);
+    else plate(t, p.map(([r, s]): [number, number] => [r, z(s)]), V(0, 0, 0), U, W, th, l);
+  };
+  if (id === 'firestreak') {
+    // Kalem uç: sekiz düz cam, aralarında beyaz kaburgalar; ucunda küçük sarı başlık
+    const n = q === 2 ? 4 : 8;
+    const at = (k: number, s: number, r: number) => V(Math.sin(((k + 0.5) / n) * 2 * Math.PI) * r, Math.cos(((k + 0.5) / n) * 2 * Math.PI) * r, z(s));
+    for (let k = 0; k < n; k++) {
+      const [a, b, c] = [at(k, 0.3, 0.104), at(k + 1, 0.3, 0.104), V(0, 0, z(0.006))];
+      const nn = V(0, 0, 0).crossVectors(b.clone().sub(a), c.clone().sub(a)).normalize();
+      if (nn.dot(a) < 0) nn.negate();
+      t.tri(a, b, c, nn, nn, nn, UKM.pane);
+      if (q === 1) tube(t, at(k, 0.3, 0.1045), at(k, 0.02, 0.007), 0.0032, 0.0022, 4, UKM.rib);
+    }
+    if (q === 1) tube(t, V(0, 0, z(0.022)), V(0, 0, z(-0.004)), 0.008, 0.004, 8, { color: 0xc49a2e, shine: 0.7 });
+    revolve(t, [[z(0.3), 0.104], [z(0.3), 0.1105], [z(0.33), R]], { seg, sharp: [0, 1], look: UKM.collar });
+    const ends = [0.33, 0.455, 0.515, 0.915, 0.97, 2.9];
+    for (let i = 0; i < 5; i++) cyl(ends[i], ends[i + 1], i % 2 ? UKM.dark : UKM.white);
+    tail([[2.9, R], [3.04, R * 0.985], [3.13, R * 0.94], [3.19, R * 0.84]], 0.062, UKM.white);
+    if (q === 1) for (const s of [1.22, 1.58, 2.34, 2.72]) cyl(s, s + 0.008, UKM.seam, R + 0.0006);
+    four((U) => blade(U, [[0.1, 1.595], [0.375, 1.834], [0.375, 2.264], [0.1, 2.22]], 0.017, UKM.white));
+    if (q !== 2) four((U, n2) => {
+      if (part === 'all') blade(U, d.fin, 0.012, UKM.white);
+      // Kanat kökünün iki yanında bağlantı köşebendi
+      if (q === 1) for (const e of [-1, 1]) plate(t, [[-0.011, z(2.3)], [0.011, z(2.3)], [0.011, z(1.52)], [-0.011, z(1.52)]], U.clone().multiplyScalar(R + 0.001).addScaledVector(n2, e * 0.018), n2, W, 0.006, UKM.white);
+    });
+    // Yanlarda kablo oluğu
+    if (q === 1) for (const e of [-1, 1]) box(t, e * (R + 0.002), 0, z(2.0), 0.014, 0.03, 1.5, UKM.white);
+    return;
+  }
+  if (id === 'redtop') {
+    revolve(t, ([[0, 0], [0.005, 0.03], [0.018, 0.058], [0.04, 0.082], [0.07, 0.1]] as [number, number][]).filter((_, i) => q === 1 || i % 2 === 0).map(([s, r]): [number, number] => [z(s), r]), { seg: q === 1 ? 20 : 8, look: MISSILE.clear });
+    revolve(t, [[z(0.07), 0.1], [z(0.07), 0.108], [z(0.1), R]], { seg, sharp: [0, 1], look: STEEL });
+    for (const [a, b, l] of [[0.1, 0.88, UKM.grey], [0.88, 0.94, UKM.band], [0.94, 2.95, UKM.grey], [2.95, 3.01, UKM.band], [3.01, 3.1, UKM.white]] as const) cyl(a, b, l);
+    tail([[3.1, R], [3.2, R * 0.97], [3.32, R * 0.86]], 0.07, UKM.sooty);
+    if (q === 1) for (const s of [0.215, 1.01, 1.41, 2.62]) cyl(s, s + 0.008, UKM.seam, R + 0.0006);
+    four((U, n2) => {
+      blade(U, [[0.1, 1.79], [0.455, 1.915], [0.455, 2.18], [0.235, 2.49], [0.1, 2.49]], 0.014, UKM.olive);
+      if (q === 2) return;
+      if (part === 'all') blade(U, d.fin, 0.01, UKM.olive);
+      // Kanat kökünü saran, öne doğru incelen parlak kaporta
+      for (const e of q === 1 ? [-1, 1] : []) plate(t, [[-0.012, z(2.5)], [0.012, z(2.5)], [0.012, z(1.72)], [0, z(1.46)], [-0.012, z(1.72)]], U.clone().multiplyScalar(R + 0.002).addScaledVector(n2, e * 0.014), n2, W, 0.01, UKM.strake);
+    });
+    if (q !== 1) return;
+    // İki yanda boydan boya kablo oluğu, altında ve üstünde zeytin uyarı levhaları
+    for (const e of [-1, 1]) {
+      box(t, e * (R + 0.003), 0, z(1.7), 0.014, 0.028, 1.94, UKM.strake);
+      for (const s of [0.52, 1.24, 2.74]) for (const a of [0.9, 2.24]) plate(t, [[-0.011, -0.1], [0.011, -0.1], [0.011, 0.1], [-0.011, 0.1]], V(e * Math.sin(a) * (R + 0.0005), Math.cos(a) * (R + 0.0005), z(s)), V(Math.cos(a), -e * Math.sin(a), 0), W, 0.001, UKM.band);
+    }
+    return;
+  }
+  // SRAAM: cam kubbe, düz silindir
+  revolve(t, ([[0, 0], [0.006, 0.026], [0.02, 0.048], [0.042, 0.065], [0.075, 0.076]] as [number, number][]).filter((_, i) => q === 1 || i % 2 === 0).map(([s, r]): [number, number] => [z(s), r]), { seg: q === 1 ? 20 : 8, look: MISSILE.clear });
+  revolve(t, [[z(0.075), 0.076], [z(0.1), R]], { seg, sharp: [0], look: STEEL });
+  for (const [a, b, l] of [[0.1, 0.62, UKM.grey], [0.62, 0.66, UKM.band], [0.66, 2.62, UKM.white]] as const) cyl(a, b, l);
+  tail([[2.62, R], [2.75, R * 0.9]], 0.055, STEEL);
+}
+
 /** part: 'body' kanatçıksız gövde; 'canard' tek kanatçık, mili başlangıç noktasında, açıklığı +y'de (uçuşta ayrı döner). */
 function missile(t: Tris, id: string, q: number, part: 'all' | 'body' | 'canard' = 'all'): void {
+  const uk = UK_MISSILES[id];
+  if (uk) return ukMissile(t, id, uk, q, part);
   const { L, R } = AIM9;
   const f = MISSILE_SHAPES[id] ?? MISSILE_SHAPES.aim9b;
   const z = (s: number) => L / 2 - s;
@@ -1397,6 +1519,8 @@ export interface MissileMount {
   surface: (a: number, z: number) => number | null;
   /** Ters Y çift rayın kollara ayrıldığı yer (|x|, y). */
   fork?: readonly [number, number];
+  /** Füzenin türü (MissileDef.id): İngiliz füzelerinin kendi askıları var. */
+  id?: string;
 }
 
 /**
@@ -1481,7 +1605,94 @@ function forkRack(t: Tris, m: MissileMount, fork: readonly [number, number], col
   }
 }
 
+/**
+ * SRAAM'in ikili fırlatıcısı (Hunter'ın iç askısı): iki parlak sac tüp yan yana, aralarında beyaz ara kiriş ve önü yuvarlak kaporta. Tüpler askıda kalır,
+ * füze atılınca ağzı koyu boşluk görünür.
+ */
+function tubeRack(t: Tris, m: MissileMount, col: StoreColors, q: number): void {
+  const { L } = UK_MISSILES.sraam;
+  const Rt = 0.089;
+  const white: Look = { color: 0xdfe0db, shine: 0.6 };
+  const paint: Look = { color: darker(col.under, 0.97), shine: 0.6, k: 3 };
+  const seg = q === 1 ? 24 : q === 0 ? 9 : 6;
+  for (const s of m.at) {
+    const z = (v: number) => s.p.z + L / 2 - v;
+    t.place(new THREE.Matrix4().makeTranslation(s.p.x, s.p.y, 0));
+    if (q === 2) revolve(t, [[z(0.09), 0], [z(0.09), Rt], [z(2.75), Rt], [z(2.75), 0]], { seg, sharp: [1, 2], look: UKM.tube });
+    else {
+      revolve(t, [[z(0.085), Rt], [z(0.2), Rt]], { seg, look: white });
+      revolve(t, [[z(0.2), Rt], [z(1.5), Rt], [z(2.64), Rt], [z(2.75), Rt * 0.9]], { seg, look: UKM.tube });
+      // Ön ve arka ağzın içi
+      revolve(t, [[z(0.9), 0], [z(0.9), Rt * 0.94], [z(0.085), Rt * 0.94], [z(0.085), Rt]], { seg, sharp: [1, 2], look: (zz) => (zz > z(0.09) ? white : NOZZLE) });
+      revolve(t, [[z(2.75), Rt * 0.9], [z(2.75), Rt * 0.82], [z(2.62), Rt * 0.78], [z(2.62), 0]], { seg, sharp: [0, 1, 2], look: NOZZLE });
+    }
+    if (q === 1) for (const [a, b] of [[0.565, 0.6], [1.83, 1.87]]) revolve(t, [[z(a), Rt], [z(a + 0.004), Rt + 0.007], [z(b - 0.004), Rt + 0.007], [z(b), Rt]], { seg, look: STEEL });
+    t.place(null);
+  }
+  for (const sg of [-1, 1]) {
+    const side = m.at.filter((s) => Math.sign(s.p.x) === sg);
+    if (!side.length) continue;
+    // Tek tüp kaldıysa da kiriş askının ortasında
+    const xm = side.length > 1 ? (side[0].p.x + side[1].p.x) / 2 : side[0].p.x;
+    const { y, z: zc } = side[0].p;
+    const z = (v: number) => zc + L / 2 - v;
+    t.place(new THREE.Matrix4().makeTranslation(xm, y, 0));
+    const lo: [number, number][] = [[-0.075, 0.0], [0.075, 0.0], [0.1, 0.1], [-0.1, 0.1]];
+    const mid: [number, number][] = [[-0.085, 0.09], [0.085, 0.09], [0.075, 0.18], [0.055, 0.195], [-0.055, 0.195], [-0.075, 0.18]];
+    const top: [number, number][] = [[-0.08, 0.09], [0.08, 0.09], [0.08, 0.2], [0.055, 0.25], [-0.055, 0.25], [-0.08, 0.2]];
+    beam(t, lo, z(1.86), z(0.3), white, [0.3, 0.3], [0.8, 0.08]);
+    if (q !== 2) beam(t, mid, z(1.84), z(0.9), white, [1, 0.02], [0.8, 0.05]);
+    beam(t, top, z(1.06), z(0.54), white, [0.72, 0.07], [0.4, 0.16]);
+    if (q === 1) {
+      tube(t, V(0, 0.19, z(0.55)), V(0, 0.19, z(0.5)), 0.036, 0.036, 14, white);
+      tube(t, V(0, 0.19, z(0.5)), V(0, 0.19, z(0.498)), 0.026, 0.026, 12, NOZZLE);
+      for (const s of [1.12, 1.47]) box(t, 0, 0.15, z(s), 0.19, 0.055, 0.1, white);
+    }
+    t.place(null);
+    const c = 0.95;
+    const zp = z(1.32);
+    let up = -Infinity;
+    for (const dz of [c * 0.42, 0, -c * 0.42]) up = Math.max(up, m.surface(Math.abs(xm), zp + dz) ?? -Infinity);
+    if (!Number.isFinite(up)) up = y + 0.5;
+    t.place(new THREE.Matrix4().makeTranslation(xm, 0, 0));
+    if (q === 2) box(t, 0, (y + 0.17 + up) / 2, zp, 0.08, up - y - 0.1, c, paint);
+    else prism(t, airfoil(c, 0.085, q, zp), y + 0.17, up + 0.05, paint);
+    t.place(null);
+  }
+}
+
+/**
+ * Firestreak ve Red Top'un askısı: füzenin sırtını tutan, iki ucu yuvarlak beyaz kızak ve ondan kanada (Javelin: aşağı ve öne uzanan geniş ok askı) ya da
+ * gövdenin yanına (Lightning: yatay kol) giden yassı gövde.
+ */
+function shoeRack(t: Tris, m: MissileMount, col: StoreColors, q: number): void {
+  const { L, R } = missileSize(m.id!);
+  const paint: Look = { color: darker(col.under, 0.97), shine: col.metalTanks ? 1.1 : 0.6, k: 3 };
+  const red = m.id === 'redtop';
+  for (const s of m.at) {
+    const z = (v: number) => s.p.z + L / 2 - v;
+    const [a, b] = red ? [1.25, 2.45] : [0.97, 2.64];
+    t.place(new THREE.Matrix4().makeRotationZ(-Math.atan2(s.up.x, s.up.y)).setPosition(s.p.x, s.p.y, 0));
+    const sec: [number, number][] = [[-0.05, R - 0.02], [0.05, R - 0.02], [0.05, R + 0.03], [0.03, R + 0.06], [-0.03, R + 0.06], [-0.05, R + 0.03]];
+    if (q === 2) box(t, 0, R + 0.02, z((a + b) / 2), 0.09, 0.08, b - a, paint);
+    else beam(t, sec, z(b), z(a), paint, [0.4, 0.16], [0.5, 0.2]);
+    t.place(null);
+    const foot = s.p.clone().addScaledVector(s.up, R + 0.045).setZ(0);
+    if (red) {
+      // Gövdeye uzanan kısa yatay kol
+      const xs = m.surface(s.p.y, s.p.z) ?? Math.abs(s.p.x) - 0.35;
+      vane(t, V(Math.sign(s.p.x) * (xs - 0.05), s.p.y, 0), foot, [z(2.6), z(1.1)], [z(2.35), z(1.3)], 0.07, paint, q);
+      continue;
+    }
+    // Kanadın altından öne ve aşağı inen ok biçimli askı; üstü kanadın alt yüzünü izler
+    const under = (zz: number) => (m.surface(Math.abs(s.p.x), zz) ?? s.p.y + 0.75) + 0.04;
+    vane(t, V(s.p.x, 0, 0), foot, [z(2.95), z(1.78)], [z(2.45), z(1.2)], 0.085, paint, q, under);
+  }
+}
+
 function missileRack(t: Tris, m: MissileMount, col: StoreColors, q: number): void {
+  if (m.id === 'sraam') return tubeRack(t, m, col, q);
+  if (m.id === 'firestreak' || m.id === 'redtop') return shoeRack(t, m, col, q);
   const paint: Look = { color: darker(col.under, 0.97), shine: 0.6, k: 3 };
   const { L, R } = AIM9;
   const z0 = L / 2 - 2.74;
@@ -1605,7 +1816,7 @@ export const rocketSize = (id: string): [number, number] => [rocketDef(id).L, ro
 
 const missileGeos = new Map<string, THREE.BufferGeometry>();
 /** Kumanda kanatçığının mili: eksende yeri (z). */
-export const canardShaft = (id: string) => AIM9.L / 2 - (MISSILE_SHAPES[id] ?? MISSILE_SHAPES.aim9b).shaft;
+export const canardShaft = (id: string) => missileSize(id).L / 2 - (UK_MISSILES[id] ?? MISSILE_SHAPES[id] ?? MISSILE_SHAPES.aim9b).shaft;
 /** Türün ortak geometrisi (id: MissileDef.id; q: 1 yakın, 0 Düşük, 2 uzak): askıda ve uçuşta aynı model; uçuşta yakında kanatçıklar ayrı. */
 export function missileGeometry(id: string, q: number, part: 'all' | 'body' | 'canard' = 'all'): THREE.BufferGeometry {
   const key = `${id}|${q}|${part}`;

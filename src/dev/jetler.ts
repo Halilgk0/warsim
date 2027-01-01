@@ -48,6 +48,7 @@ export async function startJets(game: Game): Promise<void> {
     // Almanya'nın füze düğümü ABD'nin ağacında yok: Sabre Mk.6 burada da füzeli denensin
     w.teams[0].research.done.add('de_aim9b');
     w.teams[0].research.done.add('su_r3s');
+    for (const id of ['uk_aim9b', 'uk_firestreak', 'uk_redtop', 'uk_sraam']) w.teams[0].research.done.add(id);
     for (const id of JETS) for (let i = 0; i < 3; i++) ab.addAirframe(newAirframe(id, i));
   });
   /** Üste bu türden en az n hazır uçak olsun: hangar doluysa öbür türlerden biri çıkar. */

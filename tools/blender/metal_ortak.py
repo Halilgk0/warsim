@@ -9,6 +9,7 @@
 #   MO['tup'] (isteğe bağlı): kanattaki motor kaportaları, bir yandakiler [dict(kes=[z, yarı en, üst, alt], cx=[z, |x|], bol=(z…))]; öbek numarası 22.
 #     Yüzleri MD (dış yan), MC (gövdeye bakan yan), MY (ikisi), MT (sırt, |x|), MB (karın, |x|), MG (bütün çevre)
 #   MO['ekyuz'](m, X, Y, Z, NX, NY, NZ, P, Yuz) (isteğe bağlı): uçağın kendi ek yüzleri {ad: Yuz}
+#   MO['boya_parlak'] (isteğe bağlı): boyanın parlaklığı (yoksa 0,38; bkz. boya_ortak.py)
 
 def mo_kes(q, i):
     # Kesit tablosunun i. sütunu
@@ -1110,7 +1111,7 @@ if ADIM == 'son':
         g1 = np.where(cit | kapak | vent, 0.50 + 0.14 * b1 + 0.10 * b2, g1)
         g1 = g1 * (1 - 0.40 * KIR1)
         b0_ = np.clip(BOY, 0, 1)
-        g1 = g1 * (1 - b0_) + (0.38 + 0.12 * b1 + 0.10 * (n_or - 0.5)) * (1 - 0.3 * KIR1) * b0_
+        g1 = g1 * (1 - b0_) + (MO.get('boya_parlak', 0.38) + 0.12 * b1 + 0.10 * (n_or - 0.5)) * (1 - 0.3 * KIR1) * b0_
         g1 = np.where(ic_h & (Z < 0) | ARALIK, 0.12, g1)
         g1 = g1 * (1 - 0.30 * np.clip(halo * 1.6, 0, 1) * lek) * (1 - 0.30 * np.clip(cv * 1.4, 0, 1))
         g1 = np.maximum(g1, SURTUK)
