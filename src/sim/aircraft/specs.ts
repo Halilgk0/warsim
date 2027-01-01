@@ -1802,7 +1802,7 @@ const DEFS: AircraftDef[] = [
     // Hispano Mk V, top başına 150 mermi. Kanat ucu tankları (2 × 75 galon) hep takılı: yakıtı içte sayılır (toplam ~1.500 kg, dolu ağırlıktan tahmin).
     id: 'venomfb4', name: 'de Havilland Venom FB.4', abbr: 'Venom FB.4', origin: 'Birleşik Krallık', year: 1954,
     generation: 'J1', role: 'fighter', model: 'venom',
-    description: 'Vampire’ın güçlü kardeşi: aynı çift kirişli biçim, yarısından çok daha güçlü motor ve daha ince kanat. Hafif olduğu için hızla tırmanır, dar döner; dört 20 mm topu var, kanat altında sekiz roket ya da iki 1000 lb bomba taşır. Kanadı düz olduğundan ok kanatlı rakiplerine hızda yetişemez.',
+    description: 'Vampire’ın güçlü kardeşi: aynı çift kirişli biçim, yarı yarıya daha güçlü motor ve daha ince kanat. Hafif olduğu için hızla tırmanır, dar döner; dört 20 mm topu var, kanat altında sekiz roket ya da iki 1000 lb bomba taşır. Kanadı düz olduğundan ok kanatlı rakiplerine hızda yetişemez.',
     hp: 160, armor: 0.1, crew: 1, engine: jet('de Havilland Ghost 103', 21.6, { spool: 6, tsfc: 0.108 }),
     massEmpty: 4450, fuelKg: 1500, wingArea: 25.9, span: 12.7, clMax: 1.3, oswald: 0.8, mcrit: 0.78, mdd: 0.855, cdWave: 0.085, machTuck: 0.35, vneKmh: 1080, nMax: 7.5,
     roll: [120, 450, 620], tactic: 'turn', tailDragger: false, rearView: 0.5, gOnset: 7.5, airBrake: 0.03,
