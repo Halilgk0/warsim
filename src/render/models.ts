@@ -37758,10 +37758,7 @@ function lightningGear(gh: number): Geo[] {
     notePoint(top, 'leg');
     const c = m(WX, AY, WZ);
     const KY = -1.27 - g2 * 0.4;
-    // Destek boyanınca da destek kalsın: toplanırken kanattaki ucundan bacağa yeniden uzanır
-    const prop = stayRod(m(LX + 0.03, -0.56, lz(-0.56) - 0.02), m(2.42, lowW(2.42, -1.2) + 0.02, -1.2), 0.028, D ? 10 : 5, null);
-    const brace = hunTint(prop, TUBE, 0.6);
-    brace.userData.stay = prop.userData.stay;
+    const brace = hunTint(stayRod(m(LX + 0.03, -0.56, lz(-0.56) - 0.02), m(2.42, lowW(2.42, -1.2) + 0.02, -1.2), 0.028, D ? 10 : 5, null), TUBE, 0.6);
     const parts: Geo[] = [
       metal(pipe(m(LX, KY, lz(KY)), top, 0.05, 18, 0.055), TUBE, 0.6), metal(pipe(m(LX, -0.55, lz(-0.55)), m(LX, -0.22, lz(-0.22)), 0.07, 20, 0.083), TUBE, 0.6),
       metal(pipe(m(LX, KY - 0.02, lz(KY - 0.02)), m(LX, KY + 0.07, lz(KY + 0.07)), 0.062, 18), CAST, 0.6),
@@ -39319,7 +39316,7 @@ function radFace(disc: Geo, back = 0, depth = 0.06): Geo {
   return tag(out, 'dark');
 }
 
-/** Köşe renkli (boyalı) parça: renk konuma göre, parlaklık sabit (detailGeo korur; indekssiz, uv'siz). */
+/** Köşe renkli (boyalı) parça: renk konuma göre, parlaklık sabit (detailGeo korur; indekssiz, uv'siz). Destek çubuğu (stayRod) destek kalır. */
 function painted(g: Geo, colorOf: (p: THREE.Vector3) => number, shine: number): Geo {
   const n = g.index ? g.toNonIndexed() : g;
   if (n.getAttribute('uv')) n.deleteAttribute('uv');
@@ -39335,6 +39332,7 @@ function painted(g: Geo, colorOf: (p: THREE.Vector3) => number, shine: number): 
   n.setAttribute('color', new THREE.BufferAttribute(col, 3));
   n.setAttribute('shine', new THREE.BufferAttribute(new Float32Array(pa.count).fill(shine), 1));
   n.userData.painted = true;
+  if (g.userData.stay) n.userData.stay = g.userData.stay;
   return n;
 }
 
