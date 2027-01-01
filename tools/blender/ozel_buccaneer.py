@@ -416,18 +416,18 @@ if ADIM == 'son':
         w_9 = gen * np.clip((n1_ - es) / 0.14, 0, 1) * (0.35 + 1.3 * n2_)
         bas_i(i, np.clip((w_9 / 2 - np.abs(d_9)) / 0.006 + 0.5, 0, 1) * (w_9 > 0.005) * guc * (1 - 0.95 * ARMA[i]), lin(0xC0BDB3)[None] * (1 + 0.3 * (n_in[i] - 0.5))[:, None])
 
-    def pul_(yuz, sk, gen=0.030, es=0.40, guc=0.85):
+    def pul_(yuz, sk, gen=0.030, es=0.40, guc=0.56):
         for ad_ in yuz_(yuz):
             j, sd, _, _ = F[ad_].sekil(sk)
             pul_i(F[ad_].i[j], sd + 0.003, gen, es, guc)
 
-    def pulc_(yuz, pts, gen=0.030, es=0.50, guc=0.85):
+    def pulc_(yuz, pts, gen=0.030, es=0.50, guc=0.56):
         for ad_ in yuz_(yuz):
             for p0_, p1_ in zip(pts[:-1], pts[1:]):
                 j, d, _, m = F[ad_].dogru(p0_, p1_, pay=gen + 0.03)
                 pul_i(F[ad_].i[j[m]], d[m], gen, es, guc)
 
-    def kose_(yuz, pts, r=0.05, guc=0.88):
+    def kose_(yuz, pts, r=0.05, guc=0.58):
         for ad_ in yuz_(yuz):
             for z_, v_ in pts:
                 j = F[ad_].sec(z_ - 2 * r, z_ + 2 * r, v_ - 2 * r, v_ + 2 * r)
@@ -449,8 +449,8 @@ if ADIM == 'son':
     pulc_('W', [(0.95, 1.98), (-1.93, 1.98)], 0.030, 0.50)
     pulc_('W', [(-2.2, 6.43), (-4.44, 6.43)], 0.028, 0.50)
     pulc_('W', [(z_, x_) for x_, z_ in BU_SER[1:]], 0.026, 0.56)
-    for z_ in (2.84, -1.752, -3.278):
-        pulc_('MT', [(z_, 0.72), (z_, 1.62)], 0.030, 0.50)
+    for z_, a_, b_ in ((2.84, 0.72, 1.62), (-3.278, 0.72, 1.62), (-1.752, 0.72, 0.95), (-1.752, 1.5, 1.62)):
+        pulc_('MT', [(z_, a_), (z_, b_)], 0.030, 0.50)  # -1,752: yuvarlak kapağın yanında boya kalkmaz, birlikte "P" harfi gibi duruyordu
     for z_ in (0.836, -2.005, -3.82, -5.47):
         pulc_('T', [(z_, -0.8), (z_, 0.8)], 0.026, 0.52)
     # Dikey kuyruk: hücum kenarındaki levhanın köşeleri, oval kapaklar, tepedeki büyük kapak
@@ -458,8 +458,8 @@ if ADIM == 'son':
     kose_('D', [(-5.35, 1.33), (-5.06, 1.27), (-5.98, 0.98), (-5.86, 0.70)], 0.05)
     pulc_('D', [(-6.512, 1.733), (-6.78, 1.708), (-7.022, 1.702)], 0.030, 0.44)
     pulc_('D', [(-6.628, 2.015), (-6.512, 1.733)], 0.030, 0.44)
-    pul_('DL', ova_(-5.866, 1.044, 0.06, 0.145, egim=24), 0.028, 0.34)
-    pul_('DR', ova_(-5.838, 1.04, 0.06, 0.145, egim=24), 0.028, 0.34)
+    pul_('DL', ova_(-5.866, 1.044, 0.06, 0.145, egim=24), 0.028, 0.34, 0.85)
+    pul_('DR', ova_(-5.838, 1.04, 0.06, 0.145, egim=24), 0.028, 0.34, 0.85)
     pul_('D', ('c', ykr_([(-7.092, 2.753), (-7.205, 2.829), (-7.599, 2.822), (-7.569, 2.607), (-7.107, 2.607)], 0.03)), 0.030, 0.36)
     for q_ in ((-7.396, 1.554), (-7.299, 1.38)):
         pul_('D', ('d', *q_, 0.05), 0.022, 0.38)
