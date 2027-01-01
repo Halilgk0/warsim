@@ -1847,14 +1847,15 @@ const DEFS: AircraftDef[] = [
     // Buccaneer S.2 (1965; en wikipedia, Blackburn Buccaneer): boş 30.000 lb (13.608 kg), dolu 62.000 lb (28.123 kg); açıklık 13,41 m, boy 19,33 m,
     // alan 47,75 m² (514 ft²). Hücum kenarına, flaplara ve kuyruğa motordan hava üfler (flapCl). 2 × Spey 101, her biri 11.000 lbf (48,9 kN), art
     // yakıcısız; özgül yakıt tüketimi turbofanınki, yaklaşık 0,64 lb/lbf·sa. 200 ft'te 580 kt (1.074 km/sa), en çok M 0,95; tavan 40.000 ft. İç yakıt
-    // 1.560 galon (~5.670 kg, yaklaşık). Topu yok: dönen bölmede 4.000 lb, dört kanat askısında 12.000 lb'ye kadar. Blue Parrot radarı yalnız deniz
-    // yüzeyini arar. mcrit ve mdd belgelenen hızdan seçildi.
-    id: 'buccaneers2', name: 'Blackburn Buccaneer S.2', abbr: 'Buccaneer S.2', origin: 'Birleşik Krallık', year: 1965,
+    // 1.560 galon (~5.670 kg, yaklaşık). G sınırı M 0,83'e dek 44.200 lb'de +6, 51.000 lb'de +5,45
+    // (AP.4744B-AN mürettebat notları, 1965). Topu yok: dönen bölmede 4.000 lb, dört kanat askısında 12.000 lb'ye kadar. Blue Parrot radarı yalnız
+    // deniz yüzeyini arar. mcrit ve mdd belgelenen hızdan seçildi.
+    id: 'buccaneers2', name: 'Blackburn Buccaneer S.2', abbr: 'Buccaneer', origin: 'Birleşik Krallık', year: 1965,
     generation: 'J2', role: 'bomber', model: 'buccaneer',
-    description: 'Denizin üstünde alçaktan, ses hızına yakın uçmak için yapılmış iki kişilik saldırı uçağı. Bombalarını gövdesinin altındaki dönen kapağın içinde taşır: kapak yarım tur döner, bombalar dışarı çıkar, uçak yavaşlamaz. Kuyruk konisi ikiye ayrılıp büyük bir hava freni olur. Topu ve tareti yok; savunması hızı ve alçak uçuşudur.',
+    description: 'Denizin üstünde alçaktan, ses hızına yakın uçmak için yapılmış iki kişilik saldırı uçağı. Bombalarını gövdesinin altındaki dönen kapağın içinde taşır: kapak yarım tur döner, bombalar dışarı çıkar, uçak yavaşlamaz. Kuyruk konisi ikiye ayrılıp büyük bir hava freni olur. Yatay bombardımandan başka taarruza da çıkar. Topu ve tareti yok; savunması hızı ve alçak uçuşudur.',
     hp: 480, armor: 0.14, crew: 2, engine: jet('2 × Rolls-Royce Spey 101', 48.9, { count: 2, spool: 5.5, tsfc: 0.065 }),
-    massEmpty: 13608, fuelKg: 5670, wingArea: 47.75, span: 13.41, clMax: 1.3, flapCl: 1.7, oswald: 0.75, mcrit: 0.84, mdd: 0.9, cdWave: 0.07, machTuck: 0.1, vneKmh: 1170, nMax: 4,
-    roll: [85, 560, 850], tactic: 'energy', tailDragger: false, gOnset: 3.5, visualRange: 5500, airBrake: 0.07,
+    massEmpty: 13608, fuelKg: 5670, wingArea: 47.75, span: 13.41, clMax: 1.3, flapCl: 1.7, oswald: 0.75, mcrit: 0.84, mdd: 0.9, cdWave: 0.07, machTuck: 0.1, vneKmh: 1170, nMax: 5.5, strikeDuty: true,
+    roll: [85, 560, 850], tactic: 'energy', tailDragger: false, gOnset: 4, visualRange: 5500, airBrake: 0.07,
     guns: [],
     loadouts: [STD],
     buildTime: 450, cruiseAlt: 9000, vmaxKmh: 1074, vmaxAlt: 0,

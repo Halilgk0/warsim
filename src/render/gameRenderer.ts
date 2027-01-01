@@ -2058,7 +2058,10 @@ export class GameRenderer {
       else s.drop += dt;
       s.bombs = ac.bombCount;
       const run = ac.flight?.bomb;
-      const open = (!!run?.started && !run.released && ac.bombCount > 0) || s.drop < 5;
+      // Taarruza da çıkan Buccaneer'ın kapağı hedefe tırmanıp dalarken açılır
+      const at = ac.brain.attack.phase;
+      const dive = ac.spec.strikeDuty && ac.bombCount > 0 && ac.flight?.plan.type === 'attack' && (at === 'popup' || at === 'dive');
+      const open = (!!run?.started && !run.released && ac.bombCount > 0) || dive || s.drop < 5;
       s.bay = clampN(s.bay + ((open ? 1 : -1) * dt) / 1.5, 0, 1);
       const e = s.bay * s.bay * (3 - 2 * s.bay);
       hinge(j.bayL, e * 1.5);
