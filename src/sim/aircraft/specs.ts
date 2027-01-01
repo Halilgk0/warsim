@@ -2913,10 +2913,13 @@ export const CEILINGS: Record<string, [ceiling: number, lapse: number]> = {
   hunterf6: [15240, 0.92], venomfb4: [13716, 1.06], javelin9: [16093, 1.06],
 };
 
-/** 500 m arayla azami hız, tırmanma ve tırmanma hızı (tam gaz ya da kuru itki). */
+/**
+ * 500 m arayla azami hız, tırmanma ve tırmanma hızı (tam gaz ya da kuru itki). Eğri 16 km'de biter; orada hâlâ tırmanan uçakta
+ * (F-104A, F8U-2, MiG-21, Su-7B, Lightning…) tavanına dek sürer: eskiden hepsinin tavanı "16.000 m" görünüyordu (2027-01-01).
+ */
 function perfCurve(s: AircraftSpec, m: number, st: ThrustState): PerfTable {
   const p: PerfTable = { alt: [], vmax: [], climb: [], vy: [] };
-  for (let h = 0; h <= 16000; h += 500) {
+  for (let h = 0; h <= 16000 || (h <= 22000 && p.climb[p.climb.length - 1] >= 0.5); h += 500) {
     p.alt.push(h);
     p.vmax.push(levelSpeed(s, h, m, st));
     p.climb.push(Math.max(0, climbRateAt(s, h, m, st)));

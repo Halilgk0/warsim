@@ -198,6 +198,9 @@ function layoutTimeline(stage: ResearchStage): { placed: Placed[]; lanes: { line
   Y1 = Math.max(Y1, ...inStage.map((t) => SPECS[t.specId!]?.year ?? 0));
   // Ülke panosu ülkenin ilk uçağından bir yıl önce başlar (Japonya 1940, ABD 1941: soldaki yıllar boş kalıyordu)
   if (boardOrigin && stage === 1 && inStage.length) Y0 = Math.max(Y0, Math.min(...inStage.map((t) => SPECS[t.specId!].year)) - 1);
+  // Ses üstü pano da ülkenin ilk uçağından üç yıl önce başlar (öncül kartına yer): İngiltere'nin 1965 ve 1966 uçakları sağda,
+  // görünmeyen yerde kalıyor, pano boş açılıyordu (2027-01-01)
+  if (stage === 3 && inStage.length) Y0 = Math.max(Y0, Math.min(...inStage.map((t) => SPECS[t.specId!].year)) - 3);
   // 2. aşamada önceki aşamadan gelen öncüller şeridin başında soluk gösterilir (soy devamlılığı)
   const prev = stage >= 2
     ? TECH.filter((t) => t.kind === 'aircraft' && stageOf(t) < stage && inStage.some((j) => reqsOf(j).includes(t.id)))
@@ -270,7 +273,7 @@ function timeline(r: Research, sel: string | null, stage: ResearchStage): string
     ? [[Y0, 1941.5, L('Erken pervaneli', 'Early piston')], [1941.5, Y1 + 1, L('Gelişmiş pervaneli', 'Late piston')]]
     : stage === 2
       ? [[Y0, 1944, L('Önceki aşamadan', 'From the previous stage')], [1944, Y1 + 1, L('İlk jetler', 'First jets')]]
-      : [[Y0, 1955, L('Önceki aşamadan', 'From the previous stage')], [1955, Y1 + 1, L('Ses üstü ve füzeler', 'Supersonic and missiles')]];
+      : [[Y0, Y0 + 2, L('Önceki aşamadan', 'From the previous stage')], [Y0 + 2, Y1 + 1, L('Ses üstü ve füzeler', 'Supersonic and missiles')]];
   const bands = eras.map(([a, b, n], i) =>
     `<rect x="${yx(a)}" y="0" width="${yx(b) - yx(a)}" height="${height}" class="era e${i}"/><text x="${yx(a) + 8}" y="14" class="era-t">${n}</text>`).join('');
   let ticks = '';
