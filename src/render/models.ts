@@ -36358,8 +36358,8 @@ function scWings(B: SovHull): Geo[] {
   // XF: flapın dış ucu, XK: katlanma çizgisi, XA: kanatçığın iç ucu, XT: uç kavisinin başı
   const [XF, XK, XA, XT] = [2.955, 3.065, 3.175, 5.0];
   put(ornPiece(F, { ps: st(8), a: flat(1.12), b: flat(XF), us: front(scFlap), back: 'cove' }));
-  put(ornPiece(F, { ps: st(1), a: flat(XF), b: flat(XK - 0.003), us: whole(scFlap), ribs: [true, true], inset: 0.002 }));
-  put(ornPiece(F, { ps: st(1), a: flat(XK + 0.003), b: flat(XA), us: whole(scAil), ribs: [true, true], inset: 0.002 }));
+  put(ornPiece(F, { ps: st(1), a: flat(XF), b: flat(XK - 0.0012), us: whole(scFlap), ribs: [true, true], inset: 0.002 }));
+  put(ornPiece(F, { ps: st(1), a: flat(XK + 0.0012), b: flat(XA), us: whole(scAil), ribs: [true, true], inset: 0.002 }));
   put(ornPiece(F, { ps: st(8), a: flat(XA), b: flat(XT), us: front(scAil), back: 'cove' }));
   const yt = F.mid(XT, 0.5)[1];
   const E: V3[] = ([[XT, hunAt(SC_LE, XT)], [5.19, -2.08], [5.33, -2.4], [5.45, -2.76], [5.55, -3.14], [5.63, -3.5], [5.665, -3.78], [5.658, -4.03], [5.61, -4.23], [5.52, -4.33], [5.28, -4.35], [XT, hunAt(SC_TE, XT)]] as [number, number][]).map(([x, z]): V3 => [x, yt, z]);
@@ -36396,7 +36396,7 @@ function scWings(B: SovHull): Geo[] {
 /** Sırt kaburgasının tepesi ve dikey kuyruk. */
 const SC_RIDGE: [number, number][] = [[-1.16, 1.128], [-0.5, 1.13], [0.7, 1.128], [1.6, 1.113], [3.3, 1.102], [4.04, 1.108], [4.59, 1.15], [4.9, 1.19], [5.2, 1.2], [9, 1.2]];
 const SC_RW: [number, number][] = [[-1.16, 0.03], [-1.13, 0.05], [-1.05, 0.064], [-0.9, 0.07], [3.5, 0.07], [5.0, 0.076], [6.2, 0.083], [7.72, 0.081]];
-const SC_FLE: [number, number][] = [[1.1, -3.6], [1.13, -4.25], [1.153, -4.59], [1.189, -4.87], [1.212, -4.98], [1.29, -5.26], [1.377, -5.49], [1.503, -5.735], [1.727, -6.07], [2.041, -6.48], [2.283, -6.69], [2.405, -6.88], [2.62, -7.13], [2.79, -7.33], [2.89, -7.5], [3.0, -7.75]];
+const SC_FLE: [number, number][] = [[1.1, -3.6], [1.13, -4.25], [1.153, -4.59], [1.189, -4.87], [1.212, -4.98], [1.29, -5.26], [1.377, -5.49], [1.503, -5.735], [1.727, -6.07], [2.041, -6.48], [2.283, -6.745], [2.405, -6.88], [2.62, -7.13], [2.79, -7.33], [2.89, -7.5], [3.0, -7.75]];
 const SC_FTE: [number, number][] = [[1.0, -7.66], [1.21, -7.735], [1.507, -7.85], [1.793, -7.957], [2.08, -8.065], [2.353, -8.18], [2.6, -8.285], [2.883, -8.385], [3.0, -8.41]];
 const SC_FIN: CruFoil = {
   mid: (y, u) => {
