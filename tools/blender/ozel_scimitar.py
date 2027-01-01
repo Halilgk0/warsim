@@ -296,7 +296,7 @@ if ADIM == 'son':
     alt = np.where(kok | ufak, orta(Y + 0.11 + pur_ * 0.5, 0.0055), alt).astype(np.float32)
     alt = np.where(agz, orta(Y + 0.05 + 0.03 * (n_or - 0.5), 0.012) * 0.0 + 1, alt).astype(np.float32)
     if SUS:
-        MAV, KBE, KYG = lin(0xA6B9C8), lin(0xD3CDC6), lin(0x46443F)
+        MAV, KBE, KYG = lin(0xA6B9C8), lin(0xD4D3D1), lin(0x46443F)
         # Kırık beyaz: sırt çıkıntısı, dikey kuyruk ve kuyruk kirişinin dikişten yukarısı
         byz = np.where(dis & (Z < 1.2), orta(mo_ara(Z, [(1.2, 1.032), (-0.6, 0.995), (-2.1, 0.925), (-2.4, 0.91), (-3.56, 0.84), (-4.56, 0.76), (-5.49, 0.65), (-6.0, 0.57), (-6.33, 0.5), (-7.0, 0.435), (-7.8, 0.35)]) - Y + 0.5 * pur_, 0.0055), (dik | sirt) * 1.0).astype(np.float32)
         # Koyu gri: burnun üstü (ön camın dibine dek) ve hücum kenarları
