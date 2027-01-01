@@ -1779,7 +1779,7 @@ const SKIN_KINDS = new Set([
   // Almanya, 1961 (2026-12-29)
   'f104g', 'g91', 'mig19',
   // Sovyetler Birliği, 1950'ler (2026-12-30)
-  'mig19pt', 'mig17', 'mig21', 'su7b', 'yak23', 'yak28', 'tu4', 'hunter', 'venom', 'javelin',
+  'mig19pt', 'mig17', 'mig21', 'su7b', 'yak23', 'yak28', 'tu4', 'hunter', 'venom', 'javelin', 'lightning',
 ]);
 interface SkinTex { albedo: THREE.Texture; normal: THREE.Texture; aos: THREE.Texture }
 /** Yüklenmiş tür: parçaları, şimdiki dokuları (4K gelince o), kendi 2K dokuları ve bu dokuları takan malzemeler. */
@@ -36140,7 +36140,7 @@ function liBody(H: LiHull): Geo[] {
   const NC = D ? 48 : 16;
   const cone = (rows: [number, number][]) => new THREE.LatheGeometry(rows.map(([z, r]) => new THREE.Vector2(r, z)).reverse(), NC).rotateX(ORN_HALF);
   out.push(hunTint(cone([[7.651, 0.0006], [7.647, 0.008], [7.632, 0.0155]]), 0xb4b6b0, 0.9));
-  out.push(cruTint(cone(D ? [[7.632, 0.0155], [7.5, 0.082], [7.3, 0.185], [7.1, 0.285], [7.05, 0.307], [7.0, 0.325], [6.95, 0.34], [6.9, 0.352], [6.8, 0.364], [6.7, 0.366]] : [[7.632, 0.0155], [7.1, 0.285], [6.9, 0.352], [6.7, 0.366]]), (p) => new THREE.Color(0x4e5d44).lerp(new THREE.Color(0x5f7154), THREE.MathUtils.smoothstep(p.z, 6.75, 7.35)).getHex(), 0.4));
+  out.push(cruTint(cone(D ? [[7.632, 0.0155], [7.5, 0.082], [7.3, 0.185], [7.1, 0.285], [7.05, 0.307], [7.0, 0.325], [6.95, 0.34], [6.9, 0.352], [6.8, 0.364], [6.7, 0.366]] : [[7.632, 0.0155], [7.1, 0.285], [6.9, 0.352], [6.7, 0.366]]), (p) => new THREE.Color(0x565c48).lerp(new THREE.Color(0x686e57), THREE.MathUtils.smoothstep(p.z, 6.75, 7.35)).getHex(), 0.4));
   out.push(cruTint(cone([[6.7, 0.366], [6.695, 0.36], [6.2, 0.35], [5.6, 0.33], [5.22, 0.31]]), (p) => new THREE.Color(0x050505).lerp(new THREE.Color(0x4c4e48), THREE.MathUtils.smoothstep(p.z, 6.3, 6.75) ** 1.5).getHex(), 0.2));
   out.push(hunTint(sovWeb([v(0, 0.35, 6.72), v(0, 0.567, 6.85), v(0, 0.563, 6.0), v(0, 0.34, 6.0)], v(1, 0, 0), 0.02), 0x2a2c2b, 0.3));
   out.push(hunTint(hexa([[-0.125, -0.566, 6.0], [0.125, -0.566, 6.0], [0.125, -0.566, 6.6], [-0.125, -0.566, 6.6], [-0.125, -0.32, 6.0], [0.125, -0.32, 6.0], [0.125, -0.335, 6.6], [-0.125, -0.335, 6.6]]), 0x2d2f2e, 0.25));
@@ -36477,7 +36477,7 @@ function lightningModel(): ModelDef {
     solids: [...liBody(H), ...liCanopy(H), ...liWings(H), ...liEmpennage(H), ...liSmall(H)],
     props: [],
     markZ: 4.67,
-    markR: 0.485,
+    markR: DETAIL ? 0.452 : 0.485, // dokuda dışında ince beyaz halka var
     markY: -0.115,
     finMark: [-6.31, 0.314],
     finMarkY: DETAIL ? 9 : 1.156, // dokuda boyalı (menteşeye koşut, yatık); sade modelde gölgelendirici çizer
