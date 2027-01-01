@@ -5,11 +5,12 @@
 // Dış yükler (bomba, roket, atılabilir tank) ayrı parçadır; harcanınca gizlenir.
 
 import * as THREE from 'three';
-import { mergeGeometries, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { SPEC_LIST, type AircraftSpec } from '../sim/aircraft/specs';
 import { missileSpot, type Hardpoint, type StoreDef } from '../sim/aircraft/stores';
 import { gearHeight, groundAngle } from '../sim/aircraft/flightModel';
 import { ATMO_PARS, linkAtmosphere } from './atmosphere';
+import { creasedNormals as toCreasedNormals, flatGeo } from './geoTools';
 import { NozzleRig, staticNozzle } from './nozzle';
 import { GEAR_COVER, GEAR_EXTRA, GearRig, isGearJoint, tagWheels, type GearMeshes, type GearWheel, type GeoCut, type StayTag } from './gearMotion';
 import { FALLBACK_LIVERY, LIVERIES, MODEL_NATION, PAINT_LIVERIES, PAINT_MARKS, nationOf, type MarkSpot, type Nation } from './liveries';
@@ -16927,7 +16928,7 @@ function blankUv(g: Geo): void {
 /** Yalnız konum ve normal (indekssiz); uv istenirse o da (Blender'da dokulanmış model). Normali olmayan parça (düşük
  * ayrıntıda kutu kanat) yüz normali alır. */
 function cleanGeo(g: Geo, uv = false): Geo {
-  const n = g.index ? g.toNonIndexed() : g;
+  const n = flatGeo(g, uv ? ['position', 'normal', 'uv'] : ['position', 'normal']);
   if (!n.getAttribute('normal')) n.computeVertexNormals();
   const c = new THREE.BufferGeometry();
   c.setAttribute('position', n.getAttribute('position'));
@@ -24779,6 +24780,8 @@ type CruV = [number, number, number, number, number, number];
 class CruTab {
   private readonly m: number[][];
   private readonly memo = new Map<number, number[]>();
+  /** Ara değer satırı (son üçü hemen, öbürleri bellekten). */
+  readonly at = last3((z) => this.find(z));
   constructor(private readonly rows: readonly (readonly number[])[]) {
     const n = rows.length;
     const d = (i: number, j: number) => (rows[i + 1][j] - rows[i][j]) / (rows[i + 1][0] - rows[i][0] || 1);
@@ -24794,7 +24797,7 @@ class CruTab {
     }));
   }
 
-  at(z: number): number[] {
+  private find(z: number): number[] {
     const old = this.memo.get(z);
     if (old) return old;
     const { rows, m } = this;
@@ -24852,27 +24855,96 @@ const CRU_LIP = 8.4;
 /** (0, c) merkezinden (cs, sn) yönündeki ışının süper elips kesitle (yarı en w, en geniş yer wy, üst ve alt yarı boy) uzaklığı; değmezse 0. */
 function cruRay(c: number, cs: number, sn: number, w: number, wy: number, hT: number, hB: number, pT = 2, pB = 2): number {
   const y0 = c - wy;
-  const ell = (h: number) => {
-    const A = (cs / w) ** 2 + (sn / h) ** 2;
-    const B = (y0 * sn) / h ** 2;
-    const D = B * B - A * ((y0 / h) ** 2 - 1);
-    return D < 0 ? 0 : Math.max(0, (-B + Math.sqrt(D)) / A);
-  };
-  let r = ell(hT);
-  if (y0 + r * sn < 0) r = ell(hB);
+  let r = cruEll(y0, cs / w, sn, hT);
+  if (y0 + r * sn < 0) r = cruEll(y0, cs / w, sn, hB);
   if (!r || (pT === 2 && pB === 2)) return r;
+  const ac = Math.abs(cs);
   for (let k = 0; k < 14; k++) {
     const y = y0 + r * sn;
     const h = y >= 0 ? hT : hB;
     const p = y >= 0 ? pT : pB;
     const u = Math.abs((r * cs) / w);
     const v = Math.abs(y) / h;
-    const d = p * ((u ** (p - 1) * Math.abs(cs)) / w + (v ** (p - 1) * Math.sign(y) * sn) / h);
-    const dr = (u ** p + v ** p - 1) / (Math.abs(d) < 1e-6 ? 1e-6 : d);
+    // Üs alma pahalı: u^p, u^(p−1)'den
+    const a = u ** (p - 1);
+    const b = v ** (p - 1);
+    const d = p * ((a * ac) / w + (b * Math.sign(y) * sn) / h);
+    const dr = (a * u + b * v - 1) / (Math.abs(d) < 1e-6 ? 1e-6 : d);
     r = Math.max(1e-4, r - dr);
     if (Math.abs(dr) < 1e-6) break;
   }
   return r;
+}
+/** Işının elipsle (üst ya da alt yarı) uzaklığı; cw: cs / w; değmezse 0. */
+function cruEll(y0: number, cw: number, sn: number, h: number): number {
+  const A = cw * cw + (sn / h) ** 2;
+  const B = (y0 * sn) / (h * h);
+  const D = B * B - A * ((y0 / h) ** 2 - 1);
+  return D < 0 ? 0 : Math.max(0, (-B + Math.sqrt(D)) / A);
+}
+
+/**
+ * g'nin [lo, hi] aralığında eksiden artıya geçtiği yer (yüzeyde açı ararken). Üç ikiye bölmeden sonra kiriş adımları (Illinois): 30 adımlık
+ * ikiye bölmeyle aynı yer (fark 1e-9'un altında), yaklaşık üçte bir hesapla. Model kurulumunun en pahalı işi buydu (2027-01-01).
+ */
+function cruRoot(g: (m: number) => number, lo: number, hi: number): number {
+  let a = NaN;
+  let b = NaN;
+  for (let k = 0; k < 3; k++) {
+    const m = (lo + hi) / 2;
+    const v = g(m);
+    if (v < 0) {
+      lo = m;
+      a = v;
+    } else {
+      hi = m;
+      b = v;
+    }
+  }
+  // Hiç sınanmamış uç: kök aralığın dışındaysa ikiye bölme de o uca yaklaşırdı
+  if (a !== a && !((a = g(lo)) < 0)) return lo;
+  if (b !== b && (b = g(hi)) < 0) return hi;
+  let old = NaN;
+  let side = 0;
+  for (let k = 0; k < 40; k++) {
+    let m = (lo * b - hi * a) / (b - a);
+    // Kiriş uca yapışırsa (çok eğri yerde) ikiye böl
+    if (!(m > lo && m < hi)) m = (lo + hi) / 2;
+    if (hi - lo < 2e-9 || Math.abs(m - old) < 2e-10) return m;
+    old = m;
+    const v = g(m);
+    if (v < 0) {
+      lo = m;
+      a = v;
+      if (side < 0) b /= 2;
+      side = -1;
+    } else {
+      hi = m;
+      b = v;
+      if (side > 0) a /= 2;
+      side = 1;
+    }
+  }
+  return (lo + hi) / 2;
+}
+
+/** Son üç sonucu aklında tutan işlev: yüzey noktası ve normali aynı z'yi (z, z ± e) art arda sorar. */
+function last3<T>(f: (z: number) => T): (z: number) => T {
+  let [a, b, c] = [NaN, NaN, NaN];
+  let fa: T, fb: T, fc: T;
+  return (z) => {
+    if (z === a) return fa;
+    if (z === b) return fb;
+    if (z === c) return fc;
+    const v = f(z);
+    c = b;
+    fc = fb;
+    b = a;
+    fb = fa;
+    a = z;
+    fa = v;
+    return v;
+  };
 }
 
 /** Parametrik yüzeyin noktası ve normali (sonlu fark); out: normalin baktığı yarı uzay. */
@@ -25038,27 +25110,13 @@ class CruHull {
 
   /** Yüzeyde y yüksekliğindeki açı. */
   aY(z: number, y: number): number {
-    let lo = -Math.PI / 2;
-    let hi = Math.PI / 2;
     const c = this.cy(z);
-    for (let k = 0; k < 34; k++) {
-      const m = (lo + hi) / 2;
-      if (c + this.r(z, m) * Math.sin(m) < y) lo = m;
-      else hi = m;
-    }
-    return (lo + hi) / 2;
+    return cruRoot((m) => c + this.r(z, m) * Math.sin(m) - y, -Math.PI / 2, Math.PI / 2);
   }
 
   /** Yüzeyde yanal x'teki açı: altta ya da üstte. */
   aX(z: number, x: number, up = false): number {
-    let lo = 0;
-    let hi = Math.PI / 2;
-    for (let k = 0; k < 34; k++) {
-      const m = (lo + hi) / 2;
-      if (this.r(z, up ? m : -m) * Math.cos(m) > x) lo = m;
-      else hi = m;
-    }
-    return (up ? 1 : -1) * ((lo + hi) / 2);
+    return (up ? 1 : -1) * cruRoot((m) => x - this.r(z, up ? m : -m) * Math.cos(m), 0, Math.PI / 2);
   }
 
   /** (z, y) noktası yüzeyde. */
@@ -26504,25 +26562,11 @@ class GinHull extends HunHull {
   }
   /** Yüzeyde y yüksekliğindeki açı. */
   override angAt(z: number, y: number): number {
-    let lo = -Math.PI / 2;
-    let hi = Math.PI / 2;
     const c = this.cy(z);
-    for (let k = 0; k < 30; k++) {
-      const m = (lo + hi) / 2;
-      if (c + this.r(z, m) * Math.sin(m) < y) lo = m;
-      else hi = m;
-    }
-    return (lo + hi) / 2;
+    return cruRoot((m) => c + this.r(z, m) * Math.sin(m) - y, -Math.PI / 2, Math.PI / 2);
   }
   private side(z: number, x: number, up: number): number {
-    let lo = 0;
-    let hi = Math.PI / 2;
-    for (let k = 0; k < 30; k++) {
-      const m = (lo + hi) / 2;
-      if (this.r(z, up * m) * Math.cos(m) > x) lo = m;
-      else hi = m;
-    }
-    return (up * (lo + hi)) / 2;
+    return up * cruRoot((m) => x - this.r(z, up * m) * Math.cos(m), 0, Math.PI / 2);
   }
   override angDown(z: number, x: number): number {
     return this.side(z, Math.abs(x), -1);
@@ -27938,38 +27982,25 @@ class NinHull extends HunHull {
   }
   /** Yüzey noktası ve dış normali; off: yüzeyden dışarı pay, s: yan (−1 sağ). */
   v(z: number, a: number, off = 0, s = 1): CruV {
-    const f = (zz: number, aa: number): V3 => {
-      const z1 = Math.min(this.lip, zz);
-      const r = this.r(z1, aa);
-      const y = r * Math.sin(aa);
-      return [r * Math.cos(aa), y, this.slant(z1, y)];
-    };
-    const q = cruAt(f, z, a, [Math.cos(a), Math.sin(a), 0], 2e-3, 1e-3);
+    const q = cruAt(this.surf, z, a, [Math.cos(a), Math.sin(a), 0], 2e-3, 1e-3);
     return [s * (q[0] + q[3] * off), q[1] + q[4] * off, q[2] + q[5] * off, s * q[3], q[4], q[5]];
   }
+  /** Yüzeyin noktası. */
+  private readonly surf = (zz: number, aa: number): V3 => {
+    const z1 = Math.min(this.lip, zz);
+    const r = this.r(z1, aa);
+    const y = r * Math.sin(aa);
+    return [r * Math.cos(aa), y, this.slant(z1, y)];
+  };
   override pt(z: number, a: number, off = 0, s = 1): V3 {
-    const q = this.v(z, a, off, s);
-    return [q[0], q[1], q[2]];
+    const q = off ? this.v(z, a, off, s) : this.surf(z, a);
+    return [off ? q[0] : s * q[0], q[1], q[2]];
   }
   override angAt(z: number, y: number): number {
-    let lo = -Math.PI / 2;
-    let hi = Math.PI / 2;
-    for (let k = 0; k < 30; k++) {
-      const m = (lo + hi) / 2;
-      if (this.r(z, m) * Math.sin(m) < y) lo = m;
-      else hi = m;
-    }
-    return (lo + hi) / 2;
+    return cruRoot((m) => this.r(z, m) * Math.sin(m) - y, -Math.PI / 2, Math.PI / 2);
   }
   private side(z: number, x: number, up: number): number {
-    let lo = 0;
-    let hi = Math.PI / 2;
-    for (let k = 0; k < 30; k++) {
-      const m = (lo + hi) / 2;
-      if (this.r(z, up * m) * Math.cos(m) > x) lo = m;
-      else hi = m;
-    }
-    return (up * (lo + hi)) / 2;
+    return up * cruRoot((m) => x - this.r(z, up * m) * Math.cos(m), 0, Math.PI / 2);
   }
   override angDown(z: number, x: number): number {
     return this.side(z, Math.abs(x), -1);
@@ -29174,11 +29205,14 @@ class SovHull extends HunHull {
   private readonly h: CruTab;
   /** Ağız dudağının başladığı z. */
   readonly lip: number;
+  /** Işın merkezinin yüksekliği. */
+  readonly cy: (z: number) => number;
   /** rows: z, yarı en, üst, alt, en geniş yerin y'si, üst ve alt dolgunluk. */
-  constructor(rows: number[][], readonly cy: (z: number) => number = () => 0, readonly rake: (z: number, y: number) => number = (z) => z) {
+  constructor(rows: number[][], cy: (z: number) => number = () => 0, readonly rake: (z: number, y: number) => number = (z) => z) {
     super(rows.map((r) => [r[0], r[1], r[2], r[3], r[4]] as JetSec), rows.map((r) => [r[0], r[5], r[6], 0, 0.3, 2, 0, 0.3] as HunForm));
     this.h = new CruTab(rows);
     this.lip = rows[0][0];
+    this.cy = last3(cy);
   }
   override at(z: number): JetSec {
     const r = this.h.at(z);
@@ -29191,39 +29225,28 @@ class SovHull extends HunHull {
   private y(z: number, a: number): number {
     return this.cy(z) + this.r(z, a) * Math.sin(a);
   }
+  /** Yüzeyin noktası. */
+  private readonly surf = (zz: number, aa: number): V3 => {
+    const z1 = Math.min(this.lip, zz);
+    const r = this.r(z1, aa);
+    const y = this.cy(z1) + r * Math.sin(aa);
+    return [r * Math.cos(aa), y, this.rake(z1, y)];
+  };
   /** Yüzey noktası ve dış normali; off: yüzeyden dışarı pay, s: yan (−1 sağ). */
   v(z: number, a: number, off = 0, s = 1): CruV {
-    const f = (zz: number, aa: number): V3 => {
-      const z1 = Math.min(this.lip, zz);
-      const y = this.y(z1, aa);
-      return [this.r(z1, aa) * Math.cos(aa), y, this.rake(z1, y)];
-    };
-    const q = cruAt(f, z, a, [Math.cos(a), Math.sin(a), 0], 2e-3, 1e-3);
+    const q = cruAt(this.surf, z, a, [Math.cos(a), Math.sin(a), 0], 2e-3, 1e-3);
     return [s * (q[0] + q[3] * off), q[1] + q[4] * off, q[2] + q[5] * off, s * q[3], q[4], q[5]];
   }
   override pt(z: number, a: number, off = 0, s = 1): V3 {
-    const q = this.v(z, a, off, s);
-    return [q[0], q[1], q[2]];
+    // Yüzeyin kendisinde normal gerekmez
+    const q = off ? this.v(z, a, off, s) : this.surf(z, a);
+    return [off ? q[0] : s * q[0], q[1], q[2]];
   }
   override angAt(z: number, y: number): number {
-    let lo = -Math.PI / 2;
-    let hi = Math.PI / 2;
-    for (let k = 0; k < 30; k++) {
-      const m = (lo + hi) / 2;
-      if (this.y(z, m) < y) lo = m;
-      else hi = m;
-    }
-    return (lo + hi) / 2;
+    return cruRoot((m) => this.y(z, m) - y, -Math.PI / 2, Math.PI / 2);
   }
   private side(z: number, x: number, up: number): number {
-    let lo = 0;
-    let hi = Math.PI / 2;
-    for (let k = 0; k < 30; k++) {
-      const m = (lo + hi) / 2;
-      if (this.r(z, up * m) * Math.cos(m) > x) lo = m;
-      else hi = m;
-    }
-    return (up * (lo + hi)) / 2;
+    return up * cruRoot((m) => x - this.r(z, up * m) * Math.cos(m), 0, Math.PI / 2);
   }
   override angDown(z: number, x: number): number {
     return this.side(z, Math.abs(x), -1);
@@ -29466,14 +29489,15 @@ function sovBump(H: SovHull, s: number, at: (t: number) => [number, number], w: 
     const e = k(tt);
     return H.pt(z, a + (w * e * Math.cos(q)) / H.arc(z, a), -sink + (h * e + sink) * Math.sin(q));
   };
+  // Satır başına: dışa yön. Derin gömülü kabarcığın kenarı neredeyse dik: orada merkezden ölçülür
+  const O = ornSteps(nt).map((t) => (sink > 0.01 ? H.pt(...at(t), -0.05) : H.v(...at(t)).slice(3)));
   const parts = [cruGrid(nt, nq, (i, j) => {
     const t = i / nt;
     const q = (Math.PI * j) / nq;
-    const n = H.v(...at(t));
-    // Derin gömülü kabarcığın kenarı neredeyse dik: dışa yön merkezden ölçülür
-    const o = sink > 0.01 ? H.pt(...at(t), -0.05) : [0, 0, 0];
-    const c = cruAt(f, Math.min(0.995, Math.max(0.005, t)), Math.min(Math.PI - 0.02, Math.max(0.02, q)), sink > 0.01 ? [f(t, q)[0] - o[0], f(t, q)[1] - o[1], 0] : [n[3], n[4], n[5]], 4e-3, 1e-2);
-    return [...f(t, q), c[3], c[4], c[5]];
+    const p = f(t, q);
+    const o = O[i];
+    const c = cruAt(f, Math.min(0.995, Math.max(0.005, t)), Math.min(Math.PI - 0.02, Math.max(0.02, q)), sink > 0.01 ? [p[0] - o[0], p[1] - o[1], 0] : [o[0], o[1], o[2]], 4e-3, 1e-2);
+    return [...p, c[3], c[4], c[5]];
   })];
   if (mouth !== undefined) {
     const c = ornP(...H.pt(...at(mouth), 0));
@@ -39323,8 +39347,10 @@ function painted(g: Geo, colorOf: (p: THREE.Vector3) => number, shine: number): 
   const pa = n.getAttribute('position');
   const col = new Float32Array(pa.count * 3);
   const v = new THREE.Vector3();
+  let last = NaN;
   for (let i = 0; i < pa.count; i++) {
-    _bc.set(colorOf(v.fromBufferAttribute(pa, i)));
+    const hex = colorOf(v.fromBufferAttribute(pa, i));
+    if (hex !== last) _bc.set((last = hex));
     col[i * 3] = _bc.r;
     col[i * 3 + 1] = _bc.g;
     col[i * 3 + 2] = _bc.b;

@@ -355,28 +355,55 @@ function cutTop(g: Geo, from: number, to: number, top: number): Geo {
   if (hit) return hit;
   const names = Object.keys(g.attributes);
   const src = names.map((n) => g.attributes[n]);
-  const y = g.getAttribute('position');
-  const out: number[][] = names.map(() => []);
-  // Köşe: iki uç ve aradaki yer (k 0: a)
-  const put = (a: number, b: number, k: number) => src.forEach((s, j) => {
-    for (let c = 0; c < s.itemSize; c++) out[j].push(s.getComponent(a, c) * (1 - k) + s.getComponent(b, c) * k);
-  });
+  const y = g.getAttribute('position').array;
+  // Önce sayım: bütün kalan üçgen 3, ikisi altta olan dörtgen (6), biri altta olan 3 köşe
   let whole = true;
+  let count = 0;
   for (let i = from; i < to; i += 3) {
-    const poly: [number, number, number][] = [];
-    for (let k = 0; k < 3; k++) {
-      const a = i + k, b = i + ((k + 1) % 3), ya = y.getY(a), yb = y.getY(b);
-      if (ya <= top) poly.push([a, a, 0]);
-      if (ya <= top !== yb <= top) poly.push([a, b, (top - ya) / (yb - ya)]);
-    }
-    if (poly.length !== 3 || poly.some((q) => q[2])) whole = false;
-    for (let k = 1; k + 1 < poly.length; k++) for (const q of [poly[0], poly[k], poly[k + 1]]) put(...q);
+    const under = (y[i * 3 + 1] <= top ? 1 : 0) + (y[i * 3 + 4] <= top ? 1 : 0) + (y[i * 3 + 7] <= top ? 1 : 0);
+    if (under !== 3) whole = false;
+    count += under === 2 ? 6 : under ? 3 : 0;
   }
   let o: Geo;
   if (whole) o = range(g, from, to);
   else {
+    const out = src.map((s) => new Float32Array(count * s.itemSize));
+    let at = 0;
+    // Köşe: iki uç ve aradaki yer (k 0: a)
+    const put = (a: number, b: number, k: number) => {
+      for (let j = 0; j < src.length; j++) {
+        const s = src[j].itemSize;
+        const from = src[j].array;
+        const to = out[j];
+        for (let c = 0; c < s; c++) to[at * s + c] = k ? from[a * s + c] * (1 - k) + from[b * s + c] * k : from[a * s + c];
+      }
+      at++;
+    };
+    const A = [0, 0, 0, 0];
+    const B = [0, 0, 0, 0];
+    const K = [0, 0, 0, 0];
+    for (let i = from; i < to; i += 3) {
+      let n = 0;
+      for (let k = 0; k < 3; k++) {
+        const a = i + k, b = i + ((k + 1) % 3), ya = y[a * 3 + 1], yb = y[b * 3 + 1];
+        if (ya <= top) {
+          A[n] = B[n] = a;
+          K[n++] = 0;
+        }
+        if (ya <= top !== yb <= top) {
+          A[n] = a;
+          B[n] = b;
+          K[n++] = (top - ya) / (yb - ya);
+        }
+      }
+      for (let k = 1; k + 1 < n; k++) {
+        put(A[0], B[0], K[0]);
+        put(A[k], B[k], K[k]);
+        put(A[k + 1], B[k + 1], K[k + 1]);
+      }
+    }
     o = new THREE.BufferGeometry();
-    names.forEach((n, j) => o.setAttribute(n, new THREE.Float32BufferAttribute(out[j], src[j].itemSize)));
+    names.forEach((n, j) => o.setAttribute(n, new THREE.BufferAttribute(out[j], src[j].itemSize)));
     o.computeBoundingSphere();
   }
   by.set(key, o);
@@ -466,6 +493,7 @@ const poseOf = (w: GearWheel, out: THREE.Quaternion): THREE.Quaternion => (w.ax 
  * beyaz kayma işareti) ve düz jantta hafifletme delikleri; fast: aynı tekerin döndüğünde görünen bulanığı (renk ve normal aksın
  * çevresinde ortalanır, üstünde çok soluk iki dilim).
  */
+const len = (y: number, z: number) => Math.sqrt(y * y + z * z);
 function wheelGeo(g: Geo, cut: GeoCut, w: GearWheel): WheelGeo {
   let by = wheelCache.get(g);
   if (!by) wheelCache.set(g, (by = new Map()));
@@ -483,31 +511,46 @@ function wheelGeo(g: Geo, cut: GeoCut, w: GearWheel): WheelGeo {
   const back = poseOf(w, new THREE.Quaternion()).invert();
   const lum = (i: number) => col[i * 3] * 0.3 + col[i * 3 + 1] * 0.59 + col[i * 3 + 2] * 0.11;
   let face = 0;
-  for (let i = 0; i < n; i++) {
-    _a.set(pos[i * 3] - w.x, pos[i * 3 + 1] - w.y, pos[i * 3 + 2] - w.z).applyQuaternion(back).toArray(pos, i * 3);
-    if (w.ax) _a.fromArray(nor, i * 3).applyQuaternion(back).toArray(nor, i * 3);
-    if (Math.hypot(pos[i * 3 + 1], pos[i * 3 + 2]) < w.r * 0.5) face = Math.max(face, Math.abs(pos[i * 3]));
+  for (let i = 0; i < n * 3; i += 3) {
+    if (w.ax) {
+      _a.set(pos[i] - w.x, pos[i + 1] - w.y, pos[i + 2] - w.z).applyQuaternion(back).toArray(pos, i);
+      _a.fromArray(nor, i).applyQuaternion(back).toArray(nor, i);
+    } else {
+      pos[i] -= w.x;
+      pos[i + 1] -= w.y;
+      pos[i + 2] -= w.z;
+    }
+    if (len(pos[i + 1], pos[i + 2]) < w.r * 0.5) face = Math.max(face, Math.abs(pos[i]));
   }
   // Bulanık: yarıçap halkası ve yan başına ortalama (üçgenin alanıyla)
   const NB = 26;
   const bin = (r: number, x: number) => Math.min(NB - 1, Math.floor(r * (NB - 1))) * 2 + (x > 0 ? 1 : 0);
   const sum = new Float64Array(NB * 2 * 7);
-  for (let i = 0; i < n; i += 3) {
-    const [ax, ay, az] = [pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]];
-    _a.set(pos[i * 3 + 3] - ax, pos[i * 3 + 4] - ay, pos[i * 3 + 5] - az);
-    _b.set(pos[i * 3 + 6] - ax, pos[i * 3 + 7] - ay, pos[i * 3 + 8] - az);
-    const area = _d.crossVectors(_a, _b).length() + 1e-9;
-    for (const [u, v] of [[0.6, 0.2], [0.2, 0.6], [0.2, 0.2], [0.34, 0.33]]) {
-      const t = 1 - u - v;
-      const mix = (arr: Float32Array, k: number, c: number) => arr[i * k + c] * t + arr[(i + 1) * k + c] * u + arr[(i + 2) * k + c] * v;
-      const [x, y, z] = [mix(pos, 3, 0), mix(pos, 3, 1), mix(pos, 3, 2)];
-      const r = Math.hypot(y, z);
+  // Üçgen başına dört örnek (ağırlık merkezi koordinatları U, V); i köşenin üç sayısının başı
+  const U = [0.6, 0.2, 0.2, 0.34];
+  const V = [0.2, 0.6, 0.2, 0.33];
+  for (let i = 0; i < n * 3; i += 9) {
+    const ax = pos[i], ay = pos[i + 1], az = pos[i + 2];
+    const px = pos[i + 3] - ax, py = pos[i + 4] - ay, pz = pos[i + 5] - az;
+    const qx = pos[i + 6] - ax, qy = pos[i + 7] - ay, qz = pos[i + 8] - az;
+    const cx = py * qz - pz * qy, cy = pz * qx - px * qz, cz = px * qy - py * qx;
+    const area = Math.sqrt(cx * cx + cy * cy + cz * cz) + 1e-9;
+    const d = (i / 3) * 2 + 1;
+    for (let k = 0; k < 4; k++) {
+      const u = U[k], v = V[k], t = 1 - u - v;
+      const x = ax * t + pos[i + 3] * u + pos[i + 6] * v;
+      const y = ay * t + pos[i + 4] * u + pos[i + 7] * v;
+      const z = az * t + pos[i + 5] * u + pos[i + 8] * v;
+      const r = len(y, z);
       const b = bin(r / w.r, x) * 7;
-      const nr = r > 1e-4 ? (mix(nor, 3, 1) * y + mix(nor, 3, 2) * z) / r : 0;
-      for (let c = 0; c < 3; c++) sum[b + c] += mix(col, 3, c) * area;
-      sum[b + 3] += mix(nor, 3, 0) * area;
-      sum[b + 4] += nr * area;
-      sum[b + 5] += mix(dk, 2, 1) * area;
+      const ny = nor[i + 1] * t + nor[i + 4] * u + nor[i + 7] * v;
+      const nz = nor[i + 2] * t + nor[i + 5] * u + nor[i + 8] * v;
+      sum[b] += (col[i] * t + col[i + 3] * u + col[i + 6] * v) * area;
+      sum[b + 1] += (col[i + 1] * t + col[i + 4] * u + col[i + 7] * v) * area;
+      sum[b + 2] += (col[i + 2] * t + col[i + 5] * u + col[i + 8] * v) * area;
+      sum[b + 3] += (nor[i] * t + nor[i + 3] * u + nor[i + 6] * v) * area;
+      sum[b + 4] += (r > 1e-4 ? (ny * y + nz * z) / r : 0) * area;
+      sum[b + 5] += (dk[d] * t + dk[d + 2] * u + dk[d + 4] * v) * area;
       sum[b + 6] += area;
     }
   }
@@ -515,21 +558,30 @@ function wheelGeo(g: Geo, cut: GeoCut, w: GearWheel): WheelGeo {
   const fnor = new Float32Array(n * 3);
   const fdk = Float32Array.from(dk);
   for (let i = 0; i < n; i++) {
-    const [x, y, z] = [pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]];
-    const r = Math.hypot(y, z);
-    const b = bin(r / w.r, x) * 7;
-    const q = sum[b + 6] || 1;
-    // Soluk iki dilim: hızlı tekerde ışığın kaydığı görülsün
-    const k = 1 + 0.1 * Math.cos(2 * Math.atan2(z, y));
-    for (let c = 0; c < 3; c++) fcol[i * 3 + c] = (sum[b + 6] ? sum[b + c] / q : col[i * 3 + c]) * k;
-    const [nx, nr] = [sum[b + 3] / q, sum[b + 4] / q];
-    const l = Math.hypot(nx, nr) || 1;
-    if (sum[b + 6] && l > 0.2) {
-      fnor[i * 3] = nx / l;
-      fnor[i * 3 + 1] = r > 1e-4 ? (nr / l) * (y / r) : 0;
-      fnor[i * 3 + 2] = r > 1e-4 ? (nr / l) * (z / r) : 0;
-    } else fnor.set([nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2]], i * 3);
-    if (sum[b + 6]) fdk[i * 2 + 1] = sum[b + 5] / q;
+    const j = i * 3;
+    const y = pos[j + 1], z = pos[j + 2];
+    const r = len(y, z);
+    const b = bin(r / w.r, pos[j]) * 7;
+    const full = sum[b + 6];
+    const q = full || 1;
+    // Soluk iki dilim: hızlı tekerde ışığın kaydığı görülsün (açının iki katının kosinüsü)
+    const k = 1 + 0.1 * (r ? (y * y - z * z) / (r * r) : 1);
+    fcol[j] = (full ? sum[b] / q : col[j]) * k;
+    fcol[j + 1] = (full ? sum[b + 1] / q : col[j + 1]) * k;
+    fcol[j + 2] = (full ? sum[b + 2] / q : col[j + 2]) * k;
+    const nx = sum[b + 3] / q;
+    const nr = sum[b + 4] / q;
+    const l = len(nx, nr) || 1;
+    if (full && l > 0.2) {
+      fnor[j] = nx / l;
+      fnor[j + 1] = r > 1e-4 ? (nr / l) * (y / r) : 0;
+      fnor[j + 2] = r > 1e-4 ? (nr / l) * (z / r) : 0;
+    } else {
+      fnor[j] = nor[j];
+      fnor[j + 1] = nor[j + 1];
+      fnor[j + 2] = nor[j + 2];
+    }
+    if (full) fdk[i * 2 + 1] = sum[b + 5] / q;
   }
   const make = (p: Float32Array, m: Float32Array, c: Float32Array, d: Float32Array): Geo => {
     const o = new THREE.BufferGeometry();
@@ -544,11 +596,13 @@ function wheelGeo(g: Geo, cut: GeoCut, w: GearWheel): WheelGeo {
   // Lastik (koyu ve dış halkada): dilim dilim ton, bir yanı tozlu
   const dust = new THREE.Color(0x8a7f6a);
   for (let i = 0; i < n; i++) {
-    if (Math.hypot(pos[i * 3 + 1], pos[i * 3 + 2]) < 0.62 * w.r || lum(i) > 0.12) continue;
+    if (len(pos[i * 3 + 1], pos[i * 3 + 2]) < 0.62 * w.r || lum(i) > 0.12) continue;
     const u = (Math.atan2(pos[i * 3 + 2], pos[i * 3 + 1]) / (Math.PI * 2) + 1) % 1;
     const tone = 1 + 0.42 * Math.sin(u * Math.PI * 2 * 3 + 0.7) * Math.cos(u * Math.PI * 2 * 5);
     const d = 0.34 * ease(1 - Math.abs(((u - 0.18 + 1.5) % 1) - 0.5) / 0.14) + 0.2 * ease(1 - Math.abs(((u - 0.64 + 1.5) % 1) - 0.5) / 0.07);
-    for (let c = 0; c < 3; c++) col[i * 3 + c] = col[i * 3 + c] * tone * (1 - d) + [dust.r, dust.g, dust.b][c] * d;
+    col[i * 3] = col[i * 3] * tone * (1 - d) + dust.r * d;
+    col[i * 3 + 1] = col[i * 3 + 1] * tone * (1 - d) + dust.g * d;
+    col[i * 3 + 2] = col[i * 3 + 2] * tone * (1 - d) + dust.b * d;
   }
   // Kayma işareti (lastik ile janttaki boya çizgisi) iki yanakta; düz jantta altı delik
   const add: ReturnType<typeof decal>[] = [];
