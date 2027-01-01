@@ -262,6 +262,8 @@ export const LIVERIES: Record<string, Livery> = {
   yak23: metal(),
   yak28: metal(),
   tu4: metal(),
+  // Hunter F.6: üstü koyu yeşil ve koyu deniz grisi, altı gümüş boya (High Speed Silver)
+  hunter: two(DARK_SEA_GREY, DARK_GREEN, 0xb4b7b8, { camo: 'wavy', finish: 'gloss' }),
   il28: metal(),
   il28ddr: metal(),
   // Tu-14: Deniz Havacılığında çıplak metal
@@ -362,6 +364,8 @@ export function nationOf(origin: string | undefined): Nation | null {
 Object.assign(MODEL_NATION, { yak23: 'su50', yak28: 'su50', tu4: 'su50', mig17: 'su50', mig19pt: 'su50', mig21: 'su50', su7b: 'su50' } satisfies Record<string, Nation>);
 MODEL_NATION.b66 = 'us47';
 MODEL_NATION.sabre = 'us47';
+// İngiliz jetleri (2027-01-01): D tipi rozet
+MODEL_NATION.hunter = 'ukd';
 
 /** Armanın yeri: yüzey noktası, normal, yüzeydeki "yatay" yön (kanatta açıklık, gövdede boy), yarıçap. */
 export interface MarkSpot {

@@ -28,6 +28,8 @@ export const RADARS = {
   izumrud: { name: 'RP-5 Izumrud', track: 4000, cone: 30, lookDown: 0.03 },
   // MiG-21F-13 ve Su-7B'nin konisindeki mesafe radarı; uzaklığı yaklaşık
   srd5: { name: 'SRD-5M', ranging: true, track: 3000, cone: 9, lookDown: 0 },
+  // Hunter'ın burun konisindeki mesafe radarı (ARI 5820): jiroskoplu nişangâhı besler; uzaklığı APG-30'a yakın alındı
+  ari5820: { name: 'ARI 5820', ranging: true, track: 2700, cone: 9, lookDown: 0 },
   // F-104A'nın atış kontrol sistemi: 20 deniz mili arama, 10 deniz milinden yakında kilitlenme (Flight, 1958; Baugher), 45° yana bakış; aşağıya
   // bakış payı yaklaşık. Füze yöneltmez, yalnız topu ve Sidewinder'ı besler.
   asg14: { name: 'AN/ASG-14T-1', track: 15000, cone: 45, lookDown: 0.06 },

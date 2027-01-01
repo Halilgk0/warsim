@@ -533,6 +533,9 @@ const GT: Record<string, GunType> = {
   vya: { name: '23 mm VYa', caliber: 'cannon', rpm: 600, dmg: 7.5, mv: 905, disp: 0.016, range: 750 },
   ns23: { name: '23 mm NS-23', caliber: 'cannon', rpm: 550, dmg: 7, mv: 690, disp: 0.017, range: 700 },
   // MiG-19'un topu: 30 × 155 mm, ~410 g mermi, 780–800 m/sn, dakikada 850–1.000 atış (en wikipedia, NR-30)
+  // ADEN: Mauser MG 213C'den türetilen İngiliz revolver topu, 30 × 113 mm; dakikada 1.200–1.400 atış (en wikipedia, ADEN cannon: 1.200–1.700),
+  // 741 m/sn, ~240 g'lık mermi; DEFA 552'nin kardeşi
+  aden: { name: '30 mm ADEN', caliber: 'cannon', rpm: 1200, dmg: 14, mv: 740, disp: 0.016, range: 750 },
   nr30: { name: '30 mm NR-30', caliber: 'cannon', rpm: 900, dmg: 16, mv: 790, disp: 0.016, range: 800 },
   nr23: { name: '23 mm NR-23', caliber: 'cannon', rpm: 850, dmg: 6, mv: 680, disp: 0.016, range: 750 },
   // DEFA 552: Mauser MG 213C'den türetilen Fransız revolver topu, 30 × 113 mm; dakikada 1.100–1.500 atış, 765–815 m/sn, ~270 g'lık mermi (en
@@ -1778,6 +1781,21 @@ const DEFS: AircraftDef[] = [
     loadouts: [bombs('lb1000x6', '6 × 1000 lb', BOMBS.lb1000, 6, 0), bombs('lb500x8', '8 × 500 lb', BOMBS.lb500, 8, 0)],
     buildTime: 360, cruiseAlt: 11000, vmaxKmh: 917, vmaxAlt: 12000,
   },
+  // ============================================================ İngiltere'nin 1950'ler ve 60'lar jetleri (2027-01-01)
+  {
+    // Hunter F.6 (en wikipedia, Hawker Hunter): boş 14.122 lb (6.406 kg), dolu 17.750 lb (8.051 kg), açıklık 10,26 m, boy 13,98 m, alan 32,4 m², %8,5
+    // kalınlık. Avon 207 10.145 lbf (45,1 kN). Deniz seviyesinde 715 mph (1.150 km/sa), 36.000 ft'te 623 mph (M 0,94); tırmanış 17.200 ft/dk (87,4
+    // m/sn), tavan 50.000 ft. İç yakıt ~390 galon (~1.400 kg). Dört 30 mm ADEN, top başına 150 mermi, tek kutuda. Mesafe radarı.
+    id: 'hunterf6', name: 'Hawker Hunter F.6', abbr: 'Hunter F.6', origin: 'Birleşik Krallık', year: 1956,
+    generation: 'J1', role: 'fighter', model: 'hunter',
+    description: 'Ok kanatlı İngiliz avcılarının en sevileni: çizgileri temiz, kumandaları dengeli, motoru güçlü. Burnunun altındaki dört 30 mm top bir saniyede 80 mermi atar; kısa bir seri çoğu uçağa yeter. Deniz seviyesinde ses hızına çok yaklaşır, art yakıcısı olmadan hızla tırmanır. Kanat altında bomba, roket ve tank taşır.',
+    hp: 190, armor: 0.12, crew: 1, engine: jet('Rolls-Royce Avon 207', 45.1, { spool: 5, tsfc: 0.09 }),
+    massEmpty: 6650, fuelKg: 1400, wingArea: 32.4, span: 10.26, clMax: 1.2, oswald: 0.75, mcrit: 0.89, mdd: 0.93, cdWave: 0.05, machTuck: 0.12, vneKmh: 1200, nMax: 7.5,
+    roll: [190, 520, 950], tactic: 'energy', tailDragger: false, rearView: 0.55, gOnset: 8, airBrake: 0.03, radar: 'ari5820',
+    guns: [gun('aden', 4, 150, 'nose')], loadouts: [STD],
+    dive: { diveAngle: 45, releaseAlt: 900 },
+    buildTime: 300, cruiseAlt: 11000, vmaxKmh: 1150, vmaxAlt: 0,
+  },
   // ============================================================ Çeşitlilik: diğer pervaneliler
   {
     // I-16 tip 27 (1939; M. Maslov, "Istrebitel' I-16", 1997, sürümler tablosu): kanatta iki ShVAK'lı tip 17, tip 18'in M-62'siyle
@@ -2817,6 +2835,8 @@ const SPIN_PRONE: Record<string, number> = {
   cl13: 0.7, f84fde: 1.1, g91r3: 0.8, mig19ddr: 1.4,
   // MiG-17 MiG-15'ten uysal; delta kanatlı MiG-21 dik hücum açısında geç, ama birden bırakır; Su-7 alçak hızda affetmez
   yak23: 0.9, mig17: 1.5, mig19pt: 1.4, mig21: 1.2, su7b: 1.6,
+  // Hunter vrilleden kolay çıkar
+  hunterf6: 0.8,
 };
 
 /** Gerçek gövde uzunlukları (m). Me 262 A-1a/U4: burundan taşan ~2 m'lik namlu sayılmaz (isabet kutusu gövdedir). */
@@ -2833,6 +2853,7 @@ const LENGTHS: Record<string, number> = {
   f104a: 16.69,
   il28ddr: 17.65, f84fde: 13.23, cl13: 11.44, f104g: 16.66, g91r3: 10.3, mig19ddr: 12.54,
   yak23: 8.13, mig17: 11.26, mig19pt: 13.02, su7b: 16.8,
+  hunterf6: 13.98,
 };
 
 /**
@@ -2860,6 +2881,7 @@ export const CEILINGS: Record<string, [ceiling: number, lapse: number]> = {
   f104a: [18170, 0.65], f104g: [15240, 0.65],
   f100d: [15240, 0.85], f8u2: [17680, 0.6], mig19ddr: [17500, 0.75],
   yak23: [14800, 1.03], mig17: [16600, 0.87], mig19pt: [17250, 0.75], mig21: [19000, 0.55], su7b: [17600, 0.55],
+  hunterf6: [15240, 0.9],
 };
 
 /** 500 m arayla azami hız, tırmanma ve tırmanma hızı (tam gaz ya da kuru itki). */
