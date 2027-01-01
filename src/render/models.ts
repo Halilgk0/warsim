@@ -1779,7 +1779,7 @@ const SKIN_KINDS = new Set([
   // Almanya, 1961 (2026-12-29)
   'f104g', 'g91', 'mig19',
   // Sovyetler Birliği, 1950'ler (2026-12-30)
-  'mig19pt', 'mig17', 'mig21', 'su7b', 'yak23', 'yak28', 'tu4', 'hunter',
+  'mig19pt', 'mig17', 'mig21', 'su7b', 'yak23', 'yak28', 'tu4', 'hunter', 'venom',
 ]);
 interface SkinTex { albedo: THREE.Texture; normal: THREE.Texture; aos: THREE.Texture }
 /** Yüklenmiş tür: parçaları, şimdiki dokuları (4K gelince o), kendi 2K dokuları ve bu dokuları takan malzemeler. */
@@ -35315,8 +35315,21 @@ function vnSmall(H: SovHull): Geo[] {
   for (const s of [1, -1]) out.push(hunTint(hunTube([v(s * 6, 0.1945, 0.684), v(s * 6, 0.196, 0.697), v(s * 6, 0.197, 0.709), v(s * 6, 0.1975, 0.714)], [0.029, 0.026, 0.015, 0.002], D ? 12 : 5), s > 0 ? 0xa3231a : 0x2f8f6a, 1.5));
   // ---- Dört Hispano: burnun altında yuvarlak ağızlar
   for (const s of [1, -1]) for (const [x, y] of VN_GUN) {
-    const z = vnNoseZ(H, x, y);
-    out.push(hunTint(hunTube([v(s * x, y, z - 0.1), v(s * x, y, z + 0.008), v(s * x, y, z + 0.014)], [0.039, 0.038, 0.034], D ? 16 : 6), 0x4d5152, 0.6), hunTint(new THREE.CircleGeometry(0.03, D ? 16 : 6).translate(s * x, y, z + 0.0148), 0x030303, 0));
+    // Ağız kabuğun yüzünde: dışı ince çelik bilezik, içi karanlık, ortasında namlunun ucu
+    const n = D ? 20 : 6;
+    const ring = (r: number, d: number) => Array.from({ length: n }, (_, i) => {
+      const [p, q] = [x + r * Math.cos((i / n) * 2 * Math.PI), y + r * Math.sin((i / n) * 2 * Math.PI)];
+      return v(s * p, q, vnNoseZ(H, p, q) + d);
+    });
+    const c = v(s * x, y, vnNoseZ(H, x, y));
+    const nn = v(s * x, y, 0.35).normalize();
+    out.push(hunTint(new HunMesh().fan(ring(0.041, 0.005), nn).geo(), 0x030303, 0));
+    if (D) {
+      out.push(hunTint(new HunMesh().grid([ring(0.049, 0.0005), ring(0.0465, 0.006), ring(0.0395, 0.006)].map((r) => [...r, r[0]]), (p) => p.clone().sub(c).setZ(0.03).normalize()).geo(0.9), 0x5b6062, 0.6));
+      // Namlunun ucu: karanlığın içinde ince halka
+      const nm = (q: number) => ring(q, 0.0062).map((p) => p.add(v(-0.006 * s, -0.006, 0)));
+      out.push(hunTint(new HunMesh().grid([nm(0.019), nm(0.0145)].map((q) => [...q, q[0]]), () => nn).geo(), 0x2c2b29, 0.3));
+    }
   }
   if (!D) return out;
   // ---- Burun kamerasının deliği
@@ -35334,7 +35347,7 @@ function vnSmall(H: SovHull): Geo[] {
   }
   return out;
 }
-const VN_GUN: [number, number][] = [[0.18, -0.322], [0.287, -0.318]];
+const VN_GUN: [number, number][] = [[0.181, -0.325], [0.308, -0.350]];
 /** Burnun (x, y) noktasındaki z'si. */
 function vnNoseZ(H: SovHull, x: number, y: number): number {
   let [a, b] = [3.58, 2.2];
@@ -35359,11 +35372,11 @@ function venomModel(): ModelDef {
   return {
     solids: [...vnBody(H), ...vnCanopy(H), ...vnWings(H), ...vnTail(), ...vnSmall(H)],
     props: [],
-    markZ: -2.52,
+    markZ: -2.45,
     markY: -0.15,
-    markR: 0.175,
-    wingMark: [4.12, 0.43],
-    wingMarkZ: -0.42,
+    markR: 0.177,
+    wingMark: [4.23, 0.455],
+    wingMarkZ: -0.5,
     ownPitot: true,
     ownMast: true,
     flushGuns: true,

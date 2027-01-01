@@ -3,6 +3,7 @@
 #   MO['kes']: gövde kesitleri [z, yarı en, üst, alt]; MO['cy']: kesitin ortası [z, y]; MO['kol']: çerçeve aralığı (m)
 #   MO['parca']: gövdeye kaynaklı öbeklerin numarası [(no, kutu ölçütü)]: 11 kanat, 12 dikey kuyruk, 13 kuyruk eteği ya da sırt borusu, 14 çit,
 #     15 yatay kuyruk, 16 karın yüzgeci, 17 top kaportası, 18 boru ve direk, 20 kokpit çerçeveleri, 23 kanat kökü, 24 ve 25 küçük parçalar; kabuk 10
+#   MO['kabuk'] (isteğe bağlı): gövde kabuğunun kutu ölçütü; MO['frenkanat']: hava freni kanadın üstünde, kanatla aynı boyada
 #   MO['bolme']: öbeğin bir bölümünü başka parçaya ayırır [(no, yüz merkezi, normal ve numaradan maske)]
 #   MO['govz'], MO['bol']: dış kabuğun arka sınırı, öne ve arkaya bölündüğü z'ler; MO['cift']: aynadaki eşinin dokusunu paylaşan eklemler
 #   MO['ic'](X, Y, Z, NX, NY): kabuğun içi (hava ağzı, lüle)
@@ -103,6 +104,8 @@ if ADIM == 'uv':
             pk_ = mo_parcalar(tri, len(me.vertices))
             idler = np.unique(pk_)
             alan = np.array([A[pk_ == i].sum() for i in idler])
+            if MO.get('kabuk'):  # en büyük öbek kabuk değilse (kanadı tek parça, kısa gövdeli uçak): kutu ölçütüne uyanların en büyüğü
+                alan = alan * np.array([bool(MO['kabuk'](*(f9_(P[pk_ == i][..., a9_] if a9_ else np.abs(P[pk_ == i][..., 0])) for a9_ in range(3) for f9_ in (np.min, np.max)))) for i in idler])
             kab = pk_ == idler[np.argmax(alan)]
             prc = np.full(len(A), 25, np.int64)
             for i in idler:
@@ -165,7 +168,7 @@ if ADIM == 'uv':
             prc = np.full(len(A), 3)
             ag = np.where(nn[:, 1] > 0, 0.95, 0.70)
             sinif = (nn[:, 1] > 0) * 1
-        elif o.name.startswith(('j:flap', 'j:aileron')):
+        elif o.name.startswith(('j:flap', 'j:aileron') + (('j:airbrake',) if MO.get('frenkanat') else ())):  # frenkanat: fren kanadın üstünde, kanat gibi boyanır
             prc = np.full(len(A), 6 if 'flap' in o.name else 2)
             ag = np.where(nn[:, 1] > 0, 1.0, 0.76)
             sinif = (nn[:, 1] > 0) * 1

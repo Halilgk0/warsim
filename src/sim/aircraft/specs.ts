@@ -2895,7 +2895,7 @@ export const CEILINGS: Record<string, [ceiling: number, lapse: number]> = {
   f104a: [18170, 0.65], f104g: [15240, 0.65],
   f100d: [15240, 0.85], f8u2: [17680, 0.6], mig19ddr: [17500, 0.75],
   yak23: [14800, 1.03], mig17: [16600, 0.87], mig19pt: [17250, 0.75], mig21: [19000, 0.55], su7b: [17600, 0.55],
-  hunterf6: [15240, 0.92], venomfb4: [13716, 1],
+  hunterf6: [15240, 0.92], venomfb4: [13716, 1.06],
 };
 
 /** 500 m arayla azami hız, tırmanma ve tırmanma hızı (tam gaz ya da kuru itki). */
