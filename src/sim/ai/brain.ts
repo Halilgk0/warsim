@@ -18,7 +18,7 @@ import { bombRunLeader, stickDrop, straggle } from './levelBomb';
 import { perceive, findThreat } from './perception';
 import { climbout, groundUpdate, landing, newOps, type OpsState } from './ops';
 import { burnerControl } from './burner';
-import { missileBreak, newIrState, watchMissiles } from './missiles';
+import { missileBreak, missileSnap, newIrState, watchMissiles } from './missiles';
 import { groupClimb, jetClimb, newSternState, patrolCircle, sternTurn } from './intercept';
 import { FORMATION_NAMES, escortWeave, holdFormation, slotOffset } from './formation';
 import { headingWithAlt, orbitDir, routeTo, terrainFollow } from './nav';
@@ -248,7 +248,7 @@ export class Brain {
     }
 
     const committedAttack = this.attack.phase === 'dive' || this.attack.phase === 'pullout';
-    const canEvade = s.role !== 'bomber' && !committedAttack;
+    const canEvade = !ac.heavy && !committedAttack;
     const threatened = !!this.threat && canEvade && (isFighter || this.threat.pos.distanceTo(ac.pos) < 1000);
 
     if (this.ops.mode === 'landing') {
@@ -271,6 +271,8 @@ export class Brain {
       coverCommand(ac, this, fl.wingLeaderOf(ac)!, world, dt, cmd);
     } else if (ready && isFighter && armed && this.target && !this.detached) {
       combatCommand(ac, this, world, dt, cmd);
+    } else if (s.strikeDuty && ac.missileCount > 0 && !ac.heavy && !committedAttack && missileSnap(ac, this, world, dt, cmd)) {
+      // Taarruza çıkan Buccaneer'ın savunma füzesi: yalnız önünden geçen düşmana fırsat atışı, peşine düşmez
     } else if (this.detached || !fl) {
       this.soloRtb(ac, world, cmd);
     } else {

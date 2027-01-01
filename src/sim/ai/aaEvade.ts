@@ -123,7 +123,7 @@ export function avoidAA(
 export function flakWeave(ac: Aircraft, world: World, dir: Vector3): boolean {
   const last = Math.max(ac.flakTime, ac.flight?.flakTime ?? -1e9);
   if (world.time - last > 25) return false;
-  const bomber = ac.spec.role === 'bomber';
+  const bomber = ac.heavy;
   const half = bomber ? 8 : 5;
   const sign = Math.floor((world.time + (ac.flight?.id ?? ac.id) * 1.3) / half) % 2 === 0 ? 1 : -1;
   rotateH(dir, (bomber ? 14 : 22) * DEG * sign);

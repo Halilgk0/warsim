@@ -301,6 +301,16 @@ export class Aircraft {
     return this.status === 'flying';
   }
 
+  /**
+   * Ağır bombardıman uçağı gibi mi uçar (yatış ve alçalma sınırı, kaçınma yok): bombardıman uçaklarının hepsi; taarruza çıkan
+   * Buccaneer hedefe gidip dönene dek değil, üsse dönerken ve inerken yine öyle.
+   */
+  get heavy(): boolean {
+    if (this.spec.role !== 'bomber') return false;
+    const f = this.flight;
+    return !(this.spec.strikeDuty && f && f.plan.type === 'attack' && (f.phase === 'enroute' || f.phase === 'action' || f.phase === 'egress'));
+  }
+
   /** Havada ve kontrol altında. */
   get airborne(): boolean {
     return this.status === 'flying' && !this.onGround;

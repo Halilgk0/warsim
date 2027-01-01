@@ -387,6 +387,8 @@ export interface AircraftSpec {
   airBrake: number;
   /** Hava savunma görevine de çıkar (devriye, önleme, eskort): bütün avcılar ve füze taşıyan A-4B. */
   airDuty: boolean;
+  /** Yatay bombardımanın yanında alçaktan taarruza da çıkan bombardıman uçağı (Buccaneer S.2). Taarruzda ağır uçak gibi değil taarruz uçağı gibi uçar. */
+  strikeDuty: boolean;
   /**
    * Radarla mesafe ölçen, öndeliği kendisi hesaplayan nişangâh (AN/APG-30 + A-4, AN/APS-67): pilot hedefi izlerken öndelik
    * noktasının gerisinde kalmaz, ateşi daha uzaktan açar (`combat.ts` `gunSolution`, `tryFire`).
@@ -678,6 +680,7 @@ interface AircraftDef {
   diveBrakes?: boolean;
   airBrake?: number;
   airDuty?: boolean;
+  strikeDuty?: boolean;
   radarSight?: boolean;
   radar?: keyof typeof RADARS;
   decoys?: keyof typeof DECOYS;
@@ -2953,7 +2956,7 @@ function derive(dd: AircraftDef): AircraftSpec {
     cdWave: dd.cdWave ?? (dd.cd0 ? 0.02 : 0.12), mcrit: dd.mcrit, mdd: dd.mdd ?? dd.mcrit + 0.1, machTuck: dd.machTuck ?? 0.6, vne: kmh(dd.vneKmh), nMax: dd.nMax,
     rollPeak: d(dd.roll[0]), rollIas: kmh(dd.roll[1]), rollFade: kmh(dd.roll[2]),
     gOnset: dd.gOnset ?? (dd.role === 'bomber' ? 2.5 : 6),
-    rearView: dd.rearView ?? 0.35, diveBrakes: !!dd.diveBrakes, airBrake: dd.airBrake ?? 0, airDuty: dd.role === 'fighter' || !!dd.airDuty, radarSight: !!dd.radarSight || !!dd.radar, radar: dd.radar ? RADARS[dd.radar] : null, decoys: dd.decoys ? DECOYS[dd.decoys] : null, climbRun: !!dd.airBrake, wideTurn: dd.nMax > 4 && dd.massEmpty / dd.wingArea > 300, flapCl: dd.flapCl, flapDrag: dd.flapDrag, takeoffCl: dd.takeoffCl, tactic: dd.tactic,
+    rearView: dd.rearView ?? 0.35, diveBrakes: !!dd.diveBrakes, airBrake: dd.airBrake ?? 0, airDuty: dd.role === 'fighter' || !!dd.airDuty, strikeDuty: !!dd.strikeDuty, radarSight: !!dd.radarSight || !!dd.radar, radar: dd.radar ? RADARS[dd.radar] : null, decoys: dd.decoys ? DECOYS[dd.decoys] : null, climbRun: !!dd.airBrake, wideTurn: dd.nMax > 4 && dd.massEmpty / dd.wingArea > 300, flapCl: dd.flapCl, flapDrag: dd.flapDrag, takeoffCl: dd.takeoffCl, tactic: dd.tactic,
     visualRange: dd.visualRange ?? 5000, tailDragger: dd.tailDragger, guns: dd.guns, turrets: dd.turrets ?? [],
     loadouts: [], hardpoints: STORE_TABLE[dd.id]?.hardpoints ?? [], maxLoad: STORE_TABLE[dd.id]?.maxLoad ?? 0,
     family: dd.family ?? familyOf(dd.origin), dive: dd.dive, buildTime: dd.buildTime, cruiseAlt: dd.cruiseAlt, playable: dd.playable ?? true, spinProne: SPIN_PRONE[dd.id] ?? 1, supersonic: !!dd.cd0,

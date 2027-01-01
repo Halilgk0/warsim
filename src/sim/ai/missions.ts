@@ -117,7 +117,7 @@ export function fightsAir(spec: AircraftSpec, type: MissionType | undefined): bo
 
 /** Uçak tipi bu göreve çıkabilir mi. */
 export function missionFits(spec: AircraftSpec, type: MissionType): boolean {
-  return MISSION_ROLES[type].includes(spec.role) || (spec.airDuty && AIR_MISSIONS.has(type));
+  return MISSION_ROLES[type].includes(spec.role) || (spec.airDuty && AIR_MISSIONS.has(type)) || (spec.strikeDuty && type === 'attack');
 }
 
 /** Planlayıcıda hangi ayarların bu görev için anlamlı olduğu. */
@@ -196,7 +196,7 @@ export interface MissionPlan {
 
 /** Role ve göreve göre olağan formasyon. */
 export function defaultFormation(spec: AircraftSpec, type: MissionType): FormationType {
-  return spec.role === 'bomber' ? 'box' : fightsAir(spec, type) && type !== 'attack' && type !== 'diveBomb' ? 'finger4' : type === 'attack' ? 'echelonR' : 'vic';
+  return spec.role === 'bomber' && type !== 'attack' ? 'box' : fightsAir(spec, type) && type !== 'attack' && type !== 'diveBomb' ? 'finger4' : type === 'attack' ? 'echelonR' : 'vic';
 }
 
 export function defaultPlan(type: MissionType, spec: AircraftSpec): MissionPlan {

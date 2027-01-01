@@ -892,7 +892,7 @@ function defensive(ac: Aircraft, brain: Brain, threat: Aircraft, world: World, d
   } else if (ac.speed < vCorner * 0.7 && ac.pos.y - groundLevel(ac.pos.x, ac.pos.z) > 1200) {
     cmd.dir.set(ac.fwd.x, -0.9, ac.fwd.z);
     brain.status = L('Savunma: dalışla hız kazan', 'Defensive: diving for speed');
-  } else if (s.role === 'bomber') {
+  } else if (ac.heavy) {
     // Bombardıman uçağı manevra yapmaz, nişancılar savunur
     return;
   } else {

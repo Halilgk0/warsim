@@ -1229,7 +1229,8 @@ export class Planner {
     if (h) {
       const cur = curOf(h, selSide);
       const cap = capOf(h, this.has);
-      const opts = Object.values(STORES).filter((st) => fits(spec, h, st) && (ordOk || st.kind === 'tank' || st.kind === 'gunpod' || st.kind === 'missile'));
+      const opts = Object.values(STORES).filter((st) => fits(spec, h, st) && (ordOk || st.kind === 'tank' || st.kind === 'gunpod' || st.kind === 'missile')
+        && !(spec.strikeDuty && this.st!.type === 'levelBomb' && (st.kind === 'rocket' || st.kind === 'missile')));
       const store = cur ? STORES[cur.store] : undefined;
       const maxN = store ? Math.max(1, Math.min(maxOn(h, store), Math.floor(cap / store.mass))) : 0;
       const pyl = pylonsOf(h, { hp: h.id, store: '', n: 1, side: selSide });
@@ -1349,7 +1350,9 @@ export class Planner {
     const suggested = this.suggestLoadout(spec, mission);
     const k = escort ? 'e' : 'f';
     const ordAllowed = MISSION_FIELDS[mission].ordnance;
-    const usable = currentLoads(spec.loadouts.filter((l) => ordAllowed || (!l.bombCount && !l.rocketCount)), this.has, pk.loadoutId);
+    // İki görevi de uçan bombardıman uçağında (Buccaneer) roket ve füze yalnız taarruzda listelenir: yatay bombardımanda atılmıyorlar
+    const level = mission === 'levelBomb' && spec.strikeDuty;
+    const usable = currentLoads(spec.loadouts.filter((l) => (ordAllowed || (!l.bombCount && !l.rocketCount)) && !(level && (l.rocketCount || l.missileCount))), this.has, pk.loadoutId);
     const strikeOf = (l: Loadout) => l.bombKg + l.rocketCount * 30;
     const maxStrike = Math.max(1, ...usable.map(strikeOf));
     const irMax = Math.max(0, ...usable.map((l) => l.missileCount));

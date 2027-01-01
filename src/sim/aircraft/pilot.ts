@@ -115,7 +115,7 @@ export function resetCommand(c: FlyCommand, ac: Aircraft): void {
   c.rollOut = false;
   c.flaps = false;
   // Bombardıman uçakları (ve G sınırı düşük ağır uçaklar) 55°'den fazla yatmaz
-  c.maxBank = ac.spec.role === 'bomber' || ac.spec.nMax <= 4 ? 55 * (Math.PI / 180) : Math.PI;
+  c.maxBank = ac.heavy || ac.spec.nMax <= 4 ? 55 * (Math.PI / 180) : Math.PI;
   c.circuit = false;
   c.wep = false;
   c.afterburner = false;
