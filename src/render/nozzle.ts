@@ -158,8 +158,8 @@ const LOOKS: Record<RingKind, FlameLook> = {
   },
   // Lightning (Avon 301R, kullanıcının gece videosu): ince uzun iki somon pembesi sütun; boydan boya eşit aralı sıkı halkalar, ucu mora çalar
   avonr: {
-    len: 16, dusk: 0.13, cell: 0.72, gem: 0.3, gemW: 1, damp: 0.055, tube: 0.35, streak: 1, core: 0.36,
-    colors: [[1.15, 0.36, 0.25], [0.86, 0.25, 0.21], [1.3, 0.72, 0.52], [0.44, 0.09, 0.15], [1, 0.72, 0.64]],
+    len: 18.5, dusk: 0.13, cell: 0.67, gem: 0.52, gemW: 1.05, damp: 0.045, tube: 0.42, streak: 0.7, core: 0.3,
+    colors: [[1.02, 0.3, 0.42], [0.84, 0.235, 0.255], [1.3, 0.72, 0.55], [0.35, 0.07, 0.26], [1, 0.68, 0.58]],
     plasma: true, hot: [[1, 0.34, 0.2], [1, 0.72, 0.54]],
   },
 };
