@@ -159,7 +159,7 @@ export const LOOK_TABLE: Readonly<Record<string, readonly [string, ...string[]]>
   yak28b: ['su', 'kurdele-altin', 'isik-kirmizi'],
   tu4: ['su', 'kiragi', 'sus-altin', 'kizak'],
   hunterf6: ['uk', 'kar', 'boya-karaoklar', 'isik-renkli'],
-  venomfb4: ['uk', 'kurdele-yesil', 'isik-sicak'],
+  venomfb4: ['uk', 'kurdele-kirmizi', 'isik-sicak'],
   javelin9: ['uk', 'kiragi', 'isik-kirmizi'],
   scimitar: ['uk', 'kar', 'isik-sicak'],
 };

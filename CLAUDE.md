@@ -855,6 +855,23 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
         öne katlanan ana takım (`gearTuck.ts`, `gearMotion.ts`). Boya ortak: `ozel_tu4.py` (`doku.py` `STYLES` 'b29' ve 'tu4'); geometrileri bir olduğu için
         ikinci uçak birincinin saklanan haritalarıyla pişer. `MO['percin']`: büyük uçakta perçinin izi piksele göre soluklaşır (yoksa "fermuar" gibi).
         Tu-4'ün taretlerinde NR-23. Ağaçta Pe-8'den sonra; `tech.ts` `PATH_PARENT` Il-28'in öncülünü Tu-2'de tutar.
+    - İngiltere'nin altısı (2027-01-01; kullanıcının listesi ve görselleri, kaynaklar `specs.ts` ve `stores.ts` tanımlarının üstünde): Venom FB.4
+      (`venomfb4`, model `venom`), Hunter F.6 (`hunterf6`, `hunter`), Javelin FAW.9 (`javelin9`, `javelin`), Scimitar F.1 (`scimitar`), Lightning F.6
+      (`lightningf6`, `lightning`), Buccaneer S.2 (`buccaneers2`, `buccaneer`). Ansiklopedide gizliler (makaleler `makale/ingiliz-jet.ts`).
+      - Araştırma: Vampire → Venom, Sea Fury → Hunter → Lightning, Meteor F.8 → Javelin, Attacker → Scimitar, Canberra → Buccaneer (`tech.ts`
+        `PATH_PARENT`). Düğümler `nationTech.ts` `uk_*`: Ghost, Avon 200, Avon 301R, Sapphire, Spey, ADEN topu, Firestreak, Red Top, AIM-9B, SRAAM.
+      - Füzeler ısı güdümlü: Firestreak, Red Top, AIM-9B ve SRAAM (1974–77'de yalnız Hunter'da denendi, adında "deneme füzesi" yazar). Radar ve
+        komuta güdümlüler (Fireflash, Bullpup, Martel) yok. Flare ve chaff kutusu hiçbirinde yok. Modelleri `storeModels.ts` `UK_MISSILES`.
+      - Modeller `models.ts` "ingiliz ortak" bölümündeki işlevleri paylaşır (`ingNose`, `ingTail`, `ingFillet`, `ingCanopy`, `ingHole`, `ingLid`). Düşük
+        kalitede her biri 5–6 bin üçgenlik sade hâliyle. Kısa ad (`abbr`) 12 harfi geçmesin: araştırma kartında kesiliyor ("Javelin FA…").
+      - Lüleler `nozzle.ts`: `saph` (Javelin), `avonr` (Lightning). Javelin'in art yakıcısı gerçekte yalnız 6.000 m'nin üstünde işe yarardı; oyunda her
+        yükseklikte yanar (bilinçli sadeleştirme).
+      - Boya `ozel_<uçak>.py`. Ortak adımlar `metal_ortak.py`; gövdeden ayrı kabukları olan uçakta (Javelin'in motor gövdeleri) `MO['kabuk_ek']` ve
+        `MO['disyuz']`, tek boyanın parlaklığını kısmak için piksel başına çarpan `KATMAN['parlak']` (radar başlığı ayna gibi çıkıyordu).
+      - Gösteri boyaları sıradışı görünüm: Hunter'ın siyahı `boya-karaoklar`. İngiliz rozeti ve tek kuyruğun bayrağı oyunda çizilir (`skin.ts`); çift
+        kuyrukta (Venom) bayrak dokuda. Dikey kuyruğu boyalı uçakta (Javelin) `finMarkY: 9` oyunun bayrağını kapatır.
+      - Ölçüm (4'e 4, kayıp bizim–onların): Hunter–MiG-15 2–15, Hunter–MiG-17F 12–8, Venom–F-84G 0–14, Venom–MiG-15 3–6, Javelin–MiG-15 0–32
+        (füzeler; flare'i olmayana karşı). 4 Javelin 6 B-17'nin ortalama 4,7'sini düşürür, 1,3'ünü kaybeder.
     - Kolun yoldaki tırmanışı ve devriye (2026-12-25, yeni jetler; ölçüm `tools/sim/devriye_jet`):
       - Lider en iyi tırmanma hızının biraz üstünde tırmanır (`perf.vy` + 0,06 Mach; `groupClimb`), gazı %95'te tutar ve kol dağılınca kısar;
         kanat adamı liderden dik tırmanmaz, önce hızlanır (`limitFollow`). Yavaş tiplerle giden jet onların temposunda tırmanır (`jetsOnly`).
