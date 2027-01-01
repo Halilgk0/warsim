@@ -1217,7 +1217,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       ekran kartı +%1.
   - `models.ts`: kodla üretilen parametrik uçaklar. Modelde `+x` sol kanat (burun `+z`, üst `+y`).
     - **Modeller arka planda kurulur** (2027-01-01; `modelLoad.ts`, `modelPack.ts`): yeni bir tür sahneye ilk çıkınca modelinin
-      kurulması telefonda kareyi 0,8–1,7 sn donduruyordu. Oyun akarken model bir işçide kurulur, hazır ağlar sayfaya aktarılır; uçak (ve
+      kurulması telefonda kareyi 1,2–1,9 sn donduruyordu. Oyun akarken model bir işçide kurulur, hazır ağlar sayfaya aktarılır; uçak (ve
       park yeri) hazır olunca çizilir. Yükleme ekranı, video kaydı, görsel araçları ve pencereler (hangar, araştırma…) eskisi gibi kurdukları
       karede çizer. İşçi açılamazsa, 10 sn yanıt vermezse ya da cihaz belleği 2 GB'ysa model sayfada kurulur. MiG-15 gövdesi glb'den: hep sayfada.
       - İşçi `modelLoad.ts`'in kendisidir ve paketin "modeller" parçasını çalıştırır (`vite.config.ts`): **`models.ts` ve içe aktardıkları
@@ -1226,8 +1226,8 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
         `adoptModel` onu da taşımalı; `modelPack.ts` tanımadığı türde hata verir (o model sayfada kurulur, konsola yazar).
       - Kurulumun kendisi de iki kat hızlandı (kırık normaller, dönel gövde kökleri, gövde–kanat kesişimi: `geoTools.ts`, `cruRoot`, `last3`). Sıcak
         işlevde her çağrıda yeni dizi ya da tablo kurma: tabloyu dışarı al.
-      - Ölçüm (4× yavaş işlemci, Yüksek; en uzun duraklama): Javelin 1.174 → 142 ms, Buccaneer 1.735 → 111, Lightning 1.088 → 95 (Orta);
-        Düşük'te 54 ms. 132 türün iki ayrıntı düzeyi eski kodla aynı.
+      - Ölçüm (4× yavaş işlemci, Yüksek; en uzun duraklama): Javelin 1.174 → 142 ms, Buccaneer 1.903 → 111, Lightning 1.820 → 95 (Orta);
+        Düşük'te 54 ms (betik scratchpad `yagmur/teljet.cjs`). 132 türün iki ayrıntı düzeyi eski kodla aynı.
     - Gölgelendirici hata denetimi yayında kapalı (`warm.ts` `quietShaders`: her gölgelendiricinin ilk kullanımında telefonu ~10 ms bekletiyordu).
       Derlenmiş sürümü denerken adrese `?glsl` ekle, yoksa gölgelendirici hatası konsola düşmez.
     - Araştırma ağacındaki bütün jetler üç görünüş çiziminden kurulur (ölçüler px/m ile çizimden okunur, fotoğrafla
