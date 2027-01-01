@@ -268,6 +268,10 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       savunma ve yatırım payı tehdide göre (`threat`: son 30 dk vurulduysa savunma ×1,6, 60 dk sakinse savunma ×0,6 ve
       yatırım ×1,3); ağır hasarlı maden varken yeni maden yok; itfaiyenin alanındaki maden, batarya ve radar yola bağlanır
       (`linkToRoads`). 240 dk ölçümünde maden 2 → 4, kazanç +%46, filo 15 → 18.
+      Derin maden (2027-01-02): ilk üç ocak sıradan, dördüncüden sonrası derin (`DEEP_AFTER = 3`). Erken kurunca pahalı ocak savunmadan
+      ve filodan yiyor: 240 dk × 12 tohumda taraf başına kazanç 337 bin; derin ocak ikinciden sonra −%19, üçüncüden sonra −%6,5;
+      dördüncüden sonra aynı (dört saatte dördüncü ocağa varmıyorlar). 480 dk × 10 tohumda kazanç −%1, filo, elenen ve düşürme aynı;
+      ilk derin ocak 270–480. dakikada.
     - Fabrikası yıkılan bot (2026-12-11, oyuncu bildirimleri #76/#81: "fabrikalarını bombaladım, iki saat sonra bile yenisini kuramadılar";
       `commander.ts` `rebuildFactory`): son fabrikası yıkılan bot parayı yenisine ayırır (`reserve`); o arada konut, üretim, yatırım ve
       savunma harcaması yok, yalnız hava üssü onarılır; devriye ve akınlar sürer. Yenisi üssün fabrika yerine kurulur (`placeBaseFactory`,
@@ -529,6 +533,13 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       (`Structure.trade`, kayda yazılmaz). Yerleştirirken şeritte o yerin kazancı, haritada müşteri evlerin payı (`ui/placing.ts`). Botlar 10 evde bir bakkal, 24
       evde bir mağaza kurar (`buildShops`). Modeller `cityModels.ts` `cornerShop` (üç biçim), `departmentStore` (iki biçim), ~3.300–4.500
       üçgen; tabela yazısı `lettering` (harfler `GLYPH`'te). Deneme `tools/sim/dukkan`.
+    - Derin maden ocağı (2027-01-02, kullanıcı isteği; tür `deepmine`, yalnız erken erişimde): daha derine iner, verimli damara daha sık
+      rastlar, aynı damardan biraz daha çok kazandırır. 18.000 kr (sıradan 11.000), inşaat 240 sn (150), sağlık 1.200 (900), taban
+      160×124 m; araştırma istemez. Verim `economy.ts` `deepRichness`: yüzeydeki damarla ondan bağımsız derin damarın iyisi (aynı yerde
+      sıradan ocaktan kötü çıkmaz), gelir ×1,2 (`DEEP_MINE_GAIN`). Üç haritada 6.000'er uygun yerde zengin damar %8 → %16, verimli ve üstü
+      %36 → %60; ortalama gelir 436 → 694 kr/dk, geri ödeme ikisinde de ~25 dk. Her ocak sonrakini %30 pahalılaştırır, iki tür birlikte
+      sayılır. Madenle ilgili her kural `structure.ts` `isMine` ile sorulur (`kind === 'mine'` yazma). Harekât sıradan ocakla başlar.
+      Botlar: yukarıda "Bot ekonomisi". Deneme `tools/sim/derin_maden` (damar, kural, kayıt, itfaiye).
     - Para kalemleri: `world.pay` / `earn` kalem alır (`economy.ts` `MoneyCat`), toplamlar `Team.flow`'da; belediye
       ekranı (`ui/town.ts`) bunları gösterir. Belediye ekranında personel dökümü de var (uçuşta, bakımda, itfaiyede, boşta, yerine gelen). Yeni ödeme ya da gelir eklerken kalemini ver.
     - `airDefense.ts`: silahlar gerçek sistemlerdir (kaynaklar dosyanın başında). Silah kimlikleri (`mg`, `aa88`…) kayıtlara yazılır, değişmez.
@@ -1555,7 +1566,16 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
   - **İnşaat görünümü** (`construction.ts`, `structures.ts` `sync`): bina yerel kırpma düzlemiyle yerden yükselir
     (`renderer.localClippingEnabled`). Ana gövde inşaatın %90'ında tamamlanır, baca ve kuleler son %10'da. Her binanın
     çevresinde ahşap iskele, büyük yapıda vinç ve malzeme yığını; hava üssünde iskele yok.
-    - Bina gövdesi `ArchBatch`'in parça başına yüzey türünden bulunur (`userData.surfs`).
+    - Bina gövdesi `ArchBatch`'in parça başına yüzey türünden bulunur (`userData.surfs`). Parçaları birbirine bağlı tesiste (derin ocağın
+      bant galerileri) bu yol bütün tesisi tek kafese sokar: yapı iskele yerlerini ve vinci kendi verir (`BodyInfo`, `deepMineSites`).
+    - Yapı ışıkları inşaatta ve yıkıntıda sönük (`structures.ts` `lampsOn`; yarım kulenin üstünde ikaz lambası yanıyordu).
+  - **Derin maden ocağı** (2027-01-02, `deepMine.ts`; kullanıcı: "2. nesil uçakların olduğu dönemden gibi"): 1960'ların ocağı, sıradan ocaktan
+    ilk bakışta ayrılsın. İki beton kuyu kulesi (tepede camlı vinç dairesi, yanıp sönen kırmızı ikaz), tuğla ve şeritli sac kuyu binası,
+    kömür yıkama tesisi, konik beton çöktürme havuzu, ayaklı kapalı bant galerileri, altından tren geçen yükleme silosu, kömür yığını
+    (serici bant, dozer, damperli kamyon), üç katlı camlı büro, servis otobüsü ve otopark, portal vinçli malzeme sahası. ~12.900 üçgen
+    (sıradan 9.800). Araç gövdeleri `SURF.plain` (`SURF.metal` yıpranması üst yüzlerde leke gibi). Tuğla ve vurgu rengi kimlikten.
+    Model değişince: `node tools/uretim/yapilar.mjs deepmine` (inşa menüsü) ve `node tools/uretim/gorseller.mjs yapi-deepmine-0
+    yapi-deepmine-1 yapi-deepmine-2` (hazine).
   - Hava üssü ve fabrika ayrıntıları (`structures.ts`): `watchOffice`, `airfieldFire`, `fuelFarm`, `fuelBowser`,
     `aircraftTractor`, `starterTrolley`, `windsock`, `latticeMast`, `waterTower`, `bombTrolley`.
     - Üs ~89 bin (araçlarla), fabrika ~36 bin üçgen (öncesi 50 ve 23 bin).
