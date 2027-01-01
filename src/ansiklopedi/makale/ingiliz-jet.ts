@@ -240,7 +240,7 @@ export const SCIMITAR: Article = {
   ],
   inGame: [
     t(
-      'Oyunda Attacker’ın ardından gelen ağır avcı-bombardıman uçağıdır: iki motoru yükle bile hızlı tırmandırır, alçakta ses hızına çok yaklaşır. Yavaş uçarken ve inerken üflemeli flaplarını açar. Burnunun altındaki hava girişlerinin yanında dört 30 mm topu, top başına 160 mermisi vardır.',
+      'Oyunda Attacker’ın ardından gelen ağır avcı-bombardıman uçağıdır: iki motoru yükle bile hızlı tırmandırır, alçakta ses hızına çok yaklaşır. Yavaş uçarken ve inerken üflemeli flaplarını açar. Hava girişlerinin yanında dört 30 mm topu, top başına 160 mermisi vardır.',
       'In the game it is the heavy fighter-bomber that follows the Attacker: its two engines climb fast even with a load, and low down it comes very close to the speed of sound. It lowers its blown flaps in slow flight and for landing. It has four 30 mm cannon beside the air intakes with 160 rounds each.',
     ),
     t(
