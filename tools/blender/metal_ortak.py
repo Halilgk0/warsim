@@ -688,7 +688,10 @@ if ADIM == 'son':
         bas_i(a_.i[j], m * mix, renk)
 
     def boya(m, renk):
-        K[...] = K * (1 - m[:, None]) + renk * m[:, None]
+        def is_(b_, e_):
+            r_ = renk[b_:e_] if np.ndim(renk) == 2 and len(renk) == len(K) else renk
+            K[b_:e_] = K[b_:e_] * (1 - m[b_:e_, None]) + r_ * m[b_:e_, None]
+        satirlar(is_, len(K))
 
     def doldur(yuz, sk, renk, mix=1.0, yk=0.0048):
         for ad_ in yuz_(yuz):

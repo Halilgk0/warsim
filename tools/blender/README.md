@@ -109,7 +109,12 @@ node tools/ansiklopedi/gorseller.mjs <uçak>   ve   node tools/uretim/gorseller.
   'uv' ve 'bolge' adımları temel reçeteden okunur. Süssüz çıplak metal örneği `ozel_il28.py`: gövde, nasel ve kanat adaları dikişlere koşut
   açılır (çizgi doku eksenine oturur, basamaklanmaz), ara kaburgalar bölge bölge kaybolur; kanat kökü kaplaması kendi adasında, çizgisiz.
   Reçeteyi denerken `DOKU_SAKLA=<klasör>` ver: UV, konum, normal, parça ve gölge haritaları orada saklanır; geometri ve reçetenin
-  `dikis` adımından önceki kısmı değişmedikçe yeniden kullanılır (2K ~9,5 → ~4,5 dk). Tür başına ~0,5 GB (4K karoları da saklanırsa ~3 GB): iş bitince klasörü sil.
+  `dikis` adımından önceki kısmı değişmedikçe yeniden kullanılır. Tür başına ~0,5 GB (4K karoları da saklanırsa ~3 GB): iş bitince klasörü sil.
+- Pişirme hızı (2027-01-01; sonuç aynı, karo başına ~7 → ~2–4 dk): `doku.py` piksel hesabını `parcali` ile parça parça çok çekirdekte yapar
+  (`DOKU_IS` iş parçacığı, varsayılan 8); konum, normal, numara ve gölge haritaları bütün parçalar tek ağda birleştirilerek bir kerede pişer
+  (`tek_ag`; Blender eskiden her parça için bütün görüntüyü dolaşıyordu). Tek ağda `use_clear=False` şart: yoksa parça aralarındaki boşluk da
+  boyalı sayılır. `DOKU_SAKLA` verilince dört karo aynı doku yerleşimini paylaşır, süslü boya olağan boyanın haritalarını kullanır.
+  `DOKU_PROFIL=1` adımların süresini döker. Yeni ağır bir adım yazarken bütün görüntü üstünde `np` işlemi yerine `parcali` kullan.
 - Çıplak metal jetlerin ortak adımları (2026-12-30): `metal_ortak.py`. `ozel_mig17/19/21.py`, `ozel_su7b.py` ve `ozel_yak23.py` onu çağırır, yalnız
   kendi dikişlerini, kapaklarını, yazılarını ve lekelerini verir. Parçalar sayıyla (10 kabuk, 11 kanat, 12 dikey kuyruk, 13 kuyruk kökü, 14 kanat
   perdesi, 15 yatay kuyruk, 20 kanopi çerçevesi, 23 kanat kökü…). `KUBBE`: başı dışarıda kalan yarım küre perçin sıraları (Yak-23); `perc_basi(güç, hariç)`.
@@ -122,7 +127,7 @@ node tools/ansiklopedi/gorseller.mjs <uçak>   ve   node tools/uretim/gorseller.
 - 4K doku (2026-12-26, masaüstü uygulamasının Ultra'sı; `platform.ts` `RICH`): önce 2K sürümü pişir, sonra aynı geometriyle
   `node tools/blender/dort_k.mjs <geo.json> <çalışma klasörü> <model> [aynı anda kaç karo]` → `public/ucak4k`. `doku.py` her karoda yalnız
   atlasın dörtte birini 4K yoğunluğunda boyar (`DOKU_KARO=i,j`, 64 piksel payla); dikiş ve perçin 2K'dakinden ince ama bir pikselden kalın kalır.
-  Karo başına ~9 dk ve en çok ~11 GB bellek; yarım kalırsa biten karolar atlanır. Tek parça 4K pişirme 18 GB'ı aştı, kullanma.
+  Karo başına ~2–4 dk ve en çok ~8,5 GB bellek (32 GB'ta üç karo birden); yarım kalırsa biten karolar atlanır. Tek parça 4K pişirme 18 GB'ı aştı, kullanma.
   Tür `models.ts` `RICH_KINDS`'e eklenir.
 
 ## Sıfırdan kurulan toplar ve araçlar (2026-12-22)

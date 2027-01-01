@@ -26,6 +26,10 @@ if KARO:
     RES = 2 * TEX
 rng = np.random.default_rng(1937)
 SAAT = time.time()
+if os.environ.get('DOKU_PROFIL'):
+    import cProfile, pstats
+    _pr = cProfile.Profile()
+    _pr.enable()
 
 
 def sure(ad):
@@ -50,6 +54,13 @@ if os.environ.get('DOKU_SAKLA'):
     if os.path.exists(SAKLA + '_kim.npy'):  # kimlik en son yazılır: o varsa ötekiler tamdır (gölge ayrı, yoksa pişer)
         SAKLI = {k_: np.load(f'{SAKLA}_{k_}.npy') for k_ in ('uv', 'txo', 'pos', 'nrm', 'kim', 'ao') if os.path.exists(f'{SAKLA}_{k_}.npy')}
         print('SAKLI haritalar', SAKLA)
+# Dört karonun yerleşimi aynıdır: ilk pişen karo karo dönüşümünden önceki köşeleri, piksel boyunu ve yüzlerin parça numarasını saklar
+YER, ORTAK = None, {}
+if SAKLA and KARO:
+    YER = os.path.join(os.environ['DOKU_SAKLA'], f"{KIND}_{RES}_yer_{oz_.hexdigest()[:10]}")
+    if not SAKLI and os.path.exists(YER + '_parca.npy'):  # parça numaraları en son yazılır
+        ORTAK = {k_: np.load(f'{YER}_{k_}.npy') for k_ in ('uv', 'txo', 'parca')}
+        print('SAKLI yerleşim', YER)
 
 
 def sakla(**k):
@@ -644,14 +655,14 @@ for o in objs:
 bpy.context.view_layer.objects.active = objs[0]
 bpy.ops.object.mode_set(mode='EDIT')
 bpy.ops.mesh.select_all(action='SELECT')
-if SAKLI:
+if SAKLI or ORTAK:
     bpy.ops.uv.smart_project()  # yalnız UV katmanı açılsın; köşeler aşağıda saklı yerleşimden
 else:
     bpy.ops.uv.smart_project(angle_limit=math.radians(52), island_margin=0.0015, area_weight=0.0, correct_aspect=True, scale_to_bounds=False)
     ozel('uv')  # kendi yerleşimini kuran uçakta seçim boş kalır: sonraki paketleme bir şey değiştirmez
     bpy.ops.uv.pack_islands(margin=0.0015, rotate=True)
 bpy.ops.object.mode_set(mode='OBJECT')
-if not SAKLI:
+if not SAKLI and not ORTAK:
     for o in objs:
         for d in o.data.uv_layers.active.data:
             d.uv = (0.02 + d.uv[0] * 0.98, 0.02 + d.uv[1] * 0.98)
@@ -678,7 +689,27 @@ elif KARO:
         yar = np.cumsum([v[1] for v in dn])
         return dn[int(np.searchsorted(yar, yar[-1] / 2))][0]
 
-    KARO_TXO = karo_txo()
+    if ORTAK:
+        n_ = f_ = 0
+        for o in objs:
+            m_, k_ = len(o.data.loops) * 2, len(o.data.polygons)
+            o.data.uv_layers.active.data.foreach_set('uv', ORTAK['uv'][n_:n_ + m_])
+            p_ = ORTAK['parca'][f_:f_ + k_]
+            if k_ and not np.isnan(p_[0]):  # kendi parça numarası olmayan nesne NaN yazılır
+                o.data.attributes.new('parca', 'FLOAT', 'FACE').data.foreach_set('value', p_)
+            n_, f_ = n_ + m_, f_ + k_
+        KARO_TXO = float(ORTAK['txo'][0])
+    else:
+        KARO_TXO = karo_txo()
+        if YER:
+            uv_, pr_ = [np.empty(len(o.data.loops) * 2, np.float32) for o in objs], [np.full(len(o.data.polygons), np.nan, np.float32) for o in objs]
+            for o, a_, p_ in zip(objs, uv_, pr_):
+                o.data.uv_layers.active.data.foreach_get('uv', a_)
+                if 'parca' in o.data.attributes:
+                    o.data.attributes['parca'].data.foreach_get('value', p_)
+            np.save(YER + '_uv.npy', np.concatenate(uv_))
+            np.save(YER + '_txo.npy', np.array([KARO_TXO]))
+            np.save(YER + '_parca.npy', np.concatenate(pr_))
     m_ = PAY / TEX
     for o in objs:
         for d in o.data.uv_layers.active.data:
@@ -710,8 +741,49 @@ def part_id(name):
     return 5
 
 
-def bake_emit(target, fn):
+def tek_ag():
+    # Pişirici her nesne için bütün dokuyu baştan dolaşır (4K karoda nesne başına ~2 sn, 30–40 nesne × 3 harita): parçalar yalnız pişirirken
+    # tek ağda birleşir, kimlik yüz özniteliğinde taşınır. Asıl nesneler yerinde durur, çizimden gizlenir
+    kop = []
     for o in objs:
+        k_ = o.copy()
+        k_.data = o.data.copy()
+        if 'parca' not in k_.data.attributes:
+            a_ = k_.data.attributes.new('parca', 'FLOAT', 'FACE')
+            a_.data.foreach_set('value', np.full(len(k_.data.polygons), part_id(o.name) / 10.0, np.float32))
+        scene.collection.objects.link(k_)
+        kop.append(k_)
+    for o in objs:
+        o.hide_render = True
+    bpy.ops.object.select_all(action='DESELECT')
+    for k_ in kop:
+        k_.select_set(True)
+    bpy.context.view_layer.objects.active = kop[0]
+    bpy.ops.object.join()
+    t_ = bpy.context.view_layer.objects.active
+    t_.name = 'tek'
+    return t_
+
+
+def tek_sil():
+    global TEK
+    if TEK is not None:
+        me_ = TEK.data
+        bpy.data.objects.remove(TEK, do_unlink=True)
+        bpy.data.meshes.remove(me_)
+        TEK = None
+        for o in objs:
+            o.hide_render = False
+
+
+TEK = None
+
+
+def bake_emit(target, fn):
+    global TEK
+    if TEK is None:
+        TEK = tek_ag()
+    for o in (TEK,):
         mat = bpy.data.materials.new(f'b_{o.name}')
         mat.use_nodes = True
         nt = mat.node_tree
@@ -726,11 +798,10 @@ def bake_emit(target, fn):
         o.data.materials.clear()
         o.data.materials.append(mat)
     bpy.ops.object.select_all(action='DESELECT')
-    for o in objs:
-        o.select_set(True)
-    bpy.context.view_layer.objects.active = objs[0]
+    TEK.select_set(True)
+    bpy.context.view_layer.objects.active = TEK
     scene.cycles.samples = 1
-    bpy.ops.object.bake(type='EMIT', margin=8)
+    bpy.ops.object.bake(type='EMIT', margin=8, use_clear=False)  # tek nesnede varsayılan, parça aralarını da yazıp kaplı sayar
     return np.array(target.pixels[:], np.float32).reshape(target.size[1], target.size[0], 4)
 
 
@@ -763,6 +834,7 @@ else:
     cover = Ip[..., 3] > 0.5
     pid = np.rint(Ip[..., 0] * 10).astype(np.int32) * cover
     sakla(pos=Pp[..., :3], nrm=Np[..., :3], kim=pid.astype(np.uint8))
+    tek_sil()
 sure('konum haritaları')
 PARCA = pid  # uçağın tarifi için ham parça numaraları; bu dosyanın geri kalanı yalnız genel numaraları bilir
 if pid.max() >= 10:
@@ -934,16 +1006,67 @@ def vnoise(px, py, pz):
     ix, iy, iz = np.floor(px).astype(np.int64), np.floor(py).astype(np.int64), np.floor(pz).astype(np.int64)
     fx, fy, fz = px - ix, py - iy, pz - iz
     sx, sy, sz = fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy), fz * fz * (3 - 2 * fz)
+    # Sekiz köşenin hash3'ü: çarpımlar ve ağırlıkların ortak kısmı bir kez; karıştırmanın yalnız alt 32 biti gerekli (sonuç bit bit aynı)
+    hx, hy, hz = ix * 73856093, iy * 19349663, iz * 83492791
+    hx, hy, hz = (hx, hx + 73856093), (hy, hy + 19349663), (hz, hz + 83492791)
+    wx, wy, wz = (1 - sx, sx), (1 - sy, sy), (1 - sz, sz)
     out = 0
     for dx in (0, 1):
         for dy in (0, 1):
+            hxy, wxy = hx[dx] ^ hy[dy], wx[dx] * wy[dy]
             for dz in (0, 1):
-                w = (sx if dx else 1 - sx) * (sy if dy else 1 - sy) * (sz if dz else 1 - sz)
-                out = out + w * hash3(ix + dx, iy + dy, iz + dz)
+                h = hxy ^ hz[dz]
+                h = (h ^ (h >> 13)).astype(np.uint32)
+                h *= np.uint32(1274126177)
+                h ^= h >> 16
+                h &= 0xFFFF
+                v = h.astype(np.float32)
+                v /= 65535.0
+                out = out + wxy * wz[dz] * v
     return out
 
 
+HAVUZ = None
+
+
+def _havuz():
+    global HAVUZ
+    if HAVUZ is None:
+        from concurrent.futures import ThreadPoolExecutor
+        HAVUZ = ThreadPoolExecutor(int(os.environ.get('DOKU_IS', '8')))
+    return HAVUZ
+
+
+def satirlar(fn, n, n_=1 << 15):
+    # Yerinde hesap: fn(ilk, son) satır dilimlerinde, birden çok iş parçacığında
+    list(_havuz().map(lambda b_: fn(b_, min(b_ + n_, n)), range(0, n, n_)))
+
+
+def parcali(fn, *dizi, n_=1 << 15):
+    # Eleman eleman hesap küçük parçalarda ve birden çok iş parçacığında: önbelleğe sığar, büyük ara diziler kurulmaz; sonuç bölünmeden
+    # yapılanla bit bit aynı (2027-01-01; 4K karoda boya adımının çoğu tek çekirdekte gürültüye gidiyordu)
+    global HAVUZ
+    dizi = np.broadcast_arrays(*dizi)
+    n = dizi[0].size
+    if n <= n_:
+        return fn(*dizi)
+    _havuz()
+    duz = [a.reshape(-1) for a in dizi]
+    ilk = fn(*(a[:n_] for a in duz))
+    out = np.empty(n, ilk.dtype)
+    out[:n_] = ilk
+
+    def is_(b):
+        out[b:b + n_] = fn(*(a[b:b + n_] for a in duz))
+    list(HAVUZ.map(is_, range(n_, n, n_)))
+    return out.reshape(dizi[0].shape)
+
+
 def fbm(px, py, pz, oct=4):
+    return parcali(lambda a_, b_, c_: fbm1(a_, b_, c_, oct), px, py, pz)
+
+
+def fbm1(px, py, pz, oct):
     s, a, t = 1.0, 0.5, 0.0
     for _ in range(oct):
         t = t + a * vnoise(px * s, py * s, pz * s)
@@ -964,11 +1087,14 @@ def seam(d, w=0.0022):
 
 def rivet_row(along, across, pitch, r=0.0026, offs=(-0.011, 0.011)):
     r = r * RW
-    a = np.mod(along, pitch) - pitch / 2
-    out = np.zeros_like(along)
-    for o in offs:
-        out = np.maximum(out, np.clip(1 - np.sqrt(a * a + (across - o) ** 2) / r, 0, 1))
-    return out
+
+    def sira(along, across):
+        a = np.mod(along, pitch) - pitch / 2
+        out = np.zeros_like(along)
+        for o in offs:
+            out = np.maximum(out, np.clip(1 - np.sqrt(a * a + (across - o) ** 2) / r, 0, 1))
+        return out
+    return parcali(sira, along, across)
 
 
 
@@ -1328,11 +1454,16 @@ else:
     # Genel yol. Gövde: çerçeveler ve boyuna kirişler (yay uzunluğu gövdenin o z'deki yarı eniyle); kaportanın (cowl) önünde
     # panel dikişleri ve Dzus vidaları, arkasında perçin; ahşap kısım (WOODZ'nin arkası: wood bütün gövde, wood_aft yalnız
     # arka gövde) perçinsiz ve çerçevesiz, kontrplak dalgası
+    # Ortak jet reçetesi (metal_ortak.py) dikişi, perçini ve kiri baştan kurar: buradaki çizgiler hesaplanıp atılmaz (karo başına ~20 sn)
+    BOS = False
+    if ST.get('ozel'):
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), f"ozel_{ST['ozel']}.py"), encoding='utf-8') as d_:
+            BOS = 'metal_ortak.py' in d_.read()
     COWL = ST.get('cowl', -99.0)
     WOODZ = ST.get('wood_aft', COWL if ST.get('wood') else -99.0)
     th = np.arctan2(y - hcy, x)
     arc = th * hwz
-    for zf in np.arange(Z1 - 0.25, Z0 + 0.3, -ST.get('frame', 0.45 if Z1 - Z0 < 11 else 0.5)):
+    for zf in () if BOS else np.arange(Z1 - 0.25, Z0 + 0.3, -ST.get('frame', 0.45 if Z1 - Z0 < 11 else 0.5)):
         if zf < WOODZ:
             continue
         d = z - zf
@@ -1344,15 +1475,16 @@ else:
         ring = np.clip(1 - np.abs(np.sqrt(a_ * a_ + (d - 0.016) ** 2) - 0.0055 * RS) / (0.0018 * RS), 0, 1) * fus * (z > COWL)
         H -= 0.0003 * SG * ring
         cav = np.maximum(cav, ring * 0.6)
-    for a0 in (0.55, 1.25, 1.9, 2.6, -0.55, -1.25, -1.9, -2.6):
+    for a0 in () if BOS else (0.55, 1.25, 1.9, 2.6, -0.55, -1.25, -1.9, -2.6):
         da = np.angle(np.exp(1j * (th - a0))) * hwz
         g = seam(da) * fus * (z > WOODZ)
         H -= 0.0005 * SG * g
         cav = np.maximum(cav, g)
         H -= 0.00016 * RG * rivet_row(z, da, 0.04) * fus * (z < COWL) * (z > WOODZ)
-    H += 0.0004 * (fbm(x * 6, y * 6, z * 6, 3) - 0.5) * fus * (z < WOODZ)
+    if not BOS:
+        H += 0.0004 * (fbm(x * 6, y * 6, z * 6, 3) - 0.5) * fus * (z < WOODZ)
     # Nacelleler: kaportanın (önden ~%45) panelleri ve Dzus vidaları; arkası perçinli
-    for p_ in (PODS if NAC else []):
+    for p_ in (PODS if NAC and not BOS else []):
         zz = z - p_['dz']
         nw = np.interp(zz, NR[:, 0], NR[:, 1])
         ncowl = NR[-1, 0] - min(0.45 * (NR[-1, 0] - NR[0, 0]), 2.6)
@@ -1388,14 +1520,14 @@ else:
             fa_ &= ax > ST['fabric_x0']
         fabric |= fa_
         H += rib_tapes(ax, fa_, ST.get('rib', 0.3))
-    for sp in ST.get('spars', (0.25, 0.62)):
+    for sp in () if BOS else ST.get('spars', (0.25, 0.62)):
         d = (xc - sp) * wch
         g = seam(d) * wing * (0.4 if ww else 1.0)
         H -= 0.0005 * SG * g
         cav = np.maximum(cav, g)
         if not ww:
             H -= 0.00018 * RG * rivet_row(ax, d, 0.045) * wing
-    if ST.get('fold') is not None:
+    if ST.get('fold') is not None and not BOS:
         # Kanat katlama yeri (gemi uçağı, fold: açıklıkta x): kanat ve flap boyunca derin dikiş, iki yanında perçin
         d = ax - ST['fold']
         g = seam(d, 0.0035) * (wing | flp)
@@ -1412,23 +1544,26 @@ else:
         H -= 0.0006 * SG * g
         cav = np.maximum(cav, g)
         H -= 0.00016 * RG * rivet_row(y + z, e_ - 0.014, 0.05, offs=(0.0,)) * in_
-    if ww:
+    if BOS:
+        pass
+    elif ww:
         H += 0.0004 * (fbm(x * 5, y * 5, z * 5, 3) - 0.5) * wing
     else:
         rr_ = np.mod(ax - AXW, ST.get('rib', 0.36)) - ST.get('rib', 0.36) / 2
         H -= 0.00016 * RG * rivet_row(z, rr_, 0.042, offs=(0.0,)) * wing * (xc > 0.03) * (xc < 0.95) * ~fa_
     s_span = float(WR[-1, 0])
-    for (u0, u1, v0, v1) in ((0.16, 0.28, 0.2, 0.5), (0.42, 0.55, 0.18, 0.45)):
+    for (u0, u1, v0, v1) in () if BOS else ((0.16, 0.28, 0.2, 0.5), (0.42, 0.55, 0.18, 0.45)):
         g = rect(u0 * s_span, u1 * s_span, v0, v1, ax, xc, wing & (ny < -0.3))
         H -= 0.0006 * SG * g
         cav = np.maximum(cav, g)
     # Kumanda yüzeyleri: kumaşta nervür bantları, metalde perçin
-    H += rib_tapes(ax, (ail | elev | flp) & fabric)
-    H += rib_tapes(y, rud & fabric, 0.11)
-    H -= 0.00016 * RG * rivet_row(z, np.mod(ax, 0.2) - 0.1, 0.04, offs=(0.0,)) * (ail | elev | flp) * ~fabric
-    H -= 0.00016 * RG * rivet_row(z, np.mod(y, 0.2) - 0.1, 0.04, offs=(0.0,)) * rud * ~fabric
-    for msk, coord in ((tailplane, ax), (fin, y)):
-        H -= 0.00016 * RG * rivet_row(coord, np.mod(z + 10, 0.26) - 0.13, 0.04, offs=(0.0,)) * msk
+    if not BOS:
+        H += rib_tapes(ax, (ail | elev | flp) & fabric)
+        H += rib_tapes(y, rud & fabric, 0.11)
+        H -= 0.00016 * RG * rivet_row(z, np.mod(ax, 0.2) - 0.1, 0.04, offs=(0.0,)) * (ail | elev | flp) * ~fabric
+        H -= 0.00016 * RG * rivet_row(z, np.mod(y, 0.2) - 0.1, 0.04, offs=(0.0,)) * rud * ~fabric
+        for msk, coord in ((tailplane, ax), (fin, y)):
+            H -= 0.00016 * RG * rivet_row(coord, np.mod(z + 10, 0.26) - 0.13, 0.04, offs=(0.0,)) * msk
 if KIND == 'he162':
     # Gövde ve motor kaportasının dikişleri fotoğraflardaki yerlerinde (burun kapağı 3,37; kaporta 0,72 / −0,67 / −1,17): gövdede
     # perçin sırası, kaportada Dzus vidaları
@@ -2113,7 +2248,9 @@ del camo, n1, streak, hi
 
 # ---------------------------------------------------------------- ortam gölgesi (Cycles AO) + dikiş kiri; parlaklık G'de
 ao_img = img('ao', TEX, (1, 1, 1, 1))
-for o in objs:
+if 'ao' not in SAKLI:
+    TEK = tek_ag()
+for o in (objs if TEK is None else (TEK,)):
     mat = bpy.data.materials.new(f'ao_{o.name}')
     mat.use_nodes = True
     tn = mat.node_tree.nodes.new('ShaderNodeTexImage')
@@ -2125,16 +2262,17 @@ scene.cycles.samples = 48
 scene.world = scene.world or bpy.data.worlds.new('W')
 scene.world.light_settings.distance = 0.8
 bpy.ops.object.select_all(action='DESELECT')
-for o in objs:
+for o in (objs if TEK is None else (TEK,)):
     o.select_set(True)
-bpy.context.view_layer.objects.active = objs[0]
+bpy.context.view_layer.objects.active = TEK or objs[0]
 sure('boya')
 if 'ao' in SAKLI:
     A = SAKLI.pop('ao')
 else:
-    bpy.ops.object.bake(type='AO', margin=8)
+    bpy.ops.object.bake(type='AO', margin=8, use_clear=False)
     A = np.array(ao_img.pixels[:], np.float32).reshape(TEX, TEX, 4)[..., 0]
     sakla(ao=A)
+    tek_sil()
 sure('ortam gölgesi')
 aov = np.clip(A, 0, 1) * (1 - 0.4 * np.maximum(cav2, 0.8 * groove2))
 # Hareketli yüzeyler menteşede komşusunun içine girer: pişirmede sahte karanlık (alt sınır)
@@ -2150,6 +2288,9 @@ for o in objs:
 
 if KARO:  # geometri ve UV 2K pişirmeninkiyle aynı
     print('BITTI')
+    if os.environ.get('DOKU_PROFIL'):
+        _pr.disable()
+        pstats.Stats(_pr).sort_stats('tottime').print_stats(45)
     sys.exit()
 glb = os.path.join(OUT, f'{KIND}_skin.glb')
 bpy.ops.export_scene.gltf(filepath=glb, export_format='GLB', export_yup=True, export_apply=True, export_materials='NONE',
