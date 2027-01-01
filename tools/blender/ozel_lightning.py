@@ -28,7 +28,7 @@ MO = dict(
     kes=LI_KES, cy=[(r_[0], (r_[2] + r_[3]) / 2) for r_ in LI_KES], kol=0.15, govz=-7.3, bol=(2.2, -2.4), percin=0.8, disyuz=li_dis,
     parca=[(11, lambda x0, x1, y0, y1, z0, z1: x1 > 5), (12, lambda x0, x1, y0, y1, z0, z1: x1 < 0.1 and y1 > 3), (13, lambda x0, x1, y0, y1, z0, z1: x1 < 0.34 and y0 > 0.8 and z1 - z0 > 5),
            (13, lambda x0, x1, y0, y1, z0, z1: x1 < 0.15 and y0 > 0.74 and y1 < 0.95 and z0 < -6), (16, lambda x0, x1, y0, y1, z0, z1: y1 < -0.9 and x0 > 0.4 and z1 < -2), (18, lambda x0, x1, y0, y1, z0, z1: x0 > 0.55 and x1 < 0.74 and z1 - z0 > 6 and y1 < -0.4),
-           (23, lambda x0, x1, y0, y1, z0, z1: x0 > 0.6 and x1 < 0.82 and z1 - z0 > 4 and y0 > -0.3), (20, lambda x0, x1, y0, y1, z0, z1: y0 > 0.78 and z0 > 3.3 and z1 < 6 and x1 < 0.5), (24, lambda x0, x1, y0, y1, z0, z1: x0 > 0.35 and x1 < 0.65 and y1 < -1.3 and z0 > -1)],
+           (23, lambda x0, x1, y0, y1, z0, z1: x0 > 0.6 and x1 < 0.82 and z1 - z0 > 4 and y0 > -0.3), (20, lambda x0, x1, y0, y1, z0, z1: y0 > 0.76 and z0 > 3.3 and z1 < 6 and x1 < 0.5), (24, lambda x0, x1, y0, y1, z0, z1: x0 > 0.35 and x1 < 0.65 and y1 < -1.3 and z0 > -1)],
     ag={11: 1.0, 12: 1.05, 13: 1.0, 16: 0.92, 18: 0.9, 20: 0.95, 23: 0.95, 24: 0.9, 25: 0.85},
     cift={'j:elevatorR': 'j:elevatorL', 'j:takimR': 'j:takimL', 'j:kapakR': 'j:kapakL', 'j:kapak2R': 'j:kapak2L', 'j:airbrakeR': 'j:airbrakeL'},
     ic=lambda X, Y, Z, NX, NY: (Z > 5.0) & (Z < 6.965) & ((NX * X + NY * Y < -0.05 * np.hypot(X, Y)) | (np.hypot(X, Y) < 0.80 * mo_kes(Z, 1))) | (Z < -6.4) & (NX * X + NY * (Y - li_ek(Z, Y)) < -0.05 * np.hypot(X, Y - li_ek(Z, Y))))
@@ -50,7 +50,6 @@ li_rh = lambda y_: -6.55 - 0.2205 * (np.asarray(y_) - 0.84)
 li_fte = lambda y_: mo_ara(y_, [(0.825, -6.93), (3.787, -7.51)])
 LI_UC = [(-6.3, 3.56), (-6.39, 3.575), (-6.985, 3.66), (-7.465, 3.56), (-7.6, 3.53)]  # siyah başlığın alt kenarı [z, y]
 LI_KARA = [(6.888, 0.0), (6.875, 0.08), (6.85, 0.14), (6.80, 0.205), (6.75, 0.25), (6.70, 0.283), (6.6, 0.307), (6.5, 0.315), (6.24, 0.334), (5.84, 0.354), (5.2, 0.37), (4.6, 0.385), (3.7, 0.385)]  # parlama önleyici siyahın yarı eni [z, |x|]
-LI_SARI = [(3.99, 0.365), (3.87, 0.335), (3.80, 0.30), (3.765, 0.265), (3.80, 0.225), (3.87, 0.18), (3.96, 0.145)]  # kanopinin arkasındaki sarı köşe [z, |x|]
 LI_KAPI = [(3.985, 0.50), (4.0, 0.575), (3.89, 0.80), (3.80, 0.84), (3.05, 0.85), (3.015, 0.775), (3.015, 0.41), (3.075, 0.36), (3.80, 0.36), (3.94, 0.41)]  # kokpitin altındaki kabarık kapak
 LI_CENE = [(6.30, -0.51), (6.275, -0.675), (5.375, -0.85), (5.35, -0.60)]
 LI_KUYKOK = [(-4.4, -0.625), (-4.425, -0.55), (-4.5, -0.51), (-5.4, -0.50), (-5.9, -0.55), (-6.46, -0.625)]  # yatay kuyruğun kök kaportası
@@ -268,7 +267,8 @@ if ADIM == 'dikis':
     isle()
 
 if ADIM == 'son':
-    KIRM, LAC, AKB, KOY, TUR = lin(0xB3302C), lin(0x232B5C), lin(0xD6D4CC), lin(0x26282A), lin(0xC46A2A)
+    KIRM, AKB, KOY, TUR = lin(0xB3302C), lin(0xD6D4CC), lin(0x26282A), lin(0xC46A2A)
+    LAC, KIRA = lin(0x22427F), lin(0xC42430)  # armanın mavisi ve kırmızısı (gölgelendiricininkiyle aynı; skin.ts RAF_BLUE_D, RAF_RED_D)
     ARMA = dis & (np.hypot(Z - 4.67, Y + 0.115) < 0.49) | kan & (np.hypot(Z + 3.03, A - 3.41) < 0.635)
     taban_metal([(7.0, 0xCBCAC6), (5.8, 0xC7C5BF), (4.3, 0xC4C1BA), (2.2, 0xC2BEB6), (-1.8, 0xC0BCB3), (-4.38, 0xBEB9B0), (-4.39, 0xBBB6AD), (-6.65, 0xB8B2A8), (-6.67, 0xAFA99E), (-7.3, 0xA59E92)],
                 [(-7.3, 0.85), (-4.5, 0.9), (-2.0, 1.0), (1.0, 0.9), (3.0, 0.75), (5.5, 0.55), (7.0, 0.35)], [(-7.3, 0.6), (-2.0, 0.75), (2.0, 0.65), (5.0, 0.45), (7.0, 0.3)],
@@ -309,6 +309,7 @@ if ADIM == 'son':
     kuyruk_metal(li_fse, li_rh, li_fte, (0.3, 0.6), [-9.0], 1.1, lambda Y_, Z_: Y_ > 9, None)
     kanat_metal(li_le, li_te, ([(0.5, 3.2), (1.01, 3.2), (1.5, 1.505), (1.72, 1.16), (4.84, -3.9)], [(0.656, -0.275), (3.06, -3.556), (3.1, -3.87), (5.3, -3.87)]), 0.10, 4.95, (1.35, 2.03, 2.5, 3.1, 3.75, 4.4), ust_=0xB6B9BB, alt_=0xAEA99F)
     K = K * np.where(PI2 == 2, 1.05, 1)[:, None]
+    K = K * np.where(kan, 1 - 0.065 * w_iz, 1)[:, None]  # kanat düz: uzun izler belli belirsiz
     yatay_metal(li_tle, [(0.6, -5.3), (2.1, -6.95)], 0.05, (1.0, 1.4, 1.8), ust_=0xB8B9B8, alt_=0xB0ACA3)
     K = K * np.where(yat & (Z < mo_ara(A, [(1.22, -7.0), (1.71, -7.07), (2.08, -6.82)])) & (A > 1.22), 1.07, 1)[:, None]
     ARALIK = (PI2 == 2) & ((np.abs(NX) > 0.75) | (NZ2 > 0.45) & (Z > -4.16)) | (PI2 == 11) & (A > 2.97) & (A < 4.99) & (NZ2 < -0.45) & (np.abs(NY) < 0.85) & (Z > arz + 0.12)
@@ -323,19 +324,14 @@ if ADIM == 'son':
     pur = 0.006 * (n_in - 0.5)
     kara = dis & (NY > 0.15) & (A < mo_ara(Z, LI_KARA) + pur) & (Z < 6.915) & (Z > 3.72)
     boyali(kara * 1.0, lin(0x323335), 0.5)
-    boyali((cam & (Y > 0.79) & (Z > 3.69)) * 1.0, KOY, 0.4)
-    # Kanopinin arkasında, iki yanda sarı kenarlı köşe
-    sari_ = np.full(len(Z), 9.0, np.float32)
-    for (za_, aa_), (zb_, ab_) in zip(LI_SARI[:-1], LI_SARI[1:]):
-        q_ = np.clip(((Z - za_) * (zb_ - za_) + (A - aa_) * (ab_ - aa_)) / ((zb_ - za_) ** 2 + (ab_ - aa_) ** 2), 0, 1)
-        sari_ = np.minimum(sari_, np.hypot(Z - za_ - q_ * (zb_ - za_), A - aa_ - q_ * (ab_ - aa_)))
-    boyali(((dis | cam | sirt) & (NY > 0.05) & (Y > 0.6) & (sari_ < 0.016 + pur)) * 1.0, lin(0xC39A2E), 0.4)
+    boyali((cam & (Z > 3.38 + 0.32 * np.clip((1.10 - Y) / 0.26, 0, 1))) * 1.0, KOY, 0.4)  # arka çerçevenin ayağı metal
     # Burun armasının çubukları: lacivert, içinde kırmızı; arma ortada (gölgelendirici çizer)
     kalip('Y', ('k', 5.765, 3.61, -0.325, 0.11, 0.004), LAC, 0.96, 0.30)
     for z0_, z1_ in ((5.56, 5.325), (4.04, 3.815)):
-        kalip('Y', ('k', z0_, z1_, -0.325, 0.11, 0.003), KIRM, 0.97, 0.30)
+        kalip('Y', ('k', z0_, z1_, -0.325, 0.11, 0.003), KIRA, 0.97, 0.30)
+    kalip('Y', ('c', [(4.67 + 0.48 * float(np.cos(t_)), -0.115 + 0.48 * float(np.sin(t_))) for t_ in np.linspace(0, 2 * np.pi, 73)[:-1]]), AKB, 1.0, 0.10)  # armanın altı ve dışındaki ince beyaz halka (arma 0,452)
     # Kuyruk bayrağı: menteşeye koşut, hafif yatık; kuyruğun siyah başlığı ve içindeki açık levha
-    for ust_z, alt_z, r_ in (((-6.05, -6.25), (-5.915, -6.125), KIRM), ((-6.25, -6.475), (-6.125, -6.35), AKB), ((-6.475, -6.665), (-6.35, -6.535), LAC)):
+    for ust_z, alt_z, r_ in (((-6.05, -6.25), (-5.915, -6.125), KIRA), ((-6.25, -6.475), (-6.125, -6.35), AKB), ((-6.475, -6.665), (-6.35, -6.535), LAC)):
         kalip('D', ('c', [(ust_z[0], 1.465), (ust_z[1], 1.465), (alt_z[1], 0.84), (alt_z[0], 0.84)]), r_, 0.97, 0.28)
     boyali((dik & (Y > mo_ara(Z, LI_UC) + 0.5 * pur)) * 1.0, KOY, 0.5)
     kalip('D', ('k', -6.685, -7.26, 3.70, 3.795, 0.01), lin(0xB9B7AE), 0.95, 0.3)
@@ -391,6 +387,10 @@ if ADIM == 'son':
     for x_ in (3.125, 4.0, 4.86):
         serit('WW', [(-4.06, x_), (-4.24, x_)], 0.020, KOYU, 0.6)
     serit('WW', [(-1.36, 3.75), (-1.78, 3.75)], 0.026, KOYU, 0.60)
+    # Kanadın ön ve arka kirişinin dikişi: boz kahve, ince
+    serit('WW', [(b_, a_) for a_, b_ in LI_ONK[1:]], 0.010, lin(0x6F6044), 0.55)
+    serit('WW', [(b_, a_) for a_, b_ in LI_ARK], 0.010, lin(0x6F6044), 0.55)
+    serit('WW', [(-3.87, 3.10), (-3.87, 4.84)], 0.010, lin(0x6F6044), 0.45)
     for y_ in (2.6, 1.735):
         serit('D', [(float(li_rh(y_)) + 0.045, y_), (float(li_rh(y_)) - 0.095, y_)], 0.020, KOYU, 0.75)
     # Turuncu ve siyah bakım yazıları
@@ -415,8 +415,8 @@ if ADIM == 'son':
     sirt_kiri(((2.9, 0.30, 0.5, 0.06, 0.34), (2.0, -0.32, 0.6, 0.06, 0.34), (-0.65, 0.26, 0.5, 0.05, 0.50), (-0.65, -0.33, 0.5, 0.05, 0.50), (-4.3, 0.24, 0.6, 0.06, 0.34), (-4.3, -0.24, 0.6, 0.06, 0.34), (-5.85, -0.3, 0.5, 0.08, 0.26)),
               ((3.055, 0.05, 0.6), (2.2, 0.05, 0.7), (0.965, 0.05, 0.6), (-0.35, 0.04, 0.4), (-1.86, 0.05, 0.7), (-2.60, 0.04, 0.4), (-3.45, 0.04, 0.5), (-4.385, 0.05, 0.8), (-5.285, 0.04, 0.6), (-6.66, 0.05, 0.7)))
     karin_kiri(((4.0, 0.30, 1.6, 0.40), (2.5, 0.40, 2.6, 0.50), (-0.2, 0.45, 2.7, 0.50), (-2.9, 0.40, 2.6, 0.50), (-5.0, 0.35, 1.8, 0.45)))
-    kanat_kiri(((kanU & (A > 0.95), lez - 0.10 - Z, 0.20, 0.20), (kanU & (A > 1.01) & (A < 4.84), li_onk(A) - Z, 0.34, 0.34), (kanU & (A > 0.75) & (A < 3.06), li_ark(A) - Z, 0.30, 0.40), (kanU & (A > 3.06), -3.87 - Z, 0.22, 0.34), (kanU & (A > 0.9) & (A < 2.7), li_fh(A) - Z, 0.30, 0.34),
-                (kanU & (A > 2.97) & (A < 5.0), -4.09 - Z, 0.30, 0.26), (yat & ust, mo_ara(A, [(0.6, -5.3), (2.1, -6.95)]) - Z, 0.3, 0.16)),
+    kanat_kiri(((kanU & (A > 0.95), lez - 0.10 - Z, 0.20, 0.08), (kanU & (A > 1.01) & (A < 4.84), li_onk(A) - Z, 0.30, 0.12), (kanU & (A > 0.75) & (A < 3.06), li_ark(A) - Z, 0.28, 0.16), (kanU & (A > 3.06), -3.87 - Z, 0.20, 0.14), (kanU & (A > 0.9) & (A < 2.7), li_fh(A) - Z, 0.30, 0.18),
+                (kanU & (A > 2.97) & (A < 5.0), -4.09 - Z, 0.30, 0.20), (yat & ust, mo_ara(A, [(0.6, -5.3), (2.1, -6.95)]) - Z, 0.3, 0.16)),
                ((0.94, 2.13, 0.055, 0.70, 0.60), (0.97, 0.82, 0.055, 0.70, 0.60), (1.106, -0.70, 0.075, 0.60, 0.55), (3.51, -3.60, 0.07, 0.5, 0.34), (4.38, -3.60, 0.07, 0.5, 0.34), (3.12, -3.66, 0.06, 0.4, 0.32), (2.03, 0.55, 0.05, 0.8, 0.22), (3.75, -1.55, 0.05, 1.1, 0.40), (2.72, -3.32, 0.07, 0.8, 0.34), (1.75, -0.1, 0.10, 1.0, 0.20)))
     kuyruk_kiri(1.02)
     ciziklik()
