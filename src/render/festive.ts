@@ -305,6 +305,8 @@ interface Survey {
   hang: { p: THREE.Vector3; chord: number }[];
   /** Simin sarıldığı gövde ya da kiriş parçaları (kiriş sol yanda; xc > 0 ise aynalanır). */
   rear: Section[][];
+  /** Kurdelenin sarıldığı kesitler: `rear`; orada yer yoksa kabin camının arkasıyla kanadın önü arası. */
+  wrap: Section[][];
   /** Çelenk (sol yan, +x; aynalanır). */
   nose: { p: THREE.Vector3; r: number } | null;
   /** Burnun önündeki sınır: tek motorluda pervanenin gerisi (çelenk bunun önüne geçmez). */
@@ -524,7 +526,8 @@ function survey(kind: string, detail: number): Survey {
     }
     if (out.length >= 3) rear.push(out);
   };
-  const run = longest(rootTE - Math.max(0.15, len * 0.02), tailFront + Math.max(0.12, len * 0.015), (z) => glassAt(z, 0.3) || nearTurret(z) || g.topAt(0, z) === null);
+  const taken = (z: number) => glassAt(z, 0.3) || nearTurret(z) || g.topAt(0, z) === null;
+  const run = longest(rootTE - Math.max(0.15, len * 0.02), tailFront + Math.max(0.12, len * 0.015), taken);
   if (run) sweep(0, true, run[0], run[1]);
   else if (twin) {
     // Kiriş: kuyruğun ve dikey kuyruğun önüne kadar, kanadın firar kenarının gerisinden
@@ -575,8 +578,24 @@ function survey(kind: string, detail: number): Survey {
     break;
   }
   const rootLE = rootSt ? g.zOf(rootSt.run.f) : bb.min.z + len * 0.7;
+  // Dikey kuyruğun sırt uzantısı kanada dek gelen uçakta (F8U-2, B-66B) kanadın gerisinde fiyonga yer yok. Karnın alçaklığı aralığın en
+  // alçak yerinden: bomba bölmesi ve teker yuvası gövdede delik, orada alt yüz sırtın içinden ölçülüyordu (B-66B)
+  let wrap = rear;
+  if (!rear.length) {
+    wrap = [];
+    const r = longest(glassFront ?? nose - len * 0.2, rootLE + Math.max(0.12, len * 0.015), taken);
+    const zs = r ? Array.from({ length: 9 }, (_, k) => r[0] - ((r[0] - r[1]) * k) / 8) : [];
+    const low = Math.min(...zs.map((z) => g.botAt(0, z) ?? Infinity));
+    const out: Section[] = [];
+    for (const z of zs) {
+      const t = g.topAt(0, z)!;
+      const a = t - low > 0.15 && t - low < Infinity ? sh.side((t + low) / 2, z) : null;
+      if (a !== null && a >= 0.08) out.push({ z, xc: 0, yc: (t + low) / 2, a, b: (t - low) / 2 });
+    }
+    if (out.length >= 3) wrap.push(out);
+  }
   const s: Survey = {
-    span: half * 2, len, wingLE, wingTE, tailLE, tailTE, fins, spine, hang, rear, nose: noseRing, front: nose, bb,
+    span: half * 2, len, wingLE, wingTE, tailLE, tailTE, fins, spine, hang, rear, wrap, nose: noseRing, front: nose, bb,
     glassFront, rootLE, rootTE, finRoot: fins.length && !twin ? fins[0].le[0].z : null, tailFront, glassAt,
   };
   surveys.set(key, s);
@@ -1796,14 +1815,14 @@ function strip(pts: THREE.Vector3[], across: (i: number) => THREE.Vector3, width
 }
 
 /**
- * Hediye kurdelesi: gövdenin (çift kirişte iki kirişin) kanat gerisindeki kesitine sarılı saten bant, iki kenarında ince şerit,
+ * Hediye kurdelesi: gövdenin (çift kirişte iki kirişin) kanat gerisindeki, yer yoksa kabinle kanat arasındaki kesitine sarılı saten bant, iki kenarında ince şerit,
  * sırtta iki halkalı fiyonk ve düğüm, düğümden arkaya rüzgârda dalgalanan iki uç. Bant kesitin gerçek dış zarfına sarılır (bandın
  * önü ve arkası kendi kesitinde: daralan gövdede koni gibi); fiyonk ve uçlar gövdenin üstünde kalır.
  */
 function ribbonParts(sv: Survey, pr: Slices, [main, edge]: [number, number], fine: boolean, rand: () => number): Geo[] {
   const out: Geo[] = [];
   const step = fine ? 1 : 2;
-  for (const sec of sv.rear) {
+  for (const sec of sv.wrap) {
     if (sec.length < 3) continue;
     const s = sec[Math.min(sec.length - 1, Math.round((sec.length - 1) * 0.3))];
     const boom = s.xc > 0.3;

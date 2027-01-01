@@ -154,7 +154,7 @@ export const LOOK_TABLE: Readonly<Record<string, readonly [string, ...string[]]>
   yak23: ['su', 'kar', 'isik-sicak'],
   mig17: ['su', 'kiragi', 'isik-kirmizi'],
   mig19pt: ['su', 'kar', 'isik-renkli'],
-  mig21: ['su', 'kurdele-altin', 'isik-sicak'],
+  mig21: ['su', 'kar', 'isik-sicak'],
   su7b: ['su', 'kiragi', 'isik-renkli'],
   yak28b: ['su', 'kurdele-altin', 'isik-kirmizi'],
   tu4: ['su', 'kiragi', 'sus-altin', 'kizak'],
