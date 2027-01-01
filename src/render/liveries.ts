@@ -266,6 +266,8 @@ export const LIVERIES: Record<string, Livery> = {
   hunter: two(DARK_SEA_GREY, DARK_GREEN, 0xb4b7b8, { camo: 'wavy', finish: 'gloss' }),
   // Venom FB.4: üstü koyu yeşil ve koyu deniz grisi, altı PRU mavisi
   venom: two(DARK_SEA_GREY, DARK_GREEN, 0x7f97b4, { camo: 'wavy', finish: 'gloss' }),
+  // Javelin FAW.9: üstü koyu yeşil ve koyu deniz grisi, altı gümüş boya
+  javelin: two(DARK_SEA_GREY, DARK_GREEN, 0xb0b2b0, { camo: 'wavy', finish: 'gloss' }),
   il28: metal(),
   il28ddr: metal(),
   // Tu-14: Deniz Havacılığında çıplak metal
@@ -377,6 +379,7 @@ MODEL_NATION.sabre = 'us47';
 // İngiliz jetleri (2027-01-01): D tipi rozet
 MODEL_NATION.hunter = 'ukd';
 MODEL_NATION.venom = 'ukd';
+MODEL_NATION.javelin = 'ukd';
 
 /** Armanın yeri: yüzey noktası, normal, yüzeydeki "yatay" yön (kanatta açıklık, gövdede boy), yarıçap. */
 export interface MarkSpot {

@@ -73,6 +73,10 @@ const RINGS: Record<RingKind, Ring> = {
   r11: { n: 24, rh: 0.925, zh: 0.34, len: 0.34, closed: 0.8, open: 0.9, thick: 0.025, bulge: 0, notch: 0 },
   // Su-7B: AL-7F. Geniş gövde halkasının dibinde kara çember; ondan içeri daralan yirmi dört levha, biri açık biri koyu (kullanıcının görselleri)
   al7: { n: 48, rh: 0.905, zh: 0.17, len: 0.7, closed: 0.71, open: 0.755, thick: 0.02, bulge: 0, notch: 0 },
+  // Javelin: Sapphire 7R. Uzun boruda ağızdan yalnız karanlık; derinde kısa kara yapraklar (kullanıcının arkadan görselleri)
+  saph: { n: 16, rh: 0.955, zh: 0.95, len: 0.34, closed: 0.8, open: 0.88, thick: 0.03, bulge: 0, notch: 0 },
+  // Lightning: Avon 301R. Parlak çelik halkanın içinde, geride çok dar yapraklı, adım adım açılan lüle
+  avonr: { n: 24, rh: 0.945, zh: 0.3, len: 0.42, closed: 0.74, open: 0.87, thick: 0.03, bulge: 0, notch: 0 },
 };
 
 /** Art yakıcı alevinin tipe göre görünüşü; renkler doğrusal. */
@@ -145,6 +149,18 @@ const LOOKS: Record<RingKind, FlameLook> = {
     len: 11.5, dusk: 0.14, cell: 0.8, gem: 0.13, gemW: 1, damp: 0.1, tube: 0.45, streak: 1.5, core: 0.45,
     colors: [[1.25, 0.41, 0.17], [0.86, 0.255, 0.145], [1.35, 0.8, 0.53], [0.5, 0.105, 0.065], [1, 0.8, 0.66]],
     plasma: true, hot: [[1, 0.36, 0.22], [1, 0.7, 0.56]],
+  },
+  // Javelin (Sapphire 7R, kullanıcının gündüz görselleri): düz turuncu, oldukça saydam sütun, ucu kızıl; arkadan sekiz parlak benekli disk
+  saph: {
+    len: 10.5, dusk: 0.14, cell: 1, gem: 0.07, gemW: 0.9, damp: 0.2, tube: 0.35, streak: 1.3, core: 0.42,
+    colors: [[1.25, 0.4, 0.12], [0.88, 0.25, 0.1], [1.38, 0.78, 0.44], [0.5, 0.09, 0.045], [1, 0.7, 0.5]],
+    plasma: true, hot: [[1, 0.3, 0.13], [1, 0.66, 0.44]],
+  },
+  // Lightning (Avon 301R, kullanıcının gece videosu): ince uzun iki somon pembesi sütun; boydan boya eşit aralı sıkı halkalar, ucu mora çalar
+  avonr: {
+    len: 16, dusk: 0.13, cell: 0.72, gem: 0.3, gemW: 1, damp: 0.055, tube: 0.35, streak: 1, core: 0.36,
+    colors: [[1.15, 0.36, 0.25], [0.86, 0.25, 0.21], [1.3, 0.72, 0.52], [0.44, 0.09, 0.15], [1, 0.72, 0.64]],
+    plasma: true, hot: [[1, 0.34, 0.2], [1, 0.72, 0.54]],
   },
 };
 
@@ -460,9 +476,39 @@ function al7(b: Builder, r: number, detail: number): void {
   interior(b, r, detail, { r0: 0.76, r1: 0.7, z0: 0.72, z1: 3, burner: true, tone: 0.12 });
 }
 
+/** Javelin: uzun, kara boru; derinde kısa yapraklar ve alev tutucu. Yapraklar açılıp kapanırken ağızdan zor seçilir. */
+function saph(b: Builder, r: number, detail: number): void {
+  const seg = detail ? 48 : 20;
+  const g = RINGS.saph;
+  b.rev([[0, r], [0.35 * r, 0.985 * r], [0.97 * r, 0.965 * r]], seg, (z) => ({ color: mul(SOOT, 0.34 * Math.exp((-z / r) * 2.1)), glow: 0.3, shine: 0.03 }), true);
+  b.rev([[0.96 * r, 0.97 * r], [0.961 * r, 0.92 * r]], seg, () => ({ color: mul(METAL, 0.1), glow: 0.35, shine: 0.1 }), true);
+  const step = (Math.PI * 2) / g.n;
+  for (let i = 0; i < g.n; i++) b.petal(i * step, g, (step / 2) * 0.96, r, (_, inner) => (inner ? { color: mul(SOOT, 0.4), glow: 0.8, shine: 0.05 } : { color: mul(SOOT, 0.16 * jitter(i)), glow: 0.3, shine: 0.03 }), 1, 0);
+  interior(b, r, detail, { r0: 0.945, r1: 0.78, z0: 0.96, z1: 3.6, burner: true, tone: 0.14 });
+}
+
+/** Lightning: çelik halkanın içinde dar yapraklar; yaprakların arkasında karanlık boru. */
+function avonr(b: Builder, r: number, detail: number): void {
+  const seg = detail ? 48 : 20;
+  const g = RINGS.avonr;
+  const line = { color: mul(METAL, 0.3), glow: 0.25, shine: 0.35 };
+  b.rev([[0, 0.995 * r], [0.33 * r, 0.97 * r]], seg, (z) => ({ color: mul(mixc(SOOT, METAL, 0.12), 0.5 * Math.exp((-z / r) * 2.4)), glow: 0.15, shine: 0.08 }), true);
+  b.rev([[0.32 * r, 0.975 * r], [0.321 * r, 0.92 * r]], seg, () => ({ color: mul(SOOT, 0.16), glow: 0.1, shine: 0 }), true);
+  if (detail) b.rev([[0.14 * r, 0.985 * r], [0.141 * r, 0.955 * r]], seg, () => line);
+  const step = (Math.PI * 2) / g.n;
+  for (let i = 0; i < g.n; i++) {
+    b.petal(i * step, g, (step / 2) * 0.965, r, (t, inner) => (inner ? { color: mul(SOOT, 0.5), glow: 0.8, shine: 0.05 } : { color: mul(mixc(SOOT, STEEL, 0.25), (0.16 + 0.12 * t) * jitter(i)), glow: 0.2, shine: 0.12 }), detail ? 2 : 1, detail ? 2 : 0);
+  }
+  interior(b, r, detail, { r0: 0.935, r1: 0.76, z0: 0.31, z1: 3.1, burner: true, tone: 0.15 });
+}
+
 function build(kind: NozzleDef['kind'], r: number, detail: number): Builder {
   const b = new Builder();
   const seg = detail ? 48 : 20;
+  if (kind === 'saph' || kind === 'avonr') {
+    (kind === 'saph' ? saph : avonr)(b, r, detail);
+    return b;
+  }
   if (kind === 'tube') {
     // Uzun kuyruk borusu: ağız dudağa kadar gelir, içi kara; derinde borunun ek yerinin soluk halkası
     b.rev([[0, r], [0.35 * r, 0.985 * r], [0.9 * r, 0.965 * r]], seg, (z) => ({ color: mul(SOOT, 0.34 * Math.exp((-z / r) * 2.2)), glow: 0.5, shine: 0.04 }), true);

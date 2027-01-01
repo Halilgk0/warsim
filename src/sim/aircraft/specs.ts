@@ -1810,6 +1810,21 @@ const DEFS: AircraftDef[] = [
     dive: { diveAngle: 45, releaseAlt: 900 },
     buildTime: 240, cruiseAlt: 10000, vmaxKmh: 1030, vmaxAlt: 0,
   },
+  {
+    // Javelin FAW.9 (en wikipedia, Gloster Javelin): boş 24.000 lb (10.886 kg), dolu 31.580 lb (14.325 kg), en çok 43.165 lb; açıklık 15,85 m, boy
+    // 17,30 m, alan 86,1 m² (927 ft²), kalınlık %10 (uçta %8,9). 2 × Sapphire 7R: kuru 11.000 lbf (48,9 kN), art yakıcıyla 12.300 (54,7) ama yalnız
+    // 20.000 ft'in üstünde (oyunda her yükseklikte). 710 mph, M 0,93 (ikisi ancak deniz seviyesinde tutar: 1.141 km/sa); tavan 52.800 ft; tırmanış
+    // 5.400 ft/dk (ortalama: itki/ağırlık oranı başlangıçta çok daha fazlasını verir). Menzil 954 mil; iç yakıt ağırlıklardan (~2.900 kg, yaklaşık).
+    // Kanatta dört 30 mm ADEN (mermi sayısı yaklaşık), kanat altında dört Firestreak. AI.17 radarı, iki kişi.
+    id: 'javelin9', name: 'Gloster Javelin FAW.9', abbr: 'Javelin FAW.9', origin: 'Birleşik Krallık', year: 1959,
+    generation: 'J1', role: 'fighter', model: 'javelin',
+    description: 'Gecede ve kötü havada bombardıman uçağı avlamak için yapılmış iki kişilik, iki motorlu, delta kanatlı büyük avcı. Radarı geceyi ve bulutu aşar; kanadının altında dört Firestreak, içinde dört 30 mm top taşır. Geniş kanadı yüksekte iyi tutunur ama uçak ağırdır ve sesi aşamaz: avcılarla dönmek yerine bombardıman kollarına saldırmalı.',
+    hp: 290, armor: 0.12, crew: 2, engine: jet('2 × Armstrong Siddeley Sapphire 7R', 48.9, { count: 2, abKn: 54.7, spool: 5.5, tsfc: 0.092 }),
+    massEmpty: 11500, fuelKg: 2900, wingArea: 86.1, span: 15.85, clMax: 1.0, oswald: 0.8, mcrit: 0.86, mdd: 0.915, cdWave: 0.06, machTuck: 0.2, vneKmh: 1190, nMax: 6,
+    roll: [110, 480, 760], tactic: 'energy', tailDragger: false, rearView: 0.45, gOnset: 6, airBrake: 0.05, radar: 'ai17',
+    guns: [gun('aden', 4, 150, 'wing', 4.18)], loadouts: [STD],
+    buildTime: 390, cruiseAlt: 12000, vmaxKmh: 1141, vmaxAlt: 0,
+  },
   // ============================================================ Çeşitlilik: diğer pervaneliler
   {
     // I-16 tip 27 (1939; M. Maslov, "Istrebitel' I-16", 1997, sürümler tablosu): kanatta iki ShVAK'lı tip 17, tip 18'in M-62'siyle
@@ -2850,7 +2865,7 @@ const SPIN_PRONE: Record<string, number> = {
   // MiG-17 MiG-15'ten uysal; delta kanatlı MiG-21 dik hücum açısında geç, ama birden bırakır; Su-7 alçak hızda affetmez
   yak23: 0.9, mig17: 1.5, mig19pt: 1.4, mig21: 1.2, su7b: 1.6,
   // Hunter vrilleden kolay çıkar
-  hunterf6: 0.8, venomfb4: 0.8,
+  hunterf6: 0.8, venomfb4: 0.8, javelin9: 1.3,
 };
 
 /** Gerçek gövde uzunlukları (m). Me 262 A-1a/U4: burundan taşan ~2 m'lik namlu sayılmaz (isabet kutusu gövdedir). */
@@ -2867,7 +2882,7 @@ const LENGTHS: Record<string, number> = {
   f104a: 16.69,
   il28ddr: 17.65, f84fde: 13.23, cl13: 11.44, f104g: 16.66, g91r3: 10.3, mig19ddr: 12.54,
   yak23: 8.13, mig17: 11.26, mig19pt: 13.02, su7b: 16.8,
-  hunterf6: 13.98, venomfb4: 9.7,
+  hunterf6: 13.98, venomfb4: 9.7, javelin9: 17.3,
 };
 
 /**
@@ -2895,7 +2910,7 @@ export const CEILINGS: Record<string, [ceiling: number, lapse: number]> = {
   f104a: [18170, 0.65], f104g: [15240, 0.65],
   f100d: [15240, 0.85], f8u2: [17680, 0.6], mig19ddr: [17500, 0.75],
   yak23: [14800, 1.03], mig17: [16600, 0.87], mig19pt: [17250, 0.75], mig21: [19000, 0.55], su7b: [17600, 0.55],
-  hunterf6: [15240, 0.92], venomfb4: [13716, 1.06],
+  hunterf6: [15240, 0.92], venomfb4: [13716, 1.06], javelin9: [16093, 1.06],
 };
 
 /** 500 m arayla azami hız, tırmanma ve tırmanma hızı (tam gaz ya da kuru itki). */

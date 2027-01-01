@@ -1687,6 +1687,14 @@ function shoeRack(t: Tris, m: MissileMount, col: StoreColors, q: number): void {
     // Kanadın altından öne ve aşağı inen ok biçimli askı; üstü kanadın alt yüzünü izler
     const under = (zz: number) => (m.surface(Math.abs(s.p.x), zz) ?? s.p.y + 0.75) + 0.04;
     vane(t, V(s.p.x, 0, 0), foot, [z(2.95), z(1.78)], [z(2.45), z(1.2)], 0.085, paint, q, under);
+    // Askının kökünde, hücum kenarından öne taşan sivri kaporta
+    let le = z(2.2);
+    while (le < z(0.6) && m.surface(Math.abs(s.p.x), le + 0.02) !== null) le += 0.02;
+    const yk = m.surface(Math.abs(s.p.x), le);
+    if (yk === null || q === 2) continue;
+    t.place(new THREE.Matrix4().makeTranslation(s.p.x, yk + 0.025, 0));
+    revolve(t, [[le + 0.3, 0], [le + 0.27, 0.022], [le + 0.17, 0.06], [le + 0.03, 0.093], [le - 0.14, 0.108], [le - 0.4, 0.1], [le - 0.75, 0.06], [le - 1.0, 0.01]], { seg: q === 1 ? 20 : 8, look: paint });
+    t.place(null);
   }
 }
 

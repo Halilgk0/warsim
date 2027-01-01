@@ -647,6 +647,18 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
       { id: 'fb5', name: '2 × 500 lb', place: [P('w', 'lb500')] },
     ],
   },
+  // Javelin FAW.9: kanat altında öne uzanan dört büyük askıda birer Firestreak; yerleri görselden ölçüldü
+  javelin9: {
+    maxLoad: 560,
+    hardpoints: [
+      W(140, ['missile'], 1, { name: 'Kanat altı (iç)', at: 0.52, spots: [[-4.154, -1.251, 0.492], [4.154, -1.251, 0.492]] }),
+      hp('o', 'Kanat altı (dış)', 'wing', 2, 1, 140, ['missile'], { at: 0.65, spots: [[-5.135, -1.301, -0.442], [5.135, -1.301, -0.442]] }),
+    ],
+    presets: [
+      { id: 'fs', name: '4 × Firestreak', place: [P('w', 'firestreak'), P('o', 'firestreak')] },
+      { id: 'fs2', name: '2 × Firestreak', place: [P('w', 'firestreak')] },
+    ],
+  },
   // Hunter F.6: dört kanat altı askısı, toplam 7.400 lb (wikipedia). İçte 1.000 lb bomba, tank, Matra 155 ya da (1977 denemeleri) iki SRAAM borusu;
   // dışta bomba, 100 galonluk tank ya da Matra 155. Boruların yeri fotoğraftan ölçüldü
   hunterf6: {
