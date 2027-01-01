@@ -1376,7 +1376,7 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
   },
   // Buccaneer S.2: dönen kapağın içinde 4 × 1.000 lb, kanat altında dört askı (toplam 12.000 lb'ye kadar; burada askı başına bir bomba). Yerleri görsellerden
   buccaneers2: {
-    maxLoad: 3700,
+    maxLoad: 7257,
     hardpoints: [
       hp('b', 'Bomba bölmesi', 'bay', 1, 4, 1820, ['bomb']),
       hp('w', 'Kanat altı (iç)', 'wing', 2, 1, 1361, ['bomb', 'rocket', 'tank'], { at: 0.428 }),
