@@ -72,7 +72,7 @@ export const wetPars = (noise = '', lv = wetLevel()): string => /* glsl */ `
   }
   ${lv >= 2 ? /* glsl */ `
   float wtRoof( vec2 p, float y, float lo, float hi ) {
-    vec2 uv = ( p - rmAt.xy ) * vec2( rmAt.z, - rmAt.z ) + 0.5;
+    vec2 uv = ( rmSet( p ) - rmAt.xy ) * vec2( rmAt.z, - rmAt.z ) + 0.5;
     if ( any( lessThan( uv, vec2( 0.004 ) ) ) || any( greaterThan( uv, vec2( 0.996 ) ) ) ) return 0.0;
     vec2 q = uv * ( rmDim.w / rmDim.z ) - 0.5;
     vec2 f = fract( q );
@@ -111,7 +111,9 @@ export const wetPars = (noise = '', lv = wetLevel()): string => /* glsl */ `
   vec2 wtGround( vec3 p ) {
     ${lv >= 3 ? /* glsl */ `
     vec2 q = p.xz + ( wtNoise2( ( p.xz + cameraPosition.xz ) * 1.1 ) - 0.5 ) * 0.7;
-    vec4 uv = ( vec4( p.xz, q ) - rmAt.xyxy ) * vec2( rmAt.z, - rmAt.z ).xyxy + 0.5;
+    // Hücreye oturtulan uçağın gölgesi (rmOff): kayma uçaktan uzaklaştıkça söner
+    vec2 fix = rmFix * ( 1.0 - smoothstep( 1.0, 2.4, length( p.xz - rmOff.xy ) / sqrt( max( rmOff.z, 1e-6 ) ) ) );
+    vec4 uv = ( vec4( p.xz, q ) + fix.xyxy - rmAt.xyxy ) * vec2( rmAt.z, - rmAt.z ).xyxy + 0.5;
     if ( wetK.w <= 0.0 || any( lessThan( uv, vec4( 0.004 ) ) ) || any( greaterThan( uv, vec4( 0.996 ) ) ) ) return vec2( 1.0, 0.0 );
     vec2 a = textureLod( rmShade, uv.xy, 0.0 ).rg;
     return vec2( mix( 1.0, a.r, wetK.w * wetK.x ), max( a.g, textureLod( rmShade, uv.zw, 0.0 ).g ) * wetK.w );` : 'return vec2( 1.0, wtCover( p, 0.4, 0.85, 5.0 ) );'}
@@ -128,7 +130,10 @@ export const wetPars = (noise = '', lv = wetLevel()): string => /* glsl */ `
     if ( wetK.w <= 0.0 ) return vec2( 0.0 );
     float j = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) );
     // Hücre hücre (rmShade 256²): o ışının başı, d metre başına ilerleme (hücre); tm haritadan, 24 m yükseklikten ya da 46 m'den çıkış
-    vec2 o = ( ( p.xz - rmAt.xy ) * vec2( rmAt.z, - rmAt.z ) + 0.5 ) * 256.0;
+    // Işın hücreye oturtulan uçağın üstünden geçiyorsa (rmOff) başlangıcı da onunla kayar
+    vec2 oc = p.xz - rmOff.xy;
+    oc += r.xz * clamp( - dot( oc, r.xz ) / max( dot( r.xz, r.xz ), 1e-4 ), 0.0, 46.0 );
+    vec2 o = ( ( p.xz + ( dot( oc, oc ) < rmOff.z ? rmFix : vec2( 0.0 ) ) - rmAt.xy ) * vec2( rmAt.z, - rmAt.z ) + 0.5 ) * 256.0;
     vec2 d = r.xz * vec2( rmAt.z, - rmAt.z ) * 256.0;
     d = mix( d, vec2( 1e-5 ), lessThan( abs( d ), vec2( 1e-5 ) ) );
     vec2 di = 1.0 / d;

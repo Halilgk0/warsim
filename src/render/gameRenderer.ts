@@ -343,8 +343,6 @@ export class GameRenderer {
   /** Yağmur (normal haritada, hava olayları açıkken; rain.ts) ve damlaların çarptığı yüzeylerin haritası (rainMap.ts). */
   readonly rain: Rain;
   private readonly rainMap: RainMap;
-  /** Yağmur haritasındaki bir uçak yürüyor (harita sık yenilenir). */
-  private rainMoving = false;
   /** Kar yağışı (kış haritasında ara sıra; snowfall.ts). */
   readonly snowfall: Snowfall;
   /** Hava olayları (weather.ts): yerden yere değişen bulut, güneş ve yağmur. */
@@ -1283,22 +1281,30 @@ export class GameRenderer {
     const on = this.wx >= 2 && low && rig.distance < 220 && wet > 0.2;
     _rainAt.set(t.x, gy, t.z);
     this.rainMap.setLevel(this.wx);
-    this.rainMap.update(on, _rainAt, rig.distance, this.camera, realDt, this.rainMoving, (at, r) => {
+    const planes = (at: THREE.Vector3, r: number, out: THREE.Object3D[]) => {
+      for (const v of this.views.values()) {
+        const p = v.root.position;
+        if (!v.root.visible || Math.hypot(p.x - at.x, p.z - at.z) > r + 40 || p.y - at.y > 60) continue;
+        out.push(v.root);
+        v.model.root.userData.whole = v.ac.onGround && !v.broken && !v.santa && !v.fest ? parkedParts(v.ac.spec.model, this.modelDetail, 2) : null;
+        for (const l of v.model.lods) l.full.userData.coarse = l.lod;
+      }
+    };
+    this.rainMap.update(on, _rainAt, rig.distance, this.camera, realDt, (at, r) => {
       const out: THREE.Object3D[] = [];
-      this.rainMoving = false;
       for (const v of this.structViews.values()) {
         const p = v.group.position;
         if (Math.hypot(p.x - at.x, p.z - at.z) < r + 1500) out.push(v.group);
       }
-      for (const v of this.views.values()) {
-        const p = v.root.position;
-        if (v.root.visible && Math.hypot(p.x - at.x, p.z - at.z) < r + 40 && p.y - at.y < 60) {
-          out.push(v.root);
-          this.rainMoving ||= v.ac.speed > 0.5;
-        }
-      }
+      planes(at, r, out);
       if (settings.map.scenery) out.push(this.farms.group, this.decor.group);
       return out;
+    }, (at, r, out) => {
+      planes(at, r, out);
+      for (const v of this.structViews.values()) {
+        const p = v.group.position;
+        if (v.group.visible && Math.hypot(p.x - at.x, p.z - at.z) < r + 60) v.turning(out);
+      }
     });
     const dt = this.lifeIdle < 0.25 ? Math.min(realDt, 0.1) : 0;
     // Islak yüzeyler (wet.ts): uzaktan bakınca söner; haritanın okunduğu yerde saçak altı kuru

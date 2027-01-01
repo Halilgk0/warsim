@@ -1083,11 +1083,18 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       saniyede on kez). Bulutların yere gölgesi tek dokuda (`cloudShade.ts`, 2,5 sn'de bir çizilir; çizim başına ekran kartında 1–3 ms).
       Bulut güneşi keserken altındaki gök ışığı artar (`atmosphere.ts` `SHADE_FILL`, `cloudFill`): yoksa yağmursuz kapalı hava sağanaktan
       karanlık, toprak simsiyah oluyordu. Sıra güneşli > kapalı > sağanak kalmalı; `cloudFill` tam 0 yalnız hava olayları kapalıyken (eski gök).
+      Sağanakta (yağışın üst yarısı) gök, pus, ışık ve bulutlar ayrıca koyulaşır (2027-01-01, kullanıcı isteği; `atmosphere.ts` `s`,
+      `CLOUD_STATE` z 1,3'e dek): yoğun pus göğü ince yağmurdakinden açık gösteriyordu. İnce ve orta yağmur değişmedi.
     - Damlalar `rain.ts`: dünyaya oturmuş iki kutuda ince çizgiler (yakında çarpacak bir şey yoksa çok soluk: kullanıcı kuralı), yüzeyde sıçrayan
       damlacık ve halkalar, saçaktan ve kanat ucundan damlayan su, yalnız Yüksek'te uzaktaki yağmur perdeleri. Hepsi gölgelendiricide; zaman
       gerçek saat (4×'te hızlanmaz).
     - Yağmur haritası `rainMap.ts`: bakılan yerin tepeden derinlik haritası (kenar 70–300 m; Yüksek 512², Orta 320²): damla neye çarpar, neresi
-      kuru, saçak nerede. Her karede çizilmez: bakış kayınca, yerde uçak yürürken saniyede ~4–6, yoksa 3 sn'de bir.
+      kuru, saçak nerede. İki parça (2027-01-01, kullanıcı: "yansıma uçağı çok takılarak takip ediyor"; eskiden hepsi saniyede altı kez
+      çiziliyordu): duranlar bakış kayınca, yoksa 3 sn'de bir çizilip saklanır; kımıldayanlar (uçak; `StructureView.turning`: anten, top,
+      mesafe ölçer) ekranda seçilecek kadar kımıldadıkları her karede saklananın kopyasına eklenir. Yerdeki uçak park edenlerin birleşik uzak
+      görünüşüyle girer (`userData.whole`: 44 yerine 2–3 çizim, işlemcide 1,0 → 0,13 ms). Bakılan uçak hep hücrenin aynı yerine oturtulur,
+      okurken aradaki fark eklenir (`rmOff`, `rmFix`, `rmSet`): yoksa yansımanın kenarı her karede başka hücrelere düşüp kıpırdıyor. Haritayı
+      okuyan yeni kod `rmTop` ya da `rmSet` kullanmalı.
     - Islak yüzey `wet.ts`: zemin, yapı, uçak, top, ağaç malzemelerinin ayrı sürümü (`snowQ` onlar basamağı 1–3). Yeni malzeme `wetMark` ve
       `wetKey` ister. Kuru havada gölgelendiricide fazladan iş yok; yağmur yaklaşınca geçilir, kuruyunca dönülür. Islak sürümler maç
       başladıktan 8 sn sonra arka planda hazırlanır (`gameRenderer.ts` `compileSurfaces`): bir seferde birkaç ms'lik iş, aynı anda en çok üç

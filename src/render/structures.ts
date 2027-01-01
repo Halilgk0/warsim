@@ -2785,6 +2785,11 @@ export class StructureView {
   private radarDish: THREE.Object3D | null = null;
   private rangefinder: THREE.Object3D | null = null;
   private antenna: THREE.Object3D | null = null;
+  /** Dönen parçalar (radar anteni, top, mesafe ölçer): yağmur haritası (rainMap.ts) yansımalarını döndükçe yeniler. */
+  turning(out: THREE.Object3D[]): void {
+    for (const o of [this.antenna, this.radarDish, this.rangefinder]) if (o?.visible) out.push(o);
+    if (this.mountGroup.visible) for (const g of this.mountGroup.children) if (g.visible && g.userData.yaw) out.push(g.userData.yaw as THREE.Object3D);
+  }
   private tower: THREE.Object3D | null = null;
   private towerLevel = 0;
   private craterGroup = new THREE.Group();
