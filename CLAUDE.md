@@ -860,7 +860,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
         Tu-4'ün taretlerinde NR-23. Ağaçta Pe-8'den sonra; `tech.ts` `PATH_PARENT` Il-28'in öncülünü Tu-2'de tutar.
     - İngiltere'nin altısı (2027-01-01; kullanıcının listesi ve görselleri, kaynaklar `specs.ts` ve `stores.ts` tanımlarının üstünde): Venom FB.4
       (`venomfb4`, model `venom`), Hunter F.6 (`hunterf6`, `hunter`), Javelin FAW.9 (`javelin9`, `javelin`), Scimitar F.1 (`scimitar`), Lightning F.6
-      (`lightningf6`, `lightning`), Buccaneer S.2 (`buccaneers2`, `buccaneer`). Ansiklopedide gizliler (makaleler `makale/ingiliz-jet.ts`).
+      (`lightningf6`, `lightning`), Buccaneer S.2 (`buccaneers2`, `buccaneer`). Ansiklopedide gizliler (makaleler `makale/ingiliz-jet.ts`); 4K'ları tamam.
       - Araştırma: Vampire → Venom, Sea Fury → Hunter → Lightning, Meteor F.8 → Javelin, Attacker → Scimitar, Canberra → Buccaneer (`tech.ts`
         `PATH_PARENT`). Düğümler `nationTech.ts` `uk_*`: Ghost, Avon 200, Avon 301R, Sapphire, Spey, ADEN topu, Firestreak, Red Top, AIM-9B, SRAAM.
       - Füzeler ısı güdümlü: Firestreak, Red Top, AIM-9B ve SRAAM (1974–77'de yalnız Hunter'da denendi, adında "deneme füzesi" yazar). Radar ve

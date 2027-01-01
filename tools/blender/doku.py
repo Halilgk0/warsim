@@ -1665,6 +1665,8 @@ save(f'{KIND}_normal.png', N2 * 0.5 + 0.5, 'PNG')
 x2, y2, z2 = down(x), down(y), down(z)
 nx2, ny2, nz2 = down(nx), down(ny), down(nz)
 cov2 = down(cover.astype(np.float32)) > 0.25
+if KARO:
+    save(f'{KIND}_dolu.png', np.repeat(cov2[..., None], 3, -1).astype(np.float32), 'PNG')  # dort_k.mjs parça arası boşluğu buna göre doldurur
 fabric2 = down(fabric.astype(np.float32)) > 0.5
 wing2 = down(wing.astype(np.float32)) > 0.5
 fus2 = down(fus.astype(np.float32)) > 0.5
