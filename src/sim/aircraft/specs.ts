@@ -1825,6 +1825,20 @@ const DEFS: AircraftDef[] = [
     guns: [gun('aden', 4, 150, 'wing', 4.18)], loadouts: [STD],
     buildTime: 390, cruiseAlt: 12000, vmaxKmh: 1141, vmaxAlt: 0,
   },
+  {
+    // Lightning F.6 (en wikipedia, English Electric Lightning; değerler Pilot's Notes ve ODM'den): boş 27.759 lb (12.591 kg, pilotsuz ve silahsız), silahlı
+    // ve yakıtsız 31.068 lb, dolu 41.076 lb: iç yakıt 10.008 lb (4.540 kg; top takılı karın tankıyla). Açıklık 10,62 m, boy 16,84 m (pitotla), alan 44,08 m².
+    // 2 × Avon 301R: kuru 12.690 lbf (56,4 kN), art yakıcıyla 16.360 (72,8). Red Top'larla 36.000 ft'te Mach 2,0; tavan 60.000 ft; 30.000 ft'e dek dakikada
+    // 20.000 ft, 36.000 ft'e 2,8 dakikada. Karın tankının önünde iki 30 mm ADEN (mermi sayısı yaklaşık), gövde yanlarında iki Red Top ya da Firestreak; AI.23.
+    id: 'lightningf6', name: 'English Electric Lightning F.6', abbr: 'Lightning F.6', origin: 'Birleşik Krallık', year: 1966,
+    generation: 'J2', role: 'fighter', model: 'lightning',
+    description: 'Üst üste duran iki güçlü motoruyla neredeyse dik tırmanan önleyici: birkaç dakikada 11 kilometreye varır, ses hızının iki katına çıkar. Radarı hedefi uzaktan bulur; gövdesinin iki yanında birer Red Top ya da Firestreak füzesi, karnında iki 30 mm top taşır. Yakıtını çok çabuk bitirir: uzun devriyeye değil, yaklaşan bombardıman uçağını karşılamaya uygundur.',
+    hp: 235, armor: 0.11, crew: 1, engine: jet('2 × Rolls-Royce Avon 301R', 56.4, { count: 2, abKn: 72.8, spool: 5, tsfc: 0.09, inletLoss: 0.09 }),
+    massEmpty: 12900, fuelKg: 4540, wingArea: 44.08, span: 10.62, clMax: 1.0, flapCl: 1.15, oswald: 0.7, mcrit: 0.92, mdd: 0.95, machTuck: 0.05, vneKmh: 1300, nMax: 6.5,
+    roll: [200, 580, 1050], tactic: 'energy', tailDragger: false, rearView: 0.35, gOnset: 7, airBrake: 0.034, radar: 'ai23',
+    guns: [gun('aden', 2, 120, 'nose')], loadouts: [STD],
+    buildTime: 400, cruiseAlt: 11000, cd0: 0.0155, vmaxKmh: 2125, vmaxAlt: 11000,
+  },
   // ============================================================ Çeşitlilik: diğer pervaneliler
   {
     // I-16 tip 27 (1939; M. Maslov, "Istrebitel' I-16", 1997, sürümler tablosu): kanatta iki ShVAK'lı tip 17, tip 18'in M-62'siyle
@@ -2865,7 +2879,7 @@ const SPIN_PRONE: Record<string, number> = {
   // MiG-17 MiG-15'ten uysal; delta kanatlı MiG-21 dik hücum açısında geç, ama birden bırakır; Su-7 alçak hızda affetmez
   yak23: 0.9, mig17: 1.5, mig19pt: 1.4, mig21: 1.2, su7b: 1.6,
   // Hunter vrilleden kolay çıkar
-  hunterf6: 0.8, venomfb4: 0.8, javelin9: 1.3,
+  hunterf6: 0.8, venomfb4: 0.8, javelin9: 1.3, lightningf6: 1.2,
 };
 
 /** Gerçek gövde uzunlukları (m). Me 262 A-1a/U4: burundan taşan ~2 m'lik namlu sayılmaz (isabet kutusu gövdedir). */
@@ -2882,7 +2896,7 @@ const LENGTHS: Record<string, number> = {
   f104a: 16.69,
   il28ddr: 17.65, f84fde: 13.23, cl13: 11.44, f104g: 16.66, g91r3: 10.3, mig19ddr: 12.54,
   yak23: 8.13, mig17: 11.26, mig19pt: 13.02, su7b: 16.8,
-  hunterf6: 13.98, venomfb4: 9.7, javelin9: 17.3,
+  hunterf6: 13.98, venomfb4: 9.7, javelin9: 17.3, lightningf6: 16.84,
 };
 
 /**
@@ -2910,7 +2924,7 @@ export const CEILINGS: Record<string, [ceiling: number, lapse: number]> = {
   f104a: [18170, 0.65], f104g: [15240, 0.65],
   f100d: [15240, 0.85], f8u2: [17680, 0.6], mig19ddr: [17500, 0.75],
   yak23: [14800, 1.03], mig17: [16600, 0.87], mig19pt: [17250, 0.75], mig21: [19000, 0.55], su7b: [17600, 0.55],
-  hunterf6: [15240, 0.92], venomfb4: [13716, 1.06], javelin9: [16093, 1.06],
+  hunterf6: [15240, 0.92], venomfb4: [13716, 1.06], javelin9: [16093, 1.06], lightningf6: [18288, 0.55],
 };
 
 /** 500 m arayla azami hız, tırmanma ve tırmanma hızı (tam gaz ya da kuru itki). */

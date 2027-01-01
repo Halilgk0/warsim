@@ -33,6 +33,9 @@ export const RADARS = {
   // Javelin'in gece avcısı radarı (GEC; AI Mk. IXC'nin geliştirilmişi, 200 kW): hedefi arayıp kilitlenince izler, arkadaki radar subayı kullanır
   // (en wikipedia, Aircraft interception radar). Uzaklığı, yana ve aşağıya bakış payı yaklaşık. Füze yöneltmez
   ai17: { name: 'AI.17', track: 15000, cone: 45, lookDown: 0.05 },
+  // Lightning'in tek darbeli önleme radarı (Ferranti AIRPASS): bir Tu-95'i 40 milden (64 km) bulurdu (en wikipedia, AI.23); avcı boyundaki hedefe
+  // uzaklığı, yana ve aşağıya bakış payı yaklaşık. Füze yöneltmez
+  ai23: { name: 'AI.23', track: 27000, cone: 45, lookDown: 0.05 },
   // F-104A'nın atış kontrol sistemi: 20 deniz mili arama, 10 deniz milinden yakında kilitlenme (Flight, 1958; Baugher), 45° yana bakış; aşağıya
   // bakış payı yaklaşık. Füze yöneltmez, yalnız topu ve Sidewinder'ı besler.
   asg14: { name: 'AN/ASG-14T-1', track: 15000, cone: 45, lookDown: 0.06 },

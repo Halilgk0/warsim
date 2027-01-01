@@ -222,7 +222,7 @@ const rnd = (v: number, k: number) => Math.round(v * k) / k;
 /** Gerçekte toplanırken tekeri 90° burulup yatan bacaklar (yansız ad → derece; işaret yatış yönü). */
 const TWIST: Record<string, Record<string, number>> = {
   p40: { takim: 90 }, f4u: { takim: 90 }, f6f: { takim: 90 }, ad4: { takim: 90 }, il10: { takim: 90 }, ju88: { takim: 90 }, me410: { takim: 90 },
-  sabre: { takimN: 90 }, sabre40: { takimN: 90 }, cl13: { takimN: 90 },
+  sabre: { takimN: 90 }, sabre40: { takimN: 90 }, cl13: { takimN: 90 }, lightning: { takim: 56, takimN: 90 },
 };
 
 /** Gerçekte tekeri toplanınca da yarı dışarıda kalanlar: yüzeyin altında kalan pay (m). */
@@ -245,6 +245,8 @@ const FIXED: Record<string, Record<string, number[]>> = {
   f8u: { kapak: [40.4, 0, -0.003, 0.028, 0, 1, 1, 1, -1.9] },
   // İniş farları takımla döner, camı deliğin ağzında kalır
   su7b: { kapakF: [90, 0, 0, 0, 0, 1, 1, 1, 0] },
+  // Bacak ve geniş teker ince kanadın içinde kalsın: hesabın bulduğundan biraz daha yassı ve alçak
+  lightning: { takim: [86.9, -56, -0.028, 0.128, 0.036, 0.99, 0.46, 0.94, 0.6] },
   b66: { kapak3: [159.8, 0, -0.005, 0, 0, 1, 1, 1, 0], kapakN: [91.5, 0, 0, 0.005, 0, 1.17, 1, 1, 0] },
 };
 

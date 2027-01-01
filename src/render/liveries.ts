@@ -204,6 +204,8 @@ export const LIVERIES: Record<string, Livery> = {
   // F-104A: çıplak metal (beyaz kanat üstü, gri kuyruk ve siyah burun üstü Blender boyasında; Düşükte modelin parça renkleri)
   f104: metal(),
   f104g: metal(),
+  // Lightning F.6: çıplak metal (kuyruğun siyah tepesi ve rozet çubukları Blender boyasında; Düşükte modelin parça renkleri)
+  lightning: metal(),
   // G.91 R/3: üstte dalgalı sarı zeytin ve bazalt gri, altta açık gri (Luftwaffe'nin 1960'lar boyası)
   g91: { top: [0x64614a, 0x6d6e67], under: 0xaeafa9, finish: 'matte', camo: 'wavy' },
   // F-100D: çıplak metal, kırmızı burun kuşağı (Düşük; çizgiler ve yazılar Blender boyasında)
@@ -380,6 +382,7 @@ MODEL_NATION.sabre = 'us47';
 MODEL_NATION.hunter = 'ukd';
 MODEL_NATION.venom = 'ukd';
 MODEL_NATION.javelin = 'ukd';
+MODEL_NATION.lightning = 'ukd';
 
 /** Armanın yeri: yüzey noktası, normal, yüzeydeki "yatay" yön (kanatta açıklık, gövdede boy), yarıçap. */
 export interface MarkSpot {

@@ -659,6 +659,15 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
       { id: 'fs2', name: '2 × Firestreak', place: [P('w', 'firestreak')] },
     ],
   },
+  // Lightning F.6: gövdenin iki yanındaki yatay kollarda birer Red Top ya da Firestreak; yerleri görsellerden ölçüldü
+  lightningf6: {
+    maxLoad: 320,
+    hardpoints: [hp('k', 'Gövde yanı kolları', 'cheek', 2, 1, 160, ['missile'], { at: 0.2, spots: [[-1.046, -0.72, 3.02], [1.046, -0.72, 3.02]] })],
+    presets: [
+      { id: 'rt', name: '2 × Red Top', place: [P('k', 'redtop')] },
+      { id: 'fs', name: '2 × Firestreak', place: [P('k', 'firestreak')] },
+    ],
+  },
   // Hunter F.6: dört kanat altı askısı, toplam 7.400 lb (wikipedia). İçte 1.000 lb bomba, tank, Matra 155 ya da (1977 denemeleri) iki SRAAM borusu;
   // dışta bomba, 100 galonluk tank ya da Matra 155. Boruların yeri fotoğraftan ölçüldü
   hunterf6: {

@@ -1678,8 +1678,8 @@ function shoeRack(t: Tris, m: MissileMount, col: StoreColors, q: number): void {
     else beam(t, sec, z(b), z(a), paint, [0.4, 0.16], [0.5, 0.2]);
     t.place(null);
     const foot = s.p.clone().addScaledVector(s.up, R + 0.045).setZ(0);
-    if (red) {
-      // Gövdeye uzanan kısa yatay kol
+    if (red || m.kind === 'cheek') {
+      // Gövdeye uzanan kısa yatay kol (Lightning'de Firestreak'in de kolu bu)
       const xs = m.surface(s.p.y, s.p.z) ?? Math.abs(s.p.x) - 0.35;
       vane(t, V(Math.sign(s.p.x) * (xs - 0.05), s.p.y, 0), foot, [z(2.6), z(1.1)], [z(2.35), z(1.3)], 0.07, paint, q);
       continue;
