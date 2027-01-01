@@ -12,7 +12,7 @@
 //
 // Savunan: füzenin dumanını görürse (ya da kol arkadaşı uyarırsa) gazı keser, art yakıcıyı söndürür ve azami G ile füzeye doğru kırar:
 // egzozu saklanır, görüş hattı başlığın izleyebileceğinden (AIM-9B'de 11°/sn) hızlı kayar. Görmeyen pilot düz uçar ve vurulur. Atıcısı
-// olan uçakta (F8U-2) bir yandan flare ya da chaff atar (sim/decoys.ts).
+// olan uçakta (dispensers.ts) bir yandan flare ya da chaff atar (sim/decoys.ts).
 
 import { Vector3 } from 'three';
 import type { Aircraft } from '../aircraft/aircraft';

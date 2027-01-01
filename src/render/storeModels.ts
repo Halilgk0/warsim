@@ -396,8 +396,11 @@ function tube(t: Tris, a: THREE.Vector3, b: THREE.Vector3, ra: number, rb: numbe
   t.place(null);
 }
 
-/** Dikey uzatılmış kesit (xz düzleminde, dışbükey kapalı halka; burundan saat yönünde): askı gövdesi. Yanlar yumuşak, alt kapak düz. */
-function prism(t: Tris, sec: [number, number][], y0: number, y1: number, look: Look, sharpTail = true): void {
+/**
+ * Dikey uzatılmış kesit (xz düzleminde, dışbükey kapalı halka; burundan saat yönünde): askı gövdesi. Yanlar yumuşak, alt kapak düz.
+ * top: üst uçtaki kesit ayrıysa (aynı sayıda nokta): yanlar ve ön kenar ona doğru eğilir.
+ */
+function prism(t: Tris, sec: [number, number][], y0: number, y1: number, look: Look, sharpTail = true, top = sec): void {
   const n = sec.length;
   const en: THREE.Vector3[] = [];
   let cx = 0;
@@ -411,6 +414,10 @@ function prism(t: Tris, sec: [number, number][], y0: number, y1: number, look: L
     const [x1, z1] = sec[(i + 1) % n];
     const s = V(z1 - z0, 0, -(x1 - x0)).normalize();
     if (s.x * ((x0 + x1) / 2 - cx) + s.z * ((z0 + z1) / 2 - cz) < 0) s.negate();
+    if (top !== sec) {
+      const T = V((top[i][0] + top[(i + 1) % n][0] - x0 - x1) / 2, y1 - y0, (top[i][1] + top[(i + 1) % n][1] - z0 - z1) / 2);
+      s.addScaledVector(T, -s.dot(T) / T.lengthSq()).normalize();
+    }
     en.push(s);
   }
   // Arka kenar (en geride kalan noktalar) keskin
@@ -419,9 +426,9 @@ function prism(t: Tris, sec: [number, number][], y0: number, y1: number, look: L
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % n;
     const a0 = V(sec[i][0], y0, sec[i][1]);
-    const a1 = V(sec[i][0], y1, sec[i][1]);
+    const a1 = V(top[i][0], y1, top[i][1]);
     const b0 = V(sec[j][0], y0, sec[j][1]);
-    const b1 = V(sec[j][0], y1, sec[j][1]);
+    const b1 = V(top[j][0], y1, top[j][1]);
     const na = vn(i, i);
     const nb = vn(j, i);
     t.tri(a0, b0, b1, na, nb, nb, look);
@@ -432,11 +439,14 @@ function prism(t: Tris, sec: [number, number][], y0: number, y1: number, look: L
   for (let i = 0; i < n; i++) t.tri(c, V(sec[(i + 1) % n][0], y0, sec[(i + 1) % n][1]), V(sec[i][0], y0, sec[i][1]), down, down, down, look);
 }
 
+/** NACA 00xx kalınlık dağılımı (önden arkaya u; yarı kalınlık, en çok 0,5). */
+const foilHalf = (u: number) => 5 * (0.2969 * Math.sqrt(u) - 0.126 * u - 0.3516 * u * u + 0.2843 * u ** 3 - 0.1036 * u ** 4);
+
 /** Simetrik kanat kesiti (ön +z): veter c, en kalın yer th; nokta sayısı ayrıntıya göre. */
 function airfoil(c: number, th: number, q: number, z0 = 0): [number, number][] {
   const st = q === 1 ? [0.04, 0.12, 0.25, 0.42, 0.62, 0.82, 1] : [0.2, 0.55, 1];
-  // NACA 00xx kalınlık dağılımı (yarı kalınlık, en çok 0,5·th); arka kenar 4 mm küt
-  const half = (u: number) => Math.max(0.002 / th, 5 * (0.2969 * Math.sqrt(u) - 0.126 * u - 0.3516 * u * u + 0.2843 * u ** 3 - 0.1036 * u ** 4));
+  // Arka kenar 4 mm küt
+  const half = (u: number) => Math.max(0.002 / th, foilHalf(u));
   const right: [number, number][] = st.map((u) => [-half(u) * th, z0 + c / 2 - u * c]);
   const left: [number, number][] = st.slice().reverse().map((u) => [half(u) * th, z0 + c / 2 - u * c]);
   return [[0, z0 + c / 2], ...right, ...left];
@@ -1046,12 +1056,19 @@ export interface Mount {
    * içi (kanadın alt yüzü hücum kenarına doğru kalkar: sabit yükseklikte askının ön ucu havada kalıyordu). Yoksa R + gap + 0,05.
    */
   top?: number;
+  /**
+   * Askının kanattaki ucu [arka, ön] (yükün ortasına göre): alt ucu hücum kenarının önüne taşan askının ön kenarı kanattan başlayıp öne eğik
+   * iner (F-104 ve MiG-19'un tankları). Yoksa iki uç aynı boyda.
+   */
+  root?: [number, number];
   /** Uçağın kendi eğik askısı (z'ler yükün ortasına göre). */
   swept?: SweptPylon;
+  /** Eğik askının üstündeki kanadın alt yüzü: [z, y], yükün eksenine göre. */
+  line?: [number, number][];
 }
 
 /**
- * Uçağın kendi kanat askısı (Scimitar): yandan eğik yassı levha, alt ucu önde; üstünde kanada yaslı uzun kök kaportası. z çiftleri [arka, ön],
+ * Uçağın kendi kanat askısı (Scimitar, Buccaneer): yandan eğik yassı levha, alt ucu önde; üstünde kanada yaslı kök kaportası. z çiftleri [arka, ön],
  * yükün ya da füzenin ortasına göre; levhanın alt ucu askının boyuyla eğime göre öne kayar.
  */
 export interface SweptPylon {
@@ -1067,6 +1084,8 @@ export interface SweptPylon {
   rootBot: [number, number];
   depth: number;
   rootW: number;
+  /** Kök kaportası aşağı doğru levhaya daralıyorsa alt ucunun eni (Buccaneer'in etek gibi açılan kökü). */
+  rootWB?: number;
   /** Füze rayı ve yüksekliği. */
   rail: [number, number];
   railH: number;
@@ -1077,7 +1096,28 @@ function sweptPylon(t: Tris, s: SweptPylon, x: number, yTop: number, yBot: numbe
   const h = yTop - yBot;
   const ya = surf ? (z: number) => (surf(z) ?? yTop) + 0.03 : undefined;
   vane(t, V(x, yTop, 0), V(x, yBot, 0), s.top, [s.top[0] + h * s.trail, s.top[1] + h * s.lead], s.w, paint, q, ya);
-  if (q !== 2) vane(t, V(x, yTop, 0), V(x, yTop - depth, 0), s.root, s.rootBot, s.rootW, paint, q, ya);
+  if (q === 2) return;
+  // Levhaya daralan kök kaportası kanattan her yerde aynı kadar sarkar
+  const yb = ya && s.rootWB !== undefined ? (z: number) => ya(z) - 0.03 - s.depth : undefined;
+  vane(t, V(x, yTop, 0), V(x, yTop - depth, 0), s.root, s.rootBot, s.rootW, paint, q, ya, s.rootWB, yb);
+}
+
+/**
+ * Alt ucu z0…z1 olan düz askının kanattaki ucu [arka, ön]: ön ucu hücum kenarının önünde (ya da kanadın ince burnunda) kalıyorsa kanadın içinde
+ * başlar; kalan boy kısaysa arka ucu da geriye uzar. Askı baştan sona kanadın altındaysa undefined. y: askının üst ucunun yüksekliği.
+ */
+export function pylonRoot(z0: number, z1: number, y: number, under: (z: number) => number | null, over: (z: number) => number | null): [number, number] | undefined {
+  const inside = (z: number) => {
+    const u = under(z);
+    return u !== null && u <= y && (over(z) ?? Infinity) >= y + 0.004;
+  };
+  let f = z1;
+  while (f > z0 + 0.1 && !inside(f)) f -= 0.02;
+  if (f === z1 || f <= z0 + 0.1) return undefined;
+  f -= 0.02;
+  let r = z0;
+  while (f - r < (z1 - z0) * 0.62 && inside(r - 0.02)) r -= 0.02;
+  return [Math.round(r * 100) / 100, Math.round(f * 100) / 100];
 }
 
 /** Askının boyu ve yükün ortasına göre yeri (z): yoklama da bunu kullanır. */
@@ -1119,7 +1159,8 @@ function pylon(t: Tris, st: StoreDef, m: Mount, q: number, col: StoreColors): vo
     if (st.id === 'hvar') {
       // Sıfır boylu rampa: önde ve arkada birer ayak, altında roketin kulağını tutan pabuç
       for (const s of [0.52, 1.32]) {
-        const zc = z(s);
+        // Ön ayak kanadın hücum kenarından taşıyorsa kanadın altına çekilir (F8F'in dış roketi; Mount.root ön ucu)
+        const zc = Math.min(z(s), m.root ? m.root[1] - 0.08 : Infinity);
         if (q === 2) {
           box(t, 0, (d.topR + yTop) / 2, zc, 0.03, yTop - d.topR, 0.12, paint);
           continue;
@@ -1191,12 +1232,22 @@ function pylon(t: Tris, st: StoreDef, m: Mount, q: number, col: StoreColors): vo
   }
   const th = THREE.MathUtils.clamp(c * 0.11, 0.045, 0.1);
   const yBot = topY - 0.012;
-  if (m.swept) sweptPylon(t, m.swept, 0, yTop, yBot, m.swept.depth + 0.05, paint, q);
-  else if (q === 2) box(t, 0, (yBot + yTop) / 2, zc, th, yTop - yBot, c, paint);
+  if (m.swept) {
+    const L = m.line ?? [];
+    const surf = L.length > 1 ? (z: number) => {
+      const i = Math.min(L.length - 2, Math.max(0, L.findIndex((p) => p[0] >= z) - 1));
+      const [a, b] = [L[i], L[i + 1]];
+      return a[1] + (b[1] - a[1]) * THREE.MathUtils.clamp((z - a[0]) / (b[0] - a[0]), 0, 1);
+    } : undefined;
+    sweptPylon(t, m.swept, 0, yTop, yBot, m.swept.depth + 0.05, paint, q, surf);
+  } else if (q === 2) {
+    const [a, b] = m.root ?? [zc - c / 2, zc + c / 2];
+    box(t, 0, (yBot + yTop) / 2, (zc + (a + b) / 2) / 2, th, yTop - yBot, (c + b - a) / 2, paint);
+  }
   if (q === 2) return;
   if (!m.swept) {
     t.seams = [zc + c * 0.24, zc - c * 0.22];
-    prism(t, airfoil(c, th, q, zc), yBot, yTop, paint);
+    prism(t, airfoil(c, th, q, zc), yBot, yTop, paint, true, m.root && airfoil(m.root[1] - m.root[0], th, q, (m.root[0] + m.root[1]) / 2));
   }
   if (q !== 1) return;
   // Kilit (bomba rafı): askının altında koyu blok
@@ -1206,7 +1257,8 @@ function pylon(t: Tris, st: StoreDef, m: Mount, q: number, col: StoreColors): vo
   for (const dz of [c * 0.36, -c * 0.36]) {
     for (const sg of [-1, 1]) {
       const zz = zc + dz;
-      const a = V(sg * th * 0.45, yBot + 0.035, zz);
+      // Üst ucu askının yan yüzünde
+      const a = V(sg * ((m.swept ? m.swept.w / 2 : foilHalf(0.5 - dz / c) * th) - 0.004), yBot + 0.035, zz);
       const b = V(sg * m.R * sx * Math.sin(ang) * 1.02, cy + m.R * sy * Math.cos(ang) * 1.02, zz);
       tube(t, a, b, 0.011, 0.011, 6, METAL);
       tube(t, b, b.clone().add(V(sg * Math.sin(ang), Math.cos(ang), 0).multiplyScalar(-0.012)), 0.022, 0.022, 8, METAL);
@@ -1563,6 +1615,8 @@ export interface MissileMount {
   at: { p: THREE.Vector3; up: THREE.Vector3 }[];
   /** Kanadın alt yüzü (x, z) ya da gövdenin yan yüzü (y, z → |x|). */
   surface: (a: number, z: number) => number | null;
+  /** Kanadın üst yüzü (x, z): askı ince yerde üstten çıkmasın. */
+  over?: (x: number, z: number) => number | null;
   /** Ters Y çift rayın kollara ayrıldığı yer (|x|, y). */
   fork?: readonly [number, number];
   /** Füzenin türü (MissileDef.id): İngiliz füzelerinin kendi askıları var. */
@@ -1573,9 +1627,9 @@ export interface MissileMount {
 
 /**
  * Yassı askı gövdesi: a'dan b'ye (xy düzleminde; z'leri sıfır) uzanan, boyuna (z) levha. Ön kenarı yuvarlak, yanları düz, arkası incelir.
- * za, zb: iki uçtaki [arka, ön] z; ya: a ucunun yüksekliği z'ye göre değişiyorsa (kanadın alt yüzünü izler).
+ * za, zb: iki uçtaki [arka, ön] z; ya, yb: a ya da b ucunun yüksekliği z'ye göre değişiyorsa (kanadın alt yüzünü izler); wb: b ucunun eni.
  */
-function vane(t: Tris, a: THREE.Vector3, b: THREE.Vector3, za: [number, number], zb: [number, number], w: number, look: Look, q: number, ya?: (z: number) => number): void {
+function vane(t: Tris, a: THREE.Vector3, b: THREE.Vector3, za: [number, number], zb: [number, number], w: number, look: Look, q: number, ya?: (z: number) => number, wb = w, yb?: (z: number) => number): void {
   const side = V(0, 0, 0).crossVectors(b.clone().sub(a), V(0, 0, 1)).normalize();
   // Kesit: önden arkaya oran ve yarı kalınlık oranı
   const half: [number, number][] = q === 1 ? [[0, 0], [0.006, 0.5], [0.02, 0.82], [0.045, 1], [0.78, 1], [1, 0.16]] : [[0, 0.4], [0.035, 1], [0.8, 1], [1, 0.16]];
@@ -1585,8 +1639,9 @@ function vane(t: Tris, a: THREE.Vector3, b: THREE.Vector3, za: [number, number],
     const [u, s] = ring[i % n];
     const [z0, z1] = end ? zb : za;
     const z = z1 + (z0 - z1) * u;
-    const p = (end ? b : a).clone().addScaledVector(side, (s * w) / 2).setZ(z);
-    if (!end && ya) p.y = ya(z);
+    const p = (end ? b : a).clone().addScaledVector(side, (s * (end ? wb : w)) / 2).setZ(z);
+    const yz = end ? yb : ya;
+    if (yz) p.y = yz(z);
     return p;
   };
   const len = (za[1] - za[0] + zb[1] - zb[0]) / 2;
@@ -1595,7 +1650,11 @@ function vane(t: Tris, a: THREE.Vector3, b: THREE.Vector3, za: [number, number],
     // Kenarın dış normali (yan, z): halka önden +yana, arkadan −yana döner
     const ds = ((r - s) * w) / 2;
     const dz = -(v - u) * len;
-    return side.clone().multiplyScalar(-dz).add(V(0, 0, ds)).normalize();
+    const nn = side.clone().multiplyScalar(-dz).add(V(0, 0, ds)).normalize();
+    if (wb === w) return nn;
+    // Daralan levha: normal, üstten alta giden kenara dik
+    const T = b.clone().sub(a).setZ(0).addScaledVector(side, ((s + r) / 4) * (wb - w));
+    return nn.addScaledVector(T, -nn.dot(T) / T.lengthSq()).normalize();
   });
   const mid = half.length;
   // Arka kenar keskin, gerisi yumuşak
@@ -1627,7 +1686,8 @@ function forkRack(t: Tris, m: MissileMount, fork: readonly [number, number], col
     // Dikey askı: ön kenarı kanadın hücum kenarında, arka kenarı aşağı doğru geriye uzar
     let front = z(0.7);
     while (front > z(1.6) && m.surface(fork[0], front) === null) front -= 0.02;
-    const under = (zz: number) => (m.surface(fork[0], Math.min(zz, front)) ?? fork[1] + 0.3) + 0.04;
+    // Hücum kenarında kanat ince: askı orada yüzeyin hemen içinde biter
+    const under = (zz: number) => (m.surface(fork[0], Math.min(zz, front)) ?? fork[1] + 0.3) + Math.min(0.04, 0.008 + Math.max(0, front - zz) * 0.25);
     const top = V(knee.x, 0, 0);
     vane(t, top, V(knee.x, knee.y - 0.012, 0), [z(1.75), front], [z(2.06), z(0.63)], 0.075, metal, q, under);
     for (const s of side) {
@@ -1865,9 +1925,10 @@ function missileRack(t: Tris, m: MissileMount, col: StoreColors, q: number): voi
       if (h !== null) up = Math.max(up, h);
     }
     if (!Number.isFinite(up)) up = foot + 0.3;
+    const root = pylonRoot(zc - c / 2, zc + c / 2, up + 0.05, (z) => m.surface(Math.abs(xm), z), (z) => m.over?.(Math.abs(xm), z) ?? null);
     t.place(new THREE.Matrix4().makeTranslation(xm, 0, 0));
     if (q === 2) box(t, 0, (foot + up) / 2 + 0.02, zc, 0.08, up - foot + 0.05, c, paint);
-    else prism(t, airfoil(c, 0.085, q, zc), foot, up + 0.05, paint);
+    else prism(t, airfoil(c, 0.085, q, zc), foot, up + 0.05, paint, true, root && airfoil(root[1] - root[0], 0.085, q, (root[0] + root[1]) / 2));
     t.place(null);
   }
 }
@@ -1913,7 +1974,7 @@ const geoCache = new Map<string, { store: THREE.BufferGeometry; pylon: THREE.Buf
 
 /** Bir yükün ve askısının geometrisi (q: 1 yakın, 0 Düşük, 2 uzak); nation: uçağın ülkesi (bomba boyası). */
 export function storeGeometry(st: StoreDef, m: Mount, nation: string | null, col: StoreColors, q: number): { store: THREE.BufferGeometry; pylon: THREE.BufferGeometry | null } {
-  const key = `${st.id}|${m.kind}|${m.slipper ? 'y' : m.own ? 'd' : m.swept ? `e${m.swept.top[1].toFixed(3)}` : ''}${m.gap}|${m.R.toFixed(3)}|${m.L.toFixed(3)}|${(m.top ?? 0).toFixed(3)}|${nation}|${col.under}|${col.metalTanks}|${q}`;
+  const key = `${st.id}|${m.kind}|${m.slipper ? 'y' : m.own ? 'd' : m.swept ? `e${m.swept.top[1].toFixed(3)}:${m.line?.map((p) => p[1].toFixed(3)).join() ?? ''}` : m.root ? `k${m.root.join()}` : ''}${m.gap}|${m.R.toFixed(3)}|${m.L.toFixed(3)}|${(m.top ?? 0).toFixed(3)}|${nation}|${col.under}|${col.metalTanks}|${q}`;
   const hit = geoCache.get(key);
   if (hit) return hit;
   const t = new Tris(q === 1);

@@ -980,7 +980,7 @@ const DEFS: AircraftDef[] = [
     // yüklü ağırlıkta 96 knot (clMax 1,55 bundan; 6-3 kanada yarıklar geri geldi). Altı .50 M3, AN/APG-30 mesafe radarı, yalnız Mk.6'da iki
     // AIM-9B. 655 yapıldı; Batı Almanya 225 aldı (JG 71, 72 ve 73; 1959'dan). İç yakıt F-86F ile aynı. ABD bombaları ve tankları (family).
     id: 'cl13', name: 'Canadair CL-13B Sabre Mk.6', abbr: 'CL-13 Mk.6', origin: 'Almanya', year: 1959,
-    generation: 'J1', role: 'fighter', model: 'cl13', family: 'us',
+    generation: 'J2', role: 'fighter', model: 'cl13', family: 'us',
     description: 'Kanada yapımı Sabre’ların sonuncusu ve en güçlüsü: Orenda 14 motoru F-86F’inkinden yaklaşık dörtte bir daha fazla iter, hücum kenarındaki yarıklar sıkı dönüşte kanadı tutundurur. Altı makineli tüfek; araştırılınca kanat altında iki Sidewinder. Batı Almanya 225 tane aldı.',
     hp: 175, armor: 0.1, crew: 1, engine: jet('Avro Canada Orenda 14', 32.4, { spool: 5, tsfc: 0.1 }),
     massEmpty: 4825, fuelKg: 1310, wingArea: 28.08, span: 11.31, clMax: 1.55, oswald: 0.75, mcrit: 0.9, mdd: 0.9, cdWave: 0.06, machTuck: 0.15, vneKmh: 1150, nMax: 8,
@@ -999,7 +999,7 @@ const DEFS: AircraftDef[] = [
     description: 'Starfighter’ın Almanya için baştan güçlendirilen sürümü: daha sağlam gövde ve kanat, büyük dümen, art yakıcıyla 7 ton iten bir J79. Mach 2’ye çıkar ve çok hızlı tırmanır; altı namlulu 20 mm Vulcan topunun yanında dört Sidewinder ya da bomba taşır. Küçük kanadı yüzünden geniş döner, hızlı iner.',
     hp: 195, armor: 0.1, crew: 1, engine: jet('General Electric J79-GE-11A', 44.5, { abKn: 69.4, spool: 4.5, tsfc: 0.086, inletLoss: 0.09 }),
     massEmpty: 6350, fuelKg: 2645, wingArea: 18.22, span: 6.68, clMax: 0.8, oswald: 0.75, mcrit: 0.92, mdd: 0.95, machTuck: 0.05, vneKmh: 1390, nMax: 7.3,
-    roll: [230, 620, 1100], tactic: 'energy', tailDragger: false, rearView: 0.35, gOnset: 8, airBrake: 0.034, radar: 'nasarr', flapCl: 1.75, takeoffCl: 1.53,
+    roll: [230, 620, 1100], tactic: 'energy', tailDragger: false, rearView: 0.35, gOnset: 8, airBrake: 0.034, radar: 'nasarr', decoys: 'ale40n', flapCl: 1.75, takeoffCl: 1.53,
     guns: [gun('m61', 1, 725, 'nose')], loadouts: [STD],
     dive: { diveAngle: 45, releaseAlt: 900 },
     buildTime: 340, cruiseAlt: 11000, cd0: 0.0172, vmaxKmh: 2125, vmaxAlt: 10700,
@@ -1054,7 +1054,7 @@ const DEFS: AircraftDef[] = [
     // içte 45°, dışta 42° geri çekik kanat. VK-1F 26,5 kN, art yakıcıyla 33,8 kN. 3.000 m'de 1.145, deniz seviyesinde 1.100 km/sa; tavan 16.600 m;
     // tırmanış 65 m/sn; 8 G. Bir N-37 (40 mermi) ve iki NR-23 (80'er). Kanat altında iki 400 L tank ya da iki 250 kg bomba. 1953 başında üretimde.
     id: 'mig17', name: 'Mikoyan-Gurevich MiG-17F', abbr: 'MiG-17F', origin: 'Sovyetler Birliği', year: 1953,
-    generation: 'J1', role: 'fighter', model: 'mig17',
+    generation: 'J2', role: 'fighter', model: 'mig17',
     description: 'MiG-15’in daha geri çekik ve ince kanatla yeniden çizilmiş ardılı: ses hızının hemen altında MiG-15 gibi savrulmaz, daha sıkı döner. F sürümünün motoruna Sovyetler’in ilk seri art yakıcısı eklendi; onunla çok hızlı tırmanır. Üç topu ağır vurur ama yavaş atar.',
     hp: 172, armor: 0.12, crew: 1, engine: jet('Klimov VK-1F', 26.5, { abKn: 33.8, spool: 5, tsfc: 0.11 }),
     massEmpty: 3919, fuelKg: 1170, wingArea: 22.6, span: 9.63, clMax: 1.17, oswald: 0.75, mcrit: 0.9, mdd: 0.95, cdWave: 0.05, machTuck: 0.2, vneKmh: 1160, nMax: 8,
@@ -1790,7 +1790,7 @@ const DEFS: AircraftDef[] = [
     // kalınlık. Avon 207 10.145 lbf (45,1 kN). Deniz seviyesinde 715 mph (1.150 km/sa), 36.000 ft'te 623 mph (M 0,94); tırmanış 17.200 ft/dk (87,4
     // m/sn), tavan 50.000 ft. İç yakıt ~390 galon (~1.400 kg). Dört 30 mm ADEN, top başına 150 mermi, tek kutuda. Mesafe radarı.
     id: 'hunterf6', name: 'Hawker Hunter F.6', abbr: 'Hunter F.6', origin: 'Birleşik Krallık', year: 1956,
-    generation: 'J1', role: 'fighter', model: 'hunter',
+    generation: 'J2', role: 'fighter', model: 'hunter',
     description: 'Ok kanatlı İngiliz avcılarının en sevileni: çizgileri temiz, kumandaları dengeli, motoru güçlü. Burnunun altındaki dört 30 mm top bir saniyede 80 mermi atar; kısa bir seri çoğu uçağa yeter. Deniz seviyesinde ses hızına çok yaklaşır, art yakıcısı olmadan hızla tırmanır. Kanat altında bomba, roket ve tank taşır.',
     hp: 190, armor: 0.12, crew: 1, engine: jet('Rolls-Royce Avon 207', 45.1, { spool: 5, tsfc: 0.09 }),
     massEmpty: 6650, fuelKg: 1400, wingArea: 32.4, span: 10.26, clMax: 1.2, oswald: 0.75, mcrit: 0.89, mdd: 0.93, cdWave: 0.05, machTuck: 0.12, vneKmh: 1200, nMax: 7.5,
@@ -1820,7 +1820,7 @@ const DEFS: AircraftDef[] = [
     // 5.400 ft/dk (ortalama: itki/ağırlık oranı başlangıçta çok daha fazlasını verir). Menzil 954 mil; iç yakıt ağırlıklardan (~2.900 kg, yaklaşık).
     // Kanatta dört 30 mm ADEN (mermi sayısı yaklaşık), kanat altında dört Firestreak. AI.17 radarı, iki kişi.
     id: 'javelin9', name: 'Gloster Javelin FAW.9', abbr: 'Javelin', origin: 'Birleşik Krallık', year: 1959,
-    generation: 'J1', role: 'fighter', model: 'javelin',
+    generation: 'J2', role: 'fighter', model: 'javelin',
     description: 'Gecede ve kötü havada bombardıman uçağı avlamak için yapılmış iki kişilik, iki motorlu, delta kanatlı büyük avcı. Radarı geceyi ve bulutu aşar; kanadının altında dört Firestreak, içinde dört 30 mm top taşır. Geniş kanadı yüksekte iyi tutunur ama uçak ağırdır ve sesi aşamaz: avcılarla dönmek yerine bombardıman kollarına saldırmalı.',
     hp: 290, armor: 0.12, crew: 2, engine: jet('2 × Armstrong Siddeley Sapphire 7R', 48.9, { count: 2, abKn: 54.7, spool: 5.5, tsfc: 0.092 }),
     massEmpty: 11500, fuelKg: 2900, wingArea: 86.1, span: 15.85, clMax: 1.0, oswald: 0.8, mcrit: 0.86, mdd: 0.915, cdWave: 0.06, machTuck: 0.2, vneKmh: 1190, nMax: 6,
@@ -1834,7 +1834,7 @@ const DEFS: AircraftDef[] = [
     // 6.751 ft/dk (ortalama: itki/ağırlık oranı başlangıçta çok daha fazlasını verir). İç yakıt ağırlıklardan (~1.060 galon, yaklaşık). Dört 30 mm
     // ADEN, top başına 160 mermi (Buttler, 2001); dört askıda 1.000 lb bomba, en çok 16 roket, Sidewinder ya da tank. Üflemeli flap iniş hızını düşürür; clMax Hunter'ınki (o da köpek dişli hücum kenarı), yaklaşık
     id: 'scimitar', name: 'Supermarine Scimitar F.1', abbr: 'Scimitar', origin: 'Birleşik Krallık', year: 1958,
-    generation: 'J1', role: 'fighter', model: 'scimitar',
+    generation: 'J2', role: 'fighter', model: 'scimitar',
     description: 'Kraliyet Donanması’nın gemiden kalkan ağır avcı-bombardıman jeti. İki Avon motoruyla alçakta ses hızına çok yaklaşır, dik tırmanır. Dört 30 mm topu var; kanat altındaki dört askıda 1000 lb bomba, 16 roket, Sidewinder ya da yakıt tankı taşır. Büyük ve ağırdır: küçük avcılarla dönüşe girmek yerine hızını kullanıp yer hedeflerine ve bombardıman uçaklarına dalmalı.',
     hp: 250, armor: 0.12, crew: 1, engine: jet('2 × Rolls-Royce Avon 202', 50, { count: 2, spool: 5, tsfc: 0.09 }),
     massEmpty: 11300, fuelKg: 3850, wingArea: 45.06, span: 11.33, clMax: 1.2, oswald: 0.75, mcrit: 0.9, mdd: 0.95, cdWave: 0.05, machTuck: 0.12, vneKmh: 1260, nMax: 7,
@@ -1855,7 +1855,7 @@ const DEFS: AircraftDef[] = [
     description: 'Denizin üstünde alçaktan, ses hızına yakın uçmak için yapılmış iki kişilik saldırı uçağı. Bombalarını gövdesinin altındaki dönen kapağın içinde taşır: kapak yarım tur döner, bombalar dışarı çıkar, uçak yavaşlamaz. Kuyruk konisi ikiye ayrılıp büyük bir hava freni olur. Yatay bombardımandan başka taarruza da çıkar. Topu ve tareti yok; savunması hızı ve alçak uçuşudur.',
     hp: 480, armor: 0.14, crew: 2, engine: jet('2 × Rolls-Royce Spey 101', 48.9, { count: 2, spool: 5.5, tsfc: 0.065 }),
     massEmpty: 13608, fuelKg: 5670, wingArea: 47.75, span: 13.41, clMax: 1.3, flapCl: 1.7, oswald: 0.75, mcrit: 0.84, mdd: 0.9, cdWave: 0.07, machTuck: 0.1, vneKmh: 1170, nMax: 5.5, strikeDuty: true,
-    roll: [85, 560, 850], tactic: 'energy', tailDragger: false, gOnset: 4, visualRange: 5500, airBrake: 0.07,
+    roll: [85, 560, 850], tactic: 'energy', tailDragger: false, gOnset: 4, visualRange: 5500, airBrake: 0.07, decoys: 'ale40',
     guns: [],
     loadouts: [STD],
     buildTime: 450, cruiseAlt: 9000, vmaxKmh: 1074, vmaxAlt: 0,

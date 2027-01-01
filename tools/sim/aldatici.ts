@@ -8,6 +8,8 @@ import { landCenter, plan, sweep, theater } from '../../src/sim/scenarios';
 import { MISSILES } from '../../src/sim/aircraft/stores';
 import { releaseDecoy, stepDecoys } from '../../src/sim/decoys';
 import type { Missile } from '../../src/sim/missiles';
+import { SPECS } from '../../src/sim/aircraft/specs';
+import type { NationId } from '../../src/sim/nations';
 import { stateHash } from '../../src/sim/stateHash';
 import { groundLevel } from '../../src/sim/terrain';
 
@@ -29,6 +31,41 @@ function world(known: boolean) {
   w.run(() => theater(w, { forward: false, blueTech: known ? ['us_ale29'] : [] }));
   w.teams[0].research.setNation('us');
   return { w, ac: spawn(w, 'f8u2', 0, 0) };
+}
+
+/** AN/ALE-40 (2027-01-01): Buccaneer'da iki yandan sırayla, F-104G'de yana doğru; yalnız kendi ülkesinin araştırmasıyla. */
+{
+  const load = (nation: NationId, tech: string, id: string) => {
+    const w = new World(7);
+    w.run(() => theater(w, { forward: false, blueTech: [tech] }));
+    w.teams[0].research.setNation(nation);
+    return { w, ac: spawn(w, id, 0, 0) };
+  };
+  const local = (ac: ReturnType<typeof spawn>, v: Vector3) => {
+    const rt = new Vector3().crossVectors(ac.fwd, ac.upv);
+    return { left: -v.dot(rt), up: v.dot(ac.upv), ahead: v.dot(ac.fwd) };
+  };
+  for (const [nation, tech, id, flares, chaff] of [['uk', 'uk_ale40', 'buccaneers2', 30, 60], ['de', 'de_ale40', 'f104g', 15, 30]] as [NationId, string, string, number, number][]) {
+    const { w, ac } = load(nation, tech, id);
+    check(`${id}: dolu`, ac.decoy.flares === flares && ac.decoy.chaff === chaff, `${ac.decoy.flares} + ${ac.decoy.chaff}`);
+    const none = load(nation, 'us_ale29', id);
+    check(`${id}: başka uçağın atıcısı takılmaz`, none.ac.decoy.flares === 0 && none.ac.decoy.chaff === 0);
+    const box = SPECS[id].decoys!;
+    let sides = '', dist = 0;
+    for (const flare of [true, false]) {
+      while (w.run(() => releaseDecoy(w, ac, flare))) {
+        const d = w.decoys[w.decoys.length - 1];
+        const p = local(ac, d.pos.clone().sub(ac.pos)), v = local(ac, d.vel.clone().sub(ac.velocity(new Vector3())));
+        const [x, y, z] = flare ? box.at.flare : box.at.chaff;
+        sides += p.left > 0 ? 'L' : 'R';
+        dist = Math.max(dist, Math.abs(Math.abs(p.left) - Math.abs(x)), Math.abs(p.up - y), Math.abs(p.ahead - z));
+        if (box.side ? Math.sign(v.left) !== Math.sign(p.left) || v.up > -8 : v.up > -24) bad++, console.log('HATA  atış yönü', id, v);
+      }
+    }
+    check(`${id}: fişekler kutusundan çıkar`, dist < 1e-6, sides.slice(0, 6) + ' … ' + sides.slice(-6));
+    check(`${id}: ${box.both ? 'iki yandan sırayla' : 'flare solda, chaff sağda'}`, box.both ? /^(RL|LR)+$/.test(sides) : sides === 'L'.repeat(flares) + 'R'.repeat(chaff));
+    check(`${id}: kimlikler ayrı`, new Set(w.decoys.map((d) => d.id)).size === flares + chaff);
+  }
 }
 
 {

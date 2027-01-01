@@ -24,13 +24,14 @@ import { lineDone } from '../sim/eras';
 import { NATION_COLOR } from './nationPick';
 
 export type ResearchTab = 'arac' | 'mod' | 'hd';
-/** Araştırma aşaması: 1 pervaneliler, 2 ilk nesil jetler, 3 ses üstü jetler (yalnız uçağı olan ülkede görünür: stagesOf). */
+/** Araştırma aşaması: 1 pervaneliler, 2 ilk nesil jetler, 3 ikinci nesil jetler (yalnız uçağı olan ülkede görünür: stagesOf). */
 export type ResearchStage = 1 | 2 | 3;
 
 export const STAGES: { id: ResearchStage; name: string; years: string }[] = [
   { id: 1, name: L('Pervaneliler', 'Piston aircraft'), years: '1936–1945' },
   { id: 2, name: L('İlk nesil jetler', 'First-generation jets'), years: '1944–1955' },
-  { id: 3, name: L('Ses üstü jetler', 'Supersonic jets'), years: '1955–1972' },
+  // 2027-01-01'e dek "Ses üstü jetler"di; Hunter, Skyhawk, Buccaneer gibi ses altı uçaklar da bu aşamada
+  { id: 3, name: L('İkinci nesil jetler', 'Second-generation jets'), years: '1955–1972' },
 ];
 
 /** Düğümün aşaması (panonun ülkesinde; ülkesiz panoda ortak ağacınki). */
@@ -173,6 +174,14 @@ export function researchHeader(r: Research, w?: World, team = 0): string {
 let Y0 = 1936;
 let Y1 = 1953;
 const PX = 72;
+/** Jet panolarında uçağı olmayan yılın eni (Almanya'nın 1946–1955'i, MiG-17F ile MiG-19 arası: pano boş açılıyordu, 2027-01-01). */
+const PX_GAP = 18;
+/** Yıl sütunlarının sol kenarları (Y0'dan başlar, sonda son sütunun sağ kenarı); yx: yılın x'i. */
+let yearX: number[] = [];
+const yx = (yr: number): number => {
+  const i = Math.min(Math.max(Math.floor(yr - Y0), 0), yearX.length - 2);
+  return yearX[i] + (yr - Y0 - i) * (yearX[i + 1] - yearX[i]);
+};
 const nf1 = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 });
 const CW = 128;
 const CH = 70;
@@ -198,14 +207,18 @@ function layoutTimeline(stage: ResearchStage): { placed: Placed[]; lanes: { line
   Y1 = Math.max(Y1, ...inStage.map((t) => SPECS[t.specId!]?.year ?? 0));
   // Ülke panosu ülkenin ilk uçağından bir yıl önce başlar (Japonya 1940, ABD 1941: soldaki yıllar boş kalıyordu)
   if (boardOrigin && stage === 1 && inStage.length) Y0 = Math.max(Y0, Math.min(...inStage.map((t) => SPECS[t.specId!].year)) - 1);
-  // Ses üstü pano da ülkenin ilk uçağından üç yıl önce başlar (öncül kartına yer): İngiltere'nin 1965 ve 1966 uçakları sağda,
-  // görünmeyen yerde kalıyor, pano boş açılıyordu (2027-01-01)
-  if (stage === 3 && inStage.length) Y0 = Math.max(Y0, Math.min(...inStage.map((t) => SPECS[t.specId!].year)) - 3);
+  // İkinci nesil panosu ülkenin ilk uçağından üç yıl önce başlar (öncül kartına yer): İngiltere'nin uçakları sağda, görünmeyen yerde
+  // kalıyordu; SSCB'nin MiG-17F'si (1953) öncüllerin sütununa düşüyordu (2027-01-01)
+  if (stage === 3 && inStage.length) Y0 = Math.min(...inStage.map((t) => SPECS[t.specId!].year)) - 3;
   // 2. aşamada önceki aşamadan gelen öncüller şeridin başında soluk gösterilir (soy devamlılığı)
   const prev = stage >= 2
     ? TECH.filter((t) => t.kind === 'aircraft' && stageOf(t) < stage && inStage.some((j) => reqsOf(j).includes(t.id)))
     : [];
   const nodes = [...prev, ...inStage];
+  // Kart iki yıl eninde: uçağın yılı ve ertesi tam sütun, jet panolarında öteki yıllar dar
+  const busy = new Set([...(prev.length ? [Y0] : []), ...inStage.map((t) => SPECS[t.specId!]?.year ?? 0)]);
+  yearX = [LANE_HEAD];
+  for (let yr = Y0; yr <= Y1 + 1; yr++) yearX.push(yearX[yearX.length - 1] + (stage === 1 || busy.has(yr) || busy.has(yr - 1) ? PX : PX_GAP));
   // Kartın yeri yıl sütunu. Erken erişimde (ülke yolları) ardıl öncülünün sağında durur, öncül başka şeritte olsa da
   // (kullanıcı, 2026-12-09: "sıralı uçaklar alt alta değil soldan sağa"; B-25J → B-17G ikisi de 1943 ve aynı sütunda alt
   // altaydı, Japon zincirleri de). Kart yıl sütunundan geri gitmez; zincir uzadıkça yılının sağına kayar.
@@ -214,7 +227,7 @@ function layoutTimeline(stage: ResearchStage): { placed: Placed[]; lanes: { line
   for (let pass = 0; pass < 3; pass++) {
     for (const t of withSpec) {
       const old = stageOf(t) < stage;
-      let x = LANE_HEAD + ((old ? Y0 : SPECS[t.specId!].year) - Y0) * PX + 6;
+      let x = yx(old ? Y0 : SPECS[t.specId!].year) + 6;
       if (boardNation && !old) {
         for (const req of reqsOf(t)) {
           const qx = xOf.get(req);
@@ -261,19 +274,18 @@ function layoutTimeline(stage: ResearchStage): { placed: Placed[]; lanes: { line
     y += h;
   }
   const right = Math.max(0, ...placed.map((p) => p.x + CW + 12));
-  return { placed, lanes, width: Math.max(LANE_HEAD + (Y1 - Y0 + 1) * PX + CW, right), height: y + 6 };
+  return { placed, lanes, width: Math.max(yx(Y1 + 1) + (stage === 1 ? CW : 12), right), height: y + 6 };
 }
 
 function timeline(r: Research, sel: string | null, stage: ResearchStage): string {
   const { placed, lanes, width, height } = layoutTimeline(stage);
   const byId = new Map(placed.map((p) => [p.t.id, p]));
-  const yx = (yr: number) => LANE_HEAD + (yr - Y0) * PX;
   // Dönem şeritleri ve yıl ekseni
   const eras: [number, number, string][] = stage === 1
     ? [[Y0, 1941.5, L('Erken pervaneli', 'Early piston')], [1941.5, Y1 + 1, L('Gelişmiş pervaneli', 'Late piston')]]
     : stage === 2
       ? [[Y0, 1944, L('Önceki aşamadan', 'From the previous stage')], [1944, Y1 + 1, L('İlk jetler', 'First jets')]]
-      : [[Y0, Y0 + 2, L('Önceki aşamadan', 'From the previous stage')], [Y0 + 2, Y1 + 1, L('Ses üstü ve füzeler', 'Supersonic and missiles')]];
+      : [[Y0, Y0 + 2, L('Önceki aşamadan', 'From the previous stage')], [Y0 + 2, Y1 + 1, L('İkinci nesil jetler', 'Second-generation jets')]];
   const bands = eras.map(([a, b, n], i) =>
     `<rect x="${yx(a)}" y="0" width="${yx(b) - yx(a)}" height="${height}" class="era e${i}"/><text x="${yx(a) + 8}" y="14" class="era-t">${n}</text>`).join('');
   let ticks = '';
@@ -443,8 +455,9 @@ function stageNav(r: Research, stage: ResearchStage, kind: 'aircraft' | 'mod'): 
     const done = nodes.filter((t) => r.done.has(t.id)).length;
     // Yıl aralığı ülkenin o aşamadaki en yeni uçağına uzanır (Almanya'nın ilk nesli 1959'a dek sürer)
     const last = Math.max(+s.years.slice(-4), ...nodes.map((t) => (t.specId && SPECS[t.specId]?.year) || 0));
+    const first = Math.min(+s.years.slice(0, 4), ...nodes.map((t) => (t.specId && SPECS[t.specId]?.year) || 9999));
     return `<button class="${s.id === stage ? 'active' : ''}" data-act="rstage" data-v="${s.id}">
-      <span class="sn">${s.id}</span><span><b>${s.name}</b><small>${s.years.slice(0, 5)}${last} · ${done}/${nodes.length} ${L('tamam', 'done')}</small></span></button>`;
+      <span class="sn">${s.id}</span><span><b>${s.name}</b><small>${first}–${last} · ${done}/${nodes.length} ${L('tamam', 'done')}</small></span></button>`;
   }).join('<span class="stage-arrow">›</span>')}</div>`;
 }
 

@@ -6,11 +6,12 @@
 //  - Kural basit: aldatıcı parladığı an (BLOOM) atan uçağa gelen her uygun füze için bir kez zar atılır (MissileDef.lure). Tutarsa füze
 //    hedefini kaybeder ve düz gider; güneşe ya da sıcak zemine aldanan füzeyle aynı yol. Paylar tahmindir (kaynak vermiyor).
 //
-// Atıcıların verisi aircraft/dispensers.ts'te (F8U-2'nin AN/ALE-29'u: 30 flare + 30 chaff).
+// Atıcıların verisi aircraft/dispensers.ts'te (F8U-2'de AN/ALE-29, Buccaneer ve F-104G'de AN/ALE-40).
 
 import { Vector3 } from 'three';
 import type { World } from './world';
 import type { Aircraft } from './aircraft/aircraft';
+import type { DecoyDef } from './aircraft/dispensers';
 import { loseTarget, type Missile } from './missiles';
 import { G } from '../core/math';
 import { sigma } from './atmosphere';
@@ -42,7 +43,7 @@ export const CHAFF_LIFE = 11;
 const FLARE_DRAG = 0.0046;
 const CHAFF_DRAG = 0.25;
 const CHAFF_FALL = 0.01;
-/** Kutudan çıkış hızı (m/s, aşağı) ve pilotun iki fişek arası (s). */
+/** Kutudan çıkış hızı (m/s) ve pilotun iki fişek arası (s). */
 const EJECT = 28;
 const GAP = 0.5;
 
@@ -50,17 +51,19 @@ const _rt = new Vector3();
 
 /** Uçaktan bir flare ya da chaff atar; kalmadıysa false. */
 export function releaseDecoy(w: World, ac: Aircraft, flare: boolean): boolean {
-  const def = ac.spec.decoys;
+  const def: DecoyDef | null = ac.spec.decoys;
   const s = ac.decoy;
   if (!def || (flare ? s.flares : s.chaff) <= 0) return false;
-  if (flare) s.flares--;
-  else s.chaff--;
-  const [x, y, z] = flare ? def.at.flare : def.at.chaff;
+  const left = flare ? --s.flares : --s.chaff;
+  const [x0, y, z] = flare ? def.at.flare : def.at.chaff;
+  const x = def.both && left % 2 ? -x0 : x0;
+  const side = def.side ?? 0;
   // Modelde +x sol kanat: sağ = ileri × yukarı
   _rt.crossVectors(ac.fwd, ac.upv);
   const pos = ac.pos.clone().addScaledVector(_rt, -x).addScaledVector(ac.upv, y).addScaledVector(ac.fwd, z);
-  const vel = ac.velocity(new Vector3()).addScaledVector(ac.upv, -EJECT * rand(0.9, 1.1)).addScaledVector(_rt, rand(-3, 3));
-  w.decoys.push({ id: ac.id * 100 + s.flares + (flare ? 0 : 50), flare, team: ac.team, ownerId: ac.id, pos, prev: pos.clone(), vel, dir: vel.clone().normalize(), t: 0 });
+  const out = EJECT * rand(0.9, 1.1);
+  const vel = ac.velocity(new Vector3()).addScaledVector(ac.upv, -out * Math.sqrt(1 - side * side)).addScaledVector(_rt, rand(-3, 3) - Math.sign(x) * side * out);
+  w.decoys.push({ id: ac.id * 200 + left + (flare ? 0 : 100), flare, team: ac.team, ownerId: ac.id, pos, prev: pos.clone(), vel, dir: vel.clone().normalize(), t: 0 });
   w.events.push({ kind: 'decoy', flare, pos: pos.clone(), vel: vel.clone() });
   return true;
 }

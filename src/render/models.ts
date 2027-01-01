@@ -17,7 +17,7 @@ import { FALLBACK_LIVERY, LIVERIES, MODEL_NATION, PAINT_LIVERIES, PAINT_MARKS, n
 import { skinMaterial, type SkinInfo } from './skin';
 import { LAMP, LampSet } from './lamps';
 import { pack, unpack } from './modelPack';
-import { missileGeometry, missileRackGeometry, pylonSpan, rocketPodSize, slipperTank, storeGeometry, storeMaterial, type Mount, type StoreColors, type SweptPylon } from './storeModels';
+import { missileGeometry, missileRackGeometry, pylonRoot, pylonSpan, rocketPodSize, slipperTank, storeGeometry, storeMaterial, type Mount, type StoreColors, type SweptPylon } from './storeModels';
 import type { TexDone, TexJob } from './texWorker';
 
 type V3 = [number, number, number];
@@ -40196,9 +40196,13 @@ function hardpointSlots(c: CachedModel, h: Hardpoint, n: number, len: number, ra
 /** Kanat altı direkleri modelin parçası olan uçaklar: askı kimliği başına yükün asıldığı z (direğin alt kenarının ortası). */
 const OWN_PYLON: Record<string, Record<string, number>> = { g91: { w: 0.1, o: -0.6 } };
 
-/** Kendi eğik kanat askıları olan uçaklar: z'ler füze yerine (Hardpoint.spots) göre; gap: bomba ve tankla kanat arası. Scimitar: fotoğraftan ölçüldü. */
-const SWEPT_PYLON: Record<string, SweptPylon & { gap: number }> = {
+/**
+ * Kendi eğik kanat askıları olan uçaklar: z'ler füze yerine (Hardpoint.spots) göre; gap: bomba ve tankla kanat arası. at: bomba askısı füzeninkinden
+ * ayrı yerde olan uçakta (Buccaneer) askı kimliği başına füze yerinin karşılığı; yük askının alt ucunun ortasına asılır. Fotoğraftan ölçüldü.
+ */
+const SWEPT_PYLON: Record<string, SweptPylon & { gap: number; at?: Record<string, number> }> = {
   scimitar: { top: [-1.28, -0.11], lead: 1.71, trail: 0.95, w: 0.075, root: [-2.32, -0.11], rootBot: [-1.18, -0.43], depth: 0.115, rootW: 0.17, rail: [-0.96, 1.13], railH: 0.12, gap: 0.3 },
+  buccaneer: { top: [-1.464, 0.356], lead: 1.146, trail: 0.694, w: 0.105, root: [-1.464, 0.356], rootBot: [-1.395, 0.471], depth: 0.1, rootW: 0.216, rootWB: 0.107, rail: [-1.245, 0.866], railH: 0.105, gap: 0.38, at: { w: -0.036, o: -1.036 } },
 };
 
 /** Füze askılarının geometrisi (model ve yük başına bir kez kurulur). */
@@ -40253,7 +40257,7 @@ function missileMesh(
       const surface = h.kind === 'cheek' ? (y: number, z: number) => bodySide(c, y, z) : (x: number, z: number) => c.probe.vertical(x, z, false)?.point.y ?? null;
       // Çift ray tek füzeyle de iki koluyla takılı
       const rails = h.fork || h.kind === 'center' ? missileSlots(c, spec, h, slot.side ? h.maxN : h.pylons * h.maxN, slot.side) : at;
-      rackCache.set(key, (g = missileRackGeometry({ kind: h.kind === 'cheek' || h.kind === 'tip' || h.kind === 'center' ? h.kind : 'wing', at: rails, surface, fork: h.fork, id, swept: SWEPT_PYLON[kind] }, col, q)));
+      rackCache.set(key, (g = missileRackGeometry({ kind: h.kind === 'cheek' || h.kind === 'tip' || h.kind === 'center' ? h.kind : 'wing', at: rails, surface, over: (x, z) => c.probe.vertical(x, z, true)?.point.y ?? null, fork: h.fork, id, swept: SWEPT_PYLON[kind] }, col, q)));
     }
     return g;
   };
@@ -40336,26 +40340,43 @@ export function buildStoreMeshes(
     // İngiliz gövde altı tankı askısız, gövdeye yaslı (slipperTank)
     const slipper = slipperTank(st, h.kind, nation);
     const own = OWN_PYLON[kind]?.[h.id];
-    const swept = h.kind === 'wing' && h.spots?.length && st.kind !== 'rocket' && st.kind !== 'gunpod' ? SWEPT_PYLON[kind] : undefined;
+    const sp = h.kind === 'wing' && (st.kind !== 'rocket' || st.rounds) && st.kind !== 'gunpod' ? SWEPT_PYLON[kind] : undefined;
+    const ref = sp && (sp.at?.[h.id] ?? h.spots?.[0][2]);
+    const swept = ref === undefined ? undefined : sp;
     const gap = swept ? swept.gap : slipper ? 0.015 : own !== undefined ? 0.035 : st.kind === 'rocket' && !st.rounds && st.id !== 'hvar' ? 0.06 : h.kind === 'center' ? 0.12 : 0.1;
-    const pos = hardpointSlots(c, h, perPylon, len, rad, slot.side, gap, own);
+    const mid = swept?.at ? ref! + (swept.top[0] + swept.top[1] + gap * (swept.lead + swept.trail)) / 2 : undefined;
+    const pos = hardpointSlots(c, h, perPylon, len, rad, slot.side, gap, own ?? mid);
     if (!pos.length) return null;
+    const under = (p: THREE.Vector3, z: number, fromTop = false) => {
+      const hit = c.probe.vertical(Math.abs(p.x), p.z + z, fromTop);
+      return hit && hit.point.y > p.y ? hit.point.y - p.y : null;
+    };
     const mount: Mount = { kind: h.kind, gap, R: rad, L: len, slipper, own: own !== undefined };
     if (swept) {
-      const dz = h.spots![0][2] - pos[0].z;
+      const dz = ref! - pos[0].z;
       const by = (z: [number, number]): [number, number] => [z[0] + dz, z[1] + dz];
       mount.swept = { ...swept, top: by(swept.top), root: by(swept.root), rootBot: by(swept.rootBot) };
+      const [a, b] = [Math.min(mount.swept.top[0], mount.swept.root[0]), Math.max(mount.swept.top[1], mount.swept.root[1])];
+      mount.line = Array.from({ length: 9 }, (_, i) => a + ((b - a) * i) / 8).flatMap((z) => {
+        const y = under(pos[0], z);
+        return y === null ? [] : [[z, y] as [number, number]];
+      });
     }
     const span = mount.own ? null : pylonSpan(st, mount);
     if (span) {
       let top = -Infinity;
+      let over = Infinity;
       for (const p of pos) {
         for (const z of [span.z0 + 0.03, (span.z0 + span.z1) / 2, span.z1 - 0.03]) {
-          const hit = c.probe.vertical(Math.abs(p.x), p.z + z, false);
-          if (hit && hit.point.y > p.y) top = Math.max(top, hit.point.y - p.y);
+          top = Math.max(top, under(p, z) ?? -Infinity);
+          over = Math.min(over, under(p, z, true) ?? Infinity);
         }
       }
-      if (Number.isFinite(top)) mount.top = Math.round((top + 0.05) * 200) / 200;
+      // İnce kanatta (F-80'in dış roketi) askı üstten çıkmasın
+      if (Number.isFinite(top)) mount.top = Math.round(Math.max(top, Math.min(top + 0.05, over - 0.01)) * 200) / 200;
+      if (Number.isFinite(top) && (h.kind === 'wing' || (h.kind === 'rail' && st.id === 'hvar')) && !swept && st.kind !== 'gunpod') {
+        mount.root = pylonRoot(span.z0, span.z1, mount.top!, (z) => Math.max(...pos.map((p) => under(p, z) ?? Infinity)), (z) => Math.min(...pos.map((p) => under(p, z, true) ?? -Infinity)));
+      }
     }
     const full = storeGeometry(st, mount, nation, col, detail ? 1 : 0);
     const far = storeGeometry(st, mount, nation, col, 2);

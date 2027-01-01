@@ -40,9 +40,12 @@ export const MARKET_ON = false;
 
 /**
  * Formülün tutmadığı uçakların fiyatı (kr, artışlı). Hurricane I boş kütlesi yüzünden Spitfire I'dan pahalı çıkıyordu;
- * gerçekte Spitfire'ın yapımı 2–3 kat pahalıydı. Ar 234 tek kişilik ekip yüzünden Ju 88'den ucuz çıkıyordu.
+ * gerçekte Spitfire'ın yapımı 2–3 kat pahalıydı. Ar 234 tek kişilik ekip yüzünden Ju 88'den ucuz çıkıyordu. Hunter, Javelin, Scimitar,
+ * Sabre Mk.6 ve MiG-17F ikinci nesil ama ses altında: ses üstü jetin çarpanı (2,6) onları F-100D ve Crusader'a yaklaştırıyor, geçiriyordu.
  */
-const PRICE_OVERRIDE: Record<string, number> = { hurricane1: 2600, spitfire1: 3400, ar234: 14500 };
+const PRICE_OVERRIDE: Record<string, number> = {
+  hurricane1: 2600, spitfire1: 3400, ar234: 14500, hunterf6: 19050, javelin9: 37600, scimitar: 37550, cl13: 13850, mig17: 11350,
+};
 
 /** Uçak fiyatı: boş kütle, motor gücü (jette itki), mürettebat ve nesle göre. */
 export function aircraftPrice(s: AircraftSpec): number {

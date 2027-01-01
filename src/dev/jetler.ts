@@ -174,8 +174,15 @@ export async function startJets(game: Game): Promise<void> {
   /** İzlenen uçağımız, seçili türdense; yoksa bu türden düz uçan yeni bir uçak. */
   const flown = () => w.aircraft.find((x) => x.id === seen && x.status === 'flying' && !x.onGround && x.spec.id === pick);
   const ours = (): Aircraft => {
-    const now = flown();
-    if (now) return now;
+    const a = flown() ?? fresh();
+    // Sayfanın takımı ABD: Buccaneer'ın ve F-104G'nin atıcı araştırması (uk_ale40, de_ale40) burada etkisiz, kutular elle takılır
+    if (a.spec.decoys && !a.mods.decoys) {
+      (a as { mods: Aircraft['mods'] }).mods = { ...a.mods, decoys: true };
+      w.run(() => a.fillDecoys());
+    }
+    return a;
+  };
+  const fresh = (): Aircraft => {
     const at = above(site.pos.x, site.pos.z, 4200);
     const made = w.run(() => w.spawnAirborneFlight(0, pick, 1, at, 90, plan('sweep', pick, sweep(new Vector3(at.x + 60000, at.y, at.z), at.y, 9000)), ab));
     // Kamera önden, biraz yandan geriye bakar: atılanlar uçağın arkasında dizilir, panelin altına kaçmaz

@@ -877,6 +877,14 @@ export const NATION_NODES: NationNode[] = [
     fx: { apply: () => {}, applies: carries('sraam') },
   }),
   node({
+    id: 'uk_ale40', nation: 'uk', era: 4, cat: 'nisan', time: 260, requires: ['uk_aim9b'],
+    name: L('AN/ALE-40 flare ve chaff atıcısı', 'AN/ALE-40 flare and chaff dispenser'),
+    desc: L('RAF, 1986–89’daki yenilemede 42 Buccaneer’ın jet borularının altına taktı. Pilot üzerine gelen füzeyi görünce kaçarken yarım saniyede bir atar: jet egzozundan parlak yanan flare ısı güdümlü füzeyi, radar dalgasını yansıtan ince liflerden chaff bulutu radar güdümlüyü kendine çeker.',
+      'Fitted beneath the jet pipes of 42 Buccaneers in the RAF’s upgrade of 1986–89. When the pilot sees a missile coming, they break and fire one every half second: a flare burning brighter than the jet’s exhaust draws off a heat-seeker, a cloud of thin radar-reflecting chaff draws off a radar-guided missile.'),
+    effect: L('Buccaneer S.2: 30 flare + 60 chaff', 'Buccaneer S.2: 30 flares + 60 chaff'),
+    fx: { apply: (m) => { m.decoys = true; }, applies: (s) => s.id === 'buccaneers2' },
+  }),
+  node({
     id: 'us_r3350', nation: 'us', era: 2, cat: 'motor', time: 150, requires: ['m_radial2'],
     name: L('Wright R-3350 Duplex Cyclone', 'Wright R-3350 Duplex Cyclone'),
     desc: L('18 silindirli, 2.200 bg’lik motor B-29 için aceleyle üretime girdi ve aşırı ısınmasıyla ün saldı; soğutma ve yakıt püskürtmeyle düzeldi, savaştan sonra Skyraider’a güç verdi.',
@@ -965,7 +973,7 @@ export const NATION_NODES: NationNode[] = [
     desc: L('1966’da Vietnam’a giden Crusader’lara takıldı: karnında 30’ar fişeklik iki kutu. Pilot üzerine gelen füzeyi görünce kaçarken yarım saniyede bir atar: jet egzozundan parlak yanan flare ısı güdümlü füzeyi, radar dalgasını yansıtan ince liflerden chaff bulutu radar güdümlüyü kendine çeker.',
       'Fitted in 1966 to the Crusaders bound for Vietnam: two boxes of 30 cartridges in the belly. When the pilot sees a missile coming, they break and fire one every half second: a flare burning brighter than the jet’s exhaust draws off a heat-seeker, a cloud of thin radar-reflecting chaff draws off a radar-guided missile.'),
     effect: L('F8U-2: 30 flare + 30 chaff', 'F8U-2: 30 flares + 30 chaff'),
-    fx: { apply: (m) => { m.decoys = true; }, applies: (s) => !!s.decoys },
+    fx: { apply: (m) => { m.decoys = true; }, applies: (s) => s.id === 'f8u2' },
   }),
   node({
     id: 'us_aps13', nation: 'us', era: 2, cat: 'nisan', time: 110, requires: ['n_reflector'],
@@ -1008,6 +1016,14 @@ export const NATION_NODES: NationNode[] = [
       'The heat-seeking Sidewinder as built in Europe: Bodenseewerk made thousands of them under licence on the shore of Lake Constance for the NATO countries. Its seeker sees only hot exhaust: it is fired from behind the target, in steady flight, from 1–4 km. It loses targets that turn hard or run towards the sun.'),
     effect: L('AIM-9B: Sabre Mk.6, F-104G', 'AIM-9B: Sabre Mk.6, F-104G'),
     fx: { apply: () => {}, applies: (s) => s.hardpoints.some((h) => h.accepts.includes('missile')) },
+  }),
+  node({
+    id: 'de_ale40', nation: 'de', era: 4, cat: 'nisan', time: 260, requires: ['de_aim9b'],
+    name: L('AN/ALE-40 flare ve chaff atıcısı', 'AN/ALE-40 flare and chaff dispenser'),
+    desc: L('1982–84’te Alman deniz havacılığının 48 Starfighter’ına takıldı: gövdenin arka ucunda solda 15 flare’lik, sağda 30 chaff’lık birer kutu. Pilot üzerine gelen füzeyi görünce kaçarken yarım saniyede bir atar: jet egzozundan parlak yanan flare ısı güdümlü füzeyi, radar dalgasını yansıtan ince liflerden chaff bulutu radar güdümlüyü kendine çeker.',
+      'Fitted in 1982–84 to 48 Starfighters of the German naval air arm: a box of 15 flares on the left and one of 30 chaff cartridges on the right of the rear fuselage. When the pilot sees a missile coming, they break and fire one every half second: a flare burning brighter than the jet’s exhaust draws off a heat-seeker, a cloud of thin radar-reflecting chaff draws off a radar-guided missile.'),
+    effect: L('F-104G: 15 flare + 30 chaff', 'F-104G: 15 flares + 30 chaff'),
+    fx: { apply: (m) => { m.decoys = true; }, applies: (s) => s.id === 'f104g' },
   }),
   // F-104G'nin motoru (2026-12-29): Avrupa üretimi (de.wikipedia, F-104: Almanya'da BMW/MAN Turbo, Belçika'da FN)
   node({

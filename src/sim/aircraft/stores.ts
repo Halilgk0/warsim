@@ -1410,7 +1410,8 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
     hardpoints: [
       hp('b', 'Bomba bölmesi', 'bay', 1, 4, 1820, ['bomb']),
       hp('w', 'Kanat altı (iç)', 'wing', 2, 1, 1361, ['bomb', 'rocket', 'tank'], { at: 0.428 }),
-      hp('o', 'Kanat altı (dış)', 'wing', 2, 1, 1361, ['bomb', 'rocket', 'missile'], { at: 0.638 }),
+      // Sidewinder'ın kendi askısı bombanınkinden içeride (fotoğraftan: eksenden 3,49 m)
+      hp('o', 'Kanat altı (dış)', 'wing', 2, 1, 1361, ['bomb', 'rocket', 'missile'], { at: 0.638, spots: [[-3.49, -0.715, -0.856], [3.49, -0.715, -0.856]] }),
     ],
     presets: [
       { id: 'lb1000x4', name: '4 × 1000 lb', place: [P('b', 'lb1000', 4)] },

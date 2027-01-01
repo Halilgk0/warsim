@@ -28,6 +28,16 @@ node tools/ucak/yakin.mjs --karsilastir <önce> <sonra> <çıktı>   aynı adlı
   oyunun yerleşimiyle (`groundLift`, kuyruk tekerlekli `groundAngle` ile ve düz) yükün ve askının en alçak noktasını verir; 5 cm'den
   alçak olan `!` ile. 2026-12-19: 224 yükten Spitfire gövde altı tankları 0,3–1,2 cm idi (yassı tankla 35 cm), kalanlar ≥ 9,7 cm.
 
+## aski.mjs — askılar
+
+```
+node tools/ucak/aski.mjs [uçak ...] [--jet] [--port=5348]
+```
+
+Dış yükü olan her uçağın her hazır yükünde askının üst kenarı baştan sona kanadın altında mı, arada boşluk var mı, kanadın üstünden çıkıyor
+mu. Uçak verilmezse yalnız kusurlular yazılır (310 yük ~15 sn; kusur varsa çıkış kodu 1). Javelin'in iki Firestreak askısı bilerek sayılır:
+gerçeğinde kökünün sivri kaportası hücum kenarının önüne uzar.
+
 ## takim.mjs — iniş takımı
 
 Her uçak modelinde (bütün `SPECS`, erken erişimdekiler dahil; aynı modeli paylaşanlar tek satır) oyunun yer duruşunda

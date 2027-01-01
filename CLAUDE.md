@@ -661,6 +661,12 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       uzaklaşıp yeniden gelir, avcının arkasına dönmeye uğraşmaz, karşıdan geçişte ateş eder. Önce hedefin çevresinde boşuna daire çiziyor, topla
       hiç düşüremiyordu. 4'e 4, yalnız top (`jet_dalas`): MiG-15'e karşı koşu başına 0 → 1,5 düşürme, F-86F'ye 0,2 → 1,8. Eski uçakların
       tohumlu karnesi bit bit aynı.
+    - Nesil kuralı (2027-01-01, kullanıcı): birinci nesil jette art yakıcı ve havadan havaya füze olmaz. Birini taşıyan uçak tanımda
+      `generation: 'J2'`, araştırmada 7. sıra (`tech.ts` `ac(…, 7, …)`); fiyat çarpanı 1,8'den 2,6'ya çıktığı için ses altında kalanların
+      fiyatı `economy.ts` `PRICE_OVERRIDE` ile eski değerinde tutulur. Hunter F.6, Javelin, Scimitar, CL-13 ve MiG-17F böyle taşındı;
+      araştırmanın üçüncü aşaması "Ses üstü jetler" değil "İkinci nesil jetler" (Hunter, Skyhawk, Buccaneer ses altında). Hunter,
+      Venom'dan açılır (RAF filoları öyle geçti). Jet panolarında uçağı olmayan yıl dar sütun (`ui/research.ts` `PX_GAP`, `yx`), ikinci
+      nesil panosu ülkenin ilk uçağından üç yıl önce başlar.
     - Hava görevi alan taarruz uçağı: `airDuty` (A-4B). Rol 'attacker' kalır; devriye, önleme, eskort ve alarmda avcı gibi dövüşür
       (`missions.ts` `missionFits`, `fightsAir`). Botlar onu yalnız taarruzda kullanır.
     - Füzeler bombalar gibi ortak katalogdan (2026-12-26, kullanıcı: "gerçekte kullandıkları olmalı ve gerçek veriler olmalı … bombalar gibi
@@ -670,6 +676,10 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       F-100D'nin iç askısı ters Y çift ray (2026-12-28, kullanıcının üç görselinden; `Hardpoint.fork`, `storeModels.ts` `forkRack`): füzeler
       41 cm arayla, dıştaki 7 cm yukarıda, artı duruşta; önce dıştakiler ateşlenir. Eskiden aynı yandaki ikisi iç içeydi: askı başına birden
       çok füze taşıyan her uçakta `spots` her füze için ayrı yer vermeli.
+      Askının üst kenarı baştan sona kanadın altında olmalı (2027-01-01; kullanıcı Buccaneer'in füze askısını uçaktan ayrı görmüştü). Eğik askı
+      `SWEPT_PYLON` (kök, alt uç ve eğim uçağın kendi ekseninde, fotoğraftan; `at` askı başına kayma), kanadın alt çizgisini izler
+      (`Mount.line`). Düz askının ya da HVAR'ın ön ayağının ucu hücum kenarından taşıyorsa `pylonRoot` onu kanadın içinde başlatır
+      (`Mount.root`). Yeni uçakta `node tools/ucak/aski.mjs <uçak>`: 310 yükün hepsi 15 sn, kusur yalnız Javelin'in sivri kaportalı askısı.
       - Uçuş, arayıcı ve tapa `sim/missiles.ts`, kullanma ve kaçma `ai/missiles.ts` (arkaya yerleşme, ton bekleme, füzenin izin verdiği G'nin
         altında atış, füzesini izleme, bombardımana ikinci füze; dumanı gören gazı ve alevi kesip füzeye kırar). İkisi de sayıları katalogdan
         okur: yeni füzede kod değil tanım yazılır. Karışık yükte pilot duruma uyanı seçer (`brain.fireWith`).
@@ -686,6 +696,11 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
         kaçarken yarım saniyede bir atar (`ai/missiles.ts` `missileBreak`): ısı güdümlüye flare, radar güdümlüye chaff. Aldatıcı
         parlayınca her uygun füze için bir kez zar (`MissileDef.lure`, tahmin; kaynak vermiyor); tutarsa füze hedefini kaybeder. Kutuların
         gövdedeki tam yeri belgelenmiş değil. Kalkışta ve sandbox ikmalinde dolar. Denetim `tools/sim/aldatici`.
+        AN/ALE-40 (2027-01-01, kullanıcı: "eklenen hiçbir uçakta flare chaff yok bu gerçekten böyle mi?"; kaynaklar `dispensers.ts` başında):
+        Buccaneer S.2 (`uk_ale40`; RAF'ın 1986–89 yenilemesi, 42 uçak; egzoz kaportalarının altında iki yandan sırayla, 30 + 60 varsayım) ve
+        F-104G (`de_ale40`; deniz havacılığının 48 uçağı, 1982–84; kuyrukta solda 15 flare, sağda 30 chaff, yana atar). Lightning'de gerçekten
+        yoktu; Hunter, Javelin, Scimitar ve Venom bunlar çıkmadan hizmetten ayrıldı; öteki jetlerde belge bulunamadı. Her atıcının
+        araştırması yalnız kendi uçağına işler (`applies`). Kutular modelde çizili değil.
         Çizim `render/decoys.ts`: alev (gündüz küçük, gece ışınlı), dumanı füzenin şeridiyle (`SmokeRibbons`), chaff parıldayan lifler. Hale
         ayrı kare ve derinlikte öne alınır (`depthShift.ts` `nearer`: düz ve logaritmik derinlikte ayrı; art yakıcının pistteki ışığı da
         onu kullanır), yoksa parıltı gövdenin kenarında düz çizgiyle kesiliyor. Sesler `flare1`, `flare3`, `chaff1–2`.

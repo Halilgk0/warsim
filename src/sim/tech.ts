@@ -65,7 +65,7 @@ export const ERA_NAMES: Record<Era, string> = {
   1: L('Erken pervaneli dönem · 1936–1941', 'Early piston era · 1936–1941'),
   2: L('Gelişmiş pervaneli dönem · 1941–1945', 'Late piston era · 1941–1945'),
   3: L('İlk jetler · 1944–1955', 'First jets · 1944–1955'),
-  4: L('Ses üstü ve füzeler · 1955–1972', 'Supersonic and missiles · 1955–1972'),
+  4: L('İkinci nesil jetler ve füzeler · 1955–1972', 'Second-generation jets and missiles · 1955–1972'),
 };
 
 export const CAT_NAMES: Record<ModCategory, string> = {
@@ -91,7 +91,7 @@ export const LINE_ORDER: AircraftLine[] = ['hafif', 'enerji', 'agir', 'taarruz',
 
 export const RANK_NAMES: Record<number, string> = {
   1: 'I · 1936–40', 2: 'II · 1940–42', 3: 'III · 1942–44', 4: 'IV · 1944–45', 5: L('V · ilk jetler', 'V · first jets'), 6: L('VI · ok kanat', 'VI · swept wing'),
-  7: L('VII · ses üstü', 'VII · supersonic'), 8: L('Sonraki aşama', 'Next stage'),
+  7: L('VII · ikinci nesil', 'VII · second generation'), 8: L('Sonraki aşama', 'Next stage'),
 };
 
 export const AA_GROUP_NAMES: Record<AAGroup, string> = {
@@ -389,7 +389,7 @@ export const TECH: TechNode[] = [
   ...fresh([
     ac('il28ddr', 'bombardiman', 6, 320, ['j_nene']),
     ac('f84fde', 'agir', 6, 320, ['j_axial', 'j_swept']),
-    ac('cl13', 'enerji', 6, 360, ['j_axial', 'j_swept']),
+    ac('cl13', 'enerji', 7, 360, ['j_axial', 'j_swept']),
     ac('f104g', 'enerji', 7, 440, ['j_swept', 'de_j79']),
     ac('g91r3', 'taarruz', 7, 340, ['j_axial', 'j_swept']),
     // Doğu Almanya'nın MiG-19S'i (1959): MiG-15bis'in ardından
@@ -399,17 +399,19 @@ export const TECH: TechNode[] = [
   // motor ve füze düğümleri nationTech.ts'te (su_*)
   ...fresh([
     ac('yak23', 'hafif', 5, 250, ['j_centrifugal']),
-    ac('mig17', 'enerji', 6, 350, ['j_swept', 'su_vk1f']),
+    ac('mig17', 'enerji', 7, 350, ['j_swept', 'su_vk1f']),
     ac('mig19pt', 'enerji', 7, 420, ['j_swept', 'su_rd9']),
     ac('mig21', 'enerji', 7, 460, ['j_swept', 'su_r11']),
     ac('su7b', 'taarruz', 7, 440, ['j_swept', 'su_al7']),
     // Yak-28B Il-28'in ardından; motoru MiG-21F-13'ünkünün kardeşi
     ac('yak28b', 'bombardiman', 7, 430, ['j_swept', 'su_r11']),
   ]),
-  // İngiltere'nin jetleri (2027-01-01): Vampire → Venom FB.4, Sea Fury → Hunter F.6, Attacker → Scimitar (PATH_PARENT); motor, top ve füze düğümleri nationTech.ts'te (uk_*)
+  // İngiltere'nin jetleri (2027-01-01): Vampire → Venom FB.4 → Hunter F.6 → Lightning (RAF filoları da bu sırayla geçti), Meteor F.8 → Javelin,
+  // Attacker → Scimitar (PATH_PARENT); motor, top ve füze düğümleri nationTech.ts'te (uk_*).
+  // Kural (kullanıcı): art yakıcısı ya da havadan havaya füzesi olan jet ilk nesilde durmaz, generation 'J2' ve 7. basamak verilir
   ...fresh([
     ac('venomfb4', 'hafif', 6, 290, ['uk_ghost']),
-    ac('hunterf6', 'enerji', 6, 340, ['j_swept', 'uk_avon', 'uk_aden']),
+    ac('hunterf6', 'enerji', 7, 340, ['j_swept', 'uk_avon', 'uk_aden']),
     ac('javelin9', 'agir', 7, 420, ['uk_sapphire', 'uk_aden']),
     ac('scimitar', 'agir', 7, 420, ['j_swept', 'uk_avon', 'uk_aden']),
     ac('buccaneers2', 'bombardiman', 7, 430, ['j_swept', 'uk_spey']),
@@ -607,7 +609,7 @@ export const PATH_PARENT: Record<string, string> = {
   // Batı Almanya'nın yolu Doğu'nun MiG-15'inden ayrı ilerler
   ac_cl13: 'ac_f84fde', ac_f104g: 'ac_cl13', ac_g91r3: 'ac_f84fde', ac_mig19ddr: 'ac_mig15ddr',
   ac_yak23: 'ac_yak9p', ac_mig17: 'ac_mig15', ac_mig19pt: 'ac_mig17', ac_mig21: 'ac_mig19pt', ac_su7b: 'ac_il10', ac_yak28b: 'ac_il28',
-  ac_hunterf6: 'ac_seafury', ac_venomfb4: 'ac_vampire', ac_javelin9: 'ac_meteor8', ac_scimitar: 'ac_attacker',
+  ac_hunterf6: 'ac_venomfb4', ac_venomfb4: 'ac_vampire', ac_javelin9: 'ac_meteor8', ac_scimitar: 'ac_attacker',
   ac_buccaneers2: 'ac_canberra', ac_lightningf6: 'ac_hunterf6',
 };
 

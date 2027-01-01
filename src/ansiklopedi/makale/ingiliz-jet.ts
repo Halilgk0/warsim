@@ -368,8 +368,8 @@ export const BUCCANEER: Article = {
       'In the game it is the fast bomber that follows the Canberra: low down it comes close to the speed of sound, it flies far and it carries a heavy load. It has two jobs: in level bombing it passes high over the target, and in a ground attack it comes in low and releases its bombs or fires its rockets in a shallow dive. When the bombs are about to fall, the door in its belly turns over and brings out the four inside. It has no guns and no tail gunner; its best defence is its speed.',
     ),
     t(
-      'Kanat altındaki dört askıya bomba, Matra 155 roket kutusu ya da yakıt tankı takılır. AIM-9B araştırılınca taarruzda kendini korumak için iki Sidewinder taşıyabilir: önünden geçen düşmana atar, peşine düşmez. Kuyruğunun ucundaki hava freni iki yana açılır.',
-      'Its four wing pylons take bombs, Matra 155 rocket pods or fuel tanks. Once the AIM-9B has been researched it can carry two Sidewinders on ground attacks to defend itself: it fires them at enemies that cross its nose and does not give chase. The air brake at the end of its tail opens to both sides.',
+      'Kanat altındaki dört askıya bomba, Matra 155 roket kutusu ya da yakıt tankı takılır. AIM-9B araştırılınca taarruzda kendini korumak için iki Sidewinder taşıyabilir: önünden geçen düşmana atar, peşine düşmez. AN/ALE-40 araştırılınca jet borularının altındaki kutulardan flare ve chaff atıp üzerine gelen füzeyi şaşırtır. Kuyruğunun ucundaki hava freni iki yana açılır.',
+      'Its four wing pylons take bombs, Matra 155 rocket pods or fuel tanks. Once the AIM-9B has been researched it can carry two Sidewinders on ground attacks to defend itself: it fires them at enemies that cross its nose and does not give chase. Once the AN/ALE-40 has been researched, boxes under its jet pipes fire flares and chaff to mislead an incoming missile. The air brake at the end of its tail opens to both sides.',
     ),
   ],
 };
