@@ -1843,6 +1843,22 @@ const DEFS: AircraftDef[] = [
     dive: { diveAngle: 45, releaseAlt: 900 },
     buildTime: 380, cruiseAlt: 10500, vmaxKmh: 1185, vmaxAlt: 0,
   },
+  {
+    // Buccaneer S.2 (1965; en wikipedia, Blackburn Buccaneer): boş 30.000 lb (13.608 kg), dolu 62.000 lb (28.123 kg); açıklık 13,41 m, boy 19,33 m,
+    // alan 47,75 m² (514 ft²). Hücum kenarına, flaplara ve kuyruğa motordan hava üfler (flapCl). 2 × Spey 101, her biri 11.000 lbf (48,9 kN), art
+    // yakıcısız; özgül yakıt tüketimi turbofanınki, yaklaşık 0,64 lb/lbf·sa. 200 ft'te 580 kt (1.074 km/sa), en çok M 0,95; tavan 40.000 ft. İç yakıt
+    // 1.560 galon (~5.670 kg, yaklaşık). Topu yok: dönen bölmede 4.000 lb, dört kanat askısında 12.000 lb'ye kadar. Blue Parrot radarı yalnız deniz
+    // yüzeyini arar. mcrit ve mdd belgelenen hızdan seçildi.
+    id: 'buccaneers2', name: 'Blackburn Buccaneer S.2', abbr: 'Buccaneer S.2', origin: 'Birleşik Krallık', year: 1965,
+    generation: 'J2', role: 'bomber', model: 'buccaneer',
+    description: 'Denizin üstünde alçaktan, ses hızına yakın uçmak için yapılmış iki kişilik saldırı uçağı. Bombalarını gövdesinin altındaki dönen kapağın içinde taşır: kapak yarım tur döner, bombalar dışarı çıkar, uçak yavaşlamaz. Kuyruk konisi ikiye ayrılıp büyük bir hava freni olur. Topu ve tareti yok; savunması hızı ve alçak uçuşudur.',
+    hp: 480, armor: 0.14, crew: 2, engine: jet('2 × Rolls-Royce Spey 101', 48.9, { count: 2, spool: 5.5, tsfc: 0.065 }),
+    massEmpty: 13608, fuelKg: 5670, wingArea: 47.75, span: 13.41, clMax: 1.3, flapCl: 1.7, oswald: 0.75, mcrit: 0.84, mdd: 0.9, cdWave: 0.07, machTuck: 0.1, vneKmh: 1170, nMax: 4,
+    roll: [85, 560, 850], tactic: 'energy', tailDragger: false, gOnset: 3.5, visualRange: 5500, airBrake: 0.07,
+    guns: [],
+    loadouts: [STD],
+    buildTime: 450, cruiseAlt: 9000, vmaxKmh: 1074, vmaxAlt: 0,
+  },
   // ============================================================ Çeşitlilik: diğer pervaneliler
   {
     // I-16 tip 27 (1939; M. Maslov, "Istrebitel' I-16", 1997, sürümler tablosu): kanatta iki ShVAK'lı tip 17, tip 18'in M-62'siyle
@@ -2884,6 +2900,7 @@ const SPIN_PRONE: Record<string, number> = {
   yak23: 0.9, mig17: 1.5, mig19pt: 1.4, mig21: 1.2, su7b: 1.6,
   // Hunter vrilleden kolay çıkar
   hunterf6: 0.8, venomfb4: 0.8, javelin9: 1.3, scimitar: 1.2,
+  buccaneers2: 1.2,
 };
 
 /** Gerçek gövde uzunlukları (m). Me 262 A-1a/U4: burundan taşan ~2 m'lik namlu sayılmaz (isabet kutusu gövdedir). */
@@ -2901,6 +2918,7 @@ const LENGTHS: Record<string, number> = {
   il28ddr: 17.65, f84fde: 13.23, cl13: 11.44, f104g: 16.66, g91r3: 10.3, mig19ddr: 12.54,
   yak23: 8.13, mig17: 11.26, mig19pt: 13.02, su7b: 16.8,
   hunterf6: 13.98, venomfb4: 9.7, javelin9: 17.3, scimitar: 16.84,
+  buccaneers2: 19.33,
 };
 
 /**
@@ -2929,6 +2947,7 @@ export const CEILINGS: Record<string, [ceiling: number, lapse: number]> = {
   f100d: [15240, 0.85], f8u2: [17680, 0.6], mig19ddr: [17500, 0.75],
   yak23: [14800, 1.03], mig17: [16600, 0.87], mig19pt: [17250, 0.75], mig21: [19000, 0.55], su7b: [17600, 0.55],
   hunterf6: [15240, 0.92], venomfb4: [13716, 1.06], javelin9: [16093, 1.06], scimitar: [14021, 0.98],
+  buccaneers2: [12192, 1.01],
 };
 
 /**

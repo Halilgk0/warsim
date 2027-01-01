@@ -685,6 +685,7 @@ const LONG_TANK: Prof = [[0, 0], [0.008, 0.16], [0.03, 0.36], [0.075, 0.6], [0.1
 
 /** Hunter'ın tankları: sırtı koyu deniz grisi, altı krem. */
 const UK_TANKS = new Set(['tank364', 'tank836', 'tank727']);
+UK_TANKS.add('tank909');
 const UK_TANK_TOP: Look = { color: 0x7c8082, shine: 0.6, k: 2 };
 const UK_TANK_LOW: Look = { color: 0xc6c3b5, shine: 0.6, k: 2 };
 /** Scimitar'ınki donanma boyasında. */

@@ -113,7 +113,7 @@ export function groundAngle(spec: AircraftSpec): number {
  * İlk tırmanışta gövdenin burun açısı (derece). Ok kanatlı jet büyük hücum açısıyla kalkar; F-8'in kanadı kendisi kalktığı için gövdesi az
  * döner. Kuyruk tekerlekli uçak kuyruğu kalkmış koşudan burnunu biraz çekerek ayrılır. Tekerler pistteyken burun buraya dek kalkmaz: wheelsOffAngle.
  */
-const LIFTOFF_ANGLE: Record<string, number> = { f86f: 10, f86f40: 10, mig15: 10, mig15ddr: 10, f84f: 10, f84fde: 10, cl13: 10, f100d: 9.2, a4b: 11, f8u2: 5.5, tu14: 5.5, b66b: 6.5, b29: 6.8, tu4: 6.8, yak28b: 5 };
+const LIFTOFF_ANGLE: Record<string, number> = { f86f: 10, f86f40: 10, mig15: 10, mig15ddr: 10, f84f: 10, f84fde: 10, cl13: 10, f100d: 9.2, a4b: 11, f8u2: 5.5, tu14: 5.5, b66b: 6.5, b29: 6.8, tu4: 6.8, yak28b: 5, buccaneers2: 7 };
 export function liftoffAngle(spec: AircraftSpec): number {
   return LIFTOFF_ANGLE[spec.id] ?? (spec.tailDragger ? clamp(groundAngle(spec) * 0.5, 2.6, 6.5) : spec.role === 'bomber' ? 7.5 : 8.5);
 }
@@ -123,7 +123,7 @@ export function liftoffAngle(spec: AircraftSpec): number {
  * kullanıcı: "burunlarını hemen kaldırıyorlar, motor çıkış yerleri yerin altına giriyor"; eskiden F-100'de 17, F-86'da 30 cm kalıyordu).
  * Kalanı uçak yükseldikçe (ops.ts). Tablodakiler alçak duran ya da uzun kuyruklu jetler: tools/ucak/takim.mjs --kuyruk ve --pay ile ölçülür.
  */
-const WHEELS_OFF: Record<string, number> = { f100d: 5.7, f8u2: 4.2, b66b: 4.3, he162: 6.2, f9f2: 6.3, yak28b: 3 };
+const WHEELS_OFF: Record<string, number> = { f100d: 5.7, f8u2: 4.2, b66b: 4.3, he162: 6.2, f9f2: 6.3, yak28b: 3, buccaneers2: 4.5 };
 export function wheelsOffAngle(spec: AircraftSpec): number {
   return WHEELS_OFF[spec.id] ?? liftoffAngle(spec) * (spec.tailDragger ? 1 : 0.76);
 }
@@ -272,6 +272,7 @@ export function gearHeight(spec: AircraftSpec): number {
   if (spec.id === 'venomfb4') return 1.007;
   if (spec.id === 'javelin9') return 2.21;
   if (spec.id === 'scimitar') return 1.85;
+  if (spec.id === 'buccaneers2') return 2;
   // G.91 R/3: görsellerden, iki takımın tekeri de gövde ortasının 1,505 m altında
   if (spec.id === 'g91r3') return 1.505;
   // F8U-2
