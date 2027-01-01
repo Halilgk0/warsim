@@ -117,6 +117,9 @@ export async function startJets(game: Game): Promise<void> {
     loads.replaceChildren(...(armed(spec.id).length ? armed(spec.id) : spec.loadouts.filter((l) => l.missileCount)).map((l) => new Option(l.name, l.id)));
   };
 
+  /** Kalkışta listede seçili yük takılı (yalnız füze taşıyan jette); öbüründe görevin kendi yükü. */
+  const chosen = () => (missiles(pick) === pick && loads.value ? { loadoutId: loads.value } : {});
+
   const box = document.createElement('div');
   // Açık pencerenin (yük, hangar, araştırma) üstünü kapatmasın (CSS :has ile kare başına 2–3 ms stil hesabı ekliyordu)
   setInterval(() => { box.style.visibility = document.querySelector('.pl-pop, .modal:not(.hidden)') ? 'hidden' : ''; }, 250);
@@ -282,7 +285,7 @@ export async function startJets(game: Game): Promise<void> {
           : plan('cap', pick, { targetPos: far, altitude: groundLevel(far.x, far.z) + 5000, patrolRadius: 3000, stationTime: 300 });
         // Kalkışın kendisi: taksisiz, pist başından
         w.taxi = false;
-        w.launchPackage(ab, p, [{ specId: pick, count: 2 }]);
+        w.launchPackage(ab, p, [{ specId: pick, count: 2, ...chosen() }]);
         w.taxi = true;
       });
       const look = setInterval(() => {
@@ -298,7 +301,7 @@ export async function startJets(game: Game): Promise<void> {
         stock(pick, 8);
         const far = ab.runwayPoint(0, 0).sub(ab.takeoffStart(0)).setY(0).normalize().multiplyScalar(30000).add(site.pos);
         w.taxi = true;
-        w.launchPackage(ab, plan('cap', pick, { targetPos: far, altitude: groundLevel(far.x, far.z) + 5000, patrolRadius: 3000, stationTime: 300 }), [{ specId: pick, count: 8 }]);
+        w.launchPackage(ab, plan('cap', pick, { targetPos: far, altitude: groundLevel(far.x, far.z) + 5000, patrolRadius: 3000, stationTime: 300 }), [{ specId: pick, count: 8, ...chosen() }]);
       });
       rig.release();
       rig.flyTo(ab.runwayPoint(0, 200), 420);
