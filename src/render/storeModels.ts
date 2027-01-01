@@ -684,9 +684,12 @@ const STAR_TANKS = new Set(['tip500', 'tank575']);
 const LONG_TANK: Prof = [[0, 0], [0.008, 0.16], [0.03, 0.36], [0.075, 0.6], [0.13, 0.79], [0.2, 0.92], [0.28, 0.985], [0.34, 1], [0.6, 1], [0.68, 0.965], [0.77, 0.85], [0.86, 0.64], [0.93, 0.4], [0.98, 0.17], [1, 0.05], [1, 0]];
 
 /** Hunter'ın tankları: sırtı koyu deniz grisi, altı krem. */
-const UK_TANKS = new Set(['tank364', 'tank836']);
+const UK_TANKS = new Set(['tank364', 'tank836', 'tank727']);
 const UK_TANK_TOP: Look = { color: 0x7c8082, shine: 0.6, k: 2 };
 const UK_TANK_LOW: Look = { color: 0xc6c3b5, shine: 0.6, k: 2 };
+/** Scimitar'ınki donanma boyasında. */
+const NAVY_TANK_TOP: Look = { color: 0x565e65, shine: 0.6, k: 2 };
+const NAVY_TANK_LOW: Look = { color: 0xd6d8d5, shine: 0.6, k: 2 };
 
 export interface StoreColors {
   /** Uçağın alt rengi (askı, tank, gondol). */
@@ -733,7 +736,8 @@ function tank(t: Tris, st: StoreDef, L: number, R: number, q: number, col: Store
   const cy = (1 - sy) * R;
   const metal = col.metalTanks;
   const two = UK_TANKS.has(st.id);
-  const paint: Look = two ? UK_TANK_TOP : metal ? { color: 0xb3b7bb, shine: 1.5, k: 2 } : { color: col.under, shine: 0.6, k: 2 };
+  const [tt, tl] = st.id === 'tank727' ? [NAVY_TANK_TOP, NAVY_TANK_LOW] : [UK_TANK_TOP, UK_TANK_LOW];
+  const paint: Look = two ? tt : metal ? { color: 0xb3b7bb, shine: 1.5, k: 2 } : { color: col.under, shine: 0.6, k: 2 };
   const seam: Look = metal ? { color: 0x83878c, shine: 1.2 } : { color: darker(col.under, 0.82), shine: 0.5 };
   const seg = q === 1 ? 28 : q === 0 ? 8 : 6;
   let prof = scaleProf(p0, L, R);
@@ -741,7 +745,7 @@ function tank(t: Tris, st: StoreDef, L: number, R: number, q: number, col: Store
   // Sac halkaların ekleri (perçinli; gölgelendirici çizer): aralarının ortasından bölünür, her parça kendi ekine en yakın
   t.seams = [0.085, 0.27, 0.46, 0.65, 0.85].map((f) => L / 2 - f * L);
   if (q === 1) prof = cut(prof, t.seams.slice(1).map((z, i) => (z + t.seams[i]) / 2));
-  revolve(t, prof, { seg, sx, sy, cy, sharp: [prof.length - 2], look: two ? (_z, a) => (Math.cos(a) > -0.18 ? UK_TANK_TOP : UK_TANK_LOW) : paint });
+  revolve(t, prof, { seg, sx, sy, cy, sharp: [prof.length - 2], look: two ? (_z, a) => (Math.cos(a) > -0.18 ? tt : tl) : paint });
   if (q === 2) return;
   const rAt = (z: number) => profR(prof, z);
   if (q === 1) {
@@ -1041,11 +1045,44 @@ export interface Mount {
    * içi (kanadın alt yüzü hücum kenarına doğru kalkar: sabit yükseklikte askının ön ucu havada kalıyordu). Yoksa R + gap + 0,05.
    */
   top?: number;
+  /** Uçağın kendi eğik askısı (z'ler yükün ortasına göre). */
+  swept?: SweptPylon;
+}
+
+/**
+ * Uçağın kendi kanat askısı (Scimitar): yandan eğik yassı levha, alt ucu önde; üstünde kanada yaslı uzun kök kaportası. z çiftleri [arka, ön],
+ * yükün ya da füzenin ortasına göre; levhanın alt ucu askının boyuyla eğime göre öne kayar.
+ */
+export interface SweptPylon {
+  /** Levhanın kanattaki ucu. */
+  top: [number, number];
+  /** Ön ve arka kenarın eğimi (bir metre aşağıda kaç metre öne). */
+  lead: number;
+  trail: number;
+  /** Levhanın kalınlığı. */
+  w: number;
+  /** Kök kaportası: kanattaki ve alttaki boyu, kanattan sarkması, eni. */
+  root: [number, number];
+  rootBot: [number, number];
+  depth: number;
+  rootW: number;
+  /** Füze rayı ve yüksekliği. */
+  rail: [number, number];
+  railH: number;
+}
+
+/** Eğik askıyı kanattan (yTop; yüzey z'ye göre değişiyorsa surf) yBot'a çizer. */
+function sweptPylon(t: Tris, s: SweptPylon, x: number, yTop: number, yBot: number, depth: number, paint: Look, q: number, surf?: (z: number) => number | null): void {
+  const h = yTop - yBot;
+  const ya = surf ? (z: number) => (surf(z) ?? yTop) + 0.03 : undefined;
+  vane(t, V(x, yTop, 0), V(x, yBot, 0), s.top, [s.top[0] + h * s.trail, s.top[1] + h * s.lead], s.w, paint, q, ya);
+  if (q !== 2) vane(t, V(x, yTop, 0), V(x, yTop - depth, 0), s.root, s.rootBot, s.rootW, paint, q, ya);
 }
 
 /** Askının boyu ve yükün ortasına göre yeri (z): yoklama da bunu kullanır. */
 export function pylonSpan(st: StoreDef, m: Mount): { z0: number; z1: number } | null {
   if (m.kind === 'tip' || m.kind === 'bay') return null;
+  if (m.swept) return { z0: m.swept.top[0], z1: m.swept.top[1] };
   if (st.kind === 'rocket' && !st.rounds) {
     const d = rocketDef(st.id);
     if (st.id === 'hvar') return { z0: d.L / 2 - 1.32 - 0.08, z1: d.L / 2 - 0.52 + 0.08 };
@@ -1128,7 +1165,14 @@ function pylon(t: Tris, st: StoreDef, m: Mount, q: number, col: StoreColors): vo
   const { sy, sx } = st.kind === 'tank' ? tankShape(st.id) : { sy: 1, sx: 1 };
   const cy = st.kind === 'tank' ? (1 - sy) * m.R : 0;
   const topY = cy + m.R * sy;
-  const { c, zc } = pylonChord(st, m);
+  let { c, zc } = pylonChord(st, m);
+  if (m.swept) {
+    // Eğik askının alt ucu: kilit ve yalpa destekleri onun boyunca
+    const h = yTop - topY;
+    const [a, b] = [m.swept.top[0] + h * m.swept.trail, m.swept.top[1] + h * m.swept.lead];
+    c = Math.min((b - a) * 0.8, m.L * 0.5);
+    zc = (a + b) / 2;
+  }
   if (m.own) {
     // Direğin alt kenarı ince (22 mm): kilit bloğu onu sarar
     const y1 = topY + m.gap + 0.03;
@@ -1146,12 +1190,13 @@ function pylon(t: Tris, st: StoreDef, m: Mount, q: number, col: StoreColors): vo
   }
   const th = THREE.MathUtils.clamp(c * 0.11, 0.045, 0.1);
   const yBot = topY - 0.012;
-  if (q === 2) {
-    box(t, 0, (yBot + yTop) / 2, zc, th, yTop - yBot, c, paint);
-    return;
+  if (m.swept) sweptPylon(t, m.swept, 0, yTop, yBot, m.swept.depth + 0.05, paint, q);
+  else if (q === 2) box(t, 0, (yBot + yTop) / 2, zc, th, yTop - yBot, c, paint);
+  if (q === 2) return;
+  if (!m.swept) {
+    t.seams = [zc + c * 0.24, zc - c * 0.22];
+    prism(t, airfoil(c, th, q, zc), yBot, yTop, paint);
   }
-  t.seams = [zc + c * 0.24, zc - c * 0.22];
-  prism(t, airfoil(c, th, q, zc), yBot, yTop, paint);
   if (q !== 1) return;
   // Kilit (bomba rafı): askının altında koyu blok
   if (st.kind === 'bomb') box(t, 0, yBot + 0.012, zc, th * 0.8, 0.035, c * 0.5, METAL);
@@ -1521,6 +1566,8 @@ export interface MissileMount {
   fork?: readonly [number, number];
   /** Füzenin türü (MissileDef.id): İngiliz füzelerinin kendi askıları var. */
   id?: string;
+  /** Uçağın kendi eğik kanat askısı (z'ler füzenin ortasına göre). */
+  swept?: SweptPylon;
 }
 
 /**
@@ -1721,6 +1768,23 @@ function missileRack(t: Tris, m: MissileMount, col: StoreColors, q: number): voi
     t.place(null);
     return R + 0.012 + 0.08;
   };
+  if (m.swept) {
+    const s = m.swept;
+    for (const { p } of m.at) {
+      t.place(new THREE.Matrix4().makeTranslation(p.x, 0, p.z));
+      const y = p.y + R + 0.008;
+      const [w, h] = [0.05, s.railH];
+      if (q === 2) box(t, 0, y + h / 2, (s.rail[0] + s.rail[1]) / 2, w * 2, h, s.rail[1] - s.rail[0], paint);
+      else {
+        beam(t, [[-w, y], [w, y], [w, y + h * 0.78], [w * 0.55, y + h], [-w * 0.55, y + h], [-w, y + h * 0.78]], s.rail[0], s.rail[1], paint, [0.4, 0.15], [0.5, 0.15]);
+        box(t, 0, y + 0.001, (s.rail[0] + s.rail[1]) / 2, 0.03, 0.006, (s.rail[1] - s.rail[0]) * 0.86, METAL);
+      }
+      const surf = (z: number) => m.surface(Math.abs(p.x), p.z + z);
+      sweptPylon(t, s, 0, surf((s.top[0] + s.top[1]) / 2) ?? y + h + 0.5, y + h - 0.01, s.depth, paint, q, surf);
+      t.place(null);
+    }
+    return;
+  }
   if (m.kind === 'tip') {
     // Kanat ucu (F-104): ray doğrudan uca takılı; kökü ucu boydan boya saran ince kaporta
     for (const s of m.at) {
@@ -1848,7 +1912,7 @@ const geoCache = new Map<string, { store: THREE.BufferGeometry; pylon: THREE.Buf
 
 /** Bir yükün ve askısının geometrisi (q: 1 yakın, 0 Düşük, 2 uzak); nation: uçağın ülkesi (bomba boyası). */
 export function storeGeometry(st: StoreDef, m: Mount, nation: string | null, col: StoreColors, q: number): { store: THREE.BufferGeometry; pylon: THREE.BufferGeometry | null } {
-  const key = `${st.id}|${m.kind}|${m.slipper ? 'y' : m.own ? 'd' : ''}${m.gap}|${m.R.toFixed(3)}|${m.L.toFixed(3)}|${(m.top ?? 0).toFixed(3)}|${nation}|${col.under}|${col.metalTanks}|${q}`;
+  const key = `${st.id}|${m.kind}|${m.slipper ? 'y' : m.own ? 'd' : m.swept ? `e${m.swept.top[1].toFixed(3)}` : ''}${m.gap}|${m.R.toFixed(3)}|${m.L.toFixed(3)}|${(m.top ?? 0).toFixed(3)}|${nation}|${col.under}|${col.metalTanks}|${q}`;
   const hit = geoCache.get(key);
   if (hit) return hit;
   const t = new Tris(q === 1);

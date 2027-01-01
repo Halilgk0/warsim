@@ -28,7 +28,8 @@ export const RADARS = {
   izumrud: { name: 'RP-5 Izumrud', track: 4000, cone: 30, lookDown: 0.03 },
   // MiG-21F-13 ve Su-7B'nin konisindeki mesafe radarı; uzaklığı yaklaşık
   srd5: { name: 'SRD-5M', ranging: true, track: 3000, cone: 9, lookDown: 0 },
-  // Hunter'ın burun konisindeki mesafe radarı (ARI 5820): jiroskoplu nişangâhı besler; uzaklığı APG-30'a yakın alındı
+  // Hunter'ın burun konisindeki mesafe radarı (ARI 5820): jiroskoplu nişangâhı besler; uzaklığı APG-30'a yakın alındı. Scimitar'ın burnunda da
+  // yalnız mesafe radarı var; tipini kaynak vermiyor, aynısı sayıldı (yaklaşık)
   ari5820: { name: 'ARI 5820', ranging: true, track: 2700, cone: 9, lookDown: 0 },
   // Javelin'in gece avcısı radarı (GEC; AI Mk. IXC'nin geliştirilmişi, 200 kW): hedefi arayıp kilitlenince izler, arkadaki radar subayı kullanır
   // (en wikipedia, Aircraft interception radar). Uzaklığı, yana ve aşağıya bakış payı yaklaşık. Füze yöneltmez

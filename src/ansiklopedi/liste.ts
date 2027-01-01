@@ -137,6 +137,7 @@ export const ENCYCLOPEDIA_SECRET: Record<string, string> = {
   venomfb4: 'de-havilland-venom-fb4',
   hunterf6: 'hawker-hunter-f6',
   javelin9: 'gloster-javelin-faw9',
+  scimitar: 'supermarine-scimitar-f1',
 };
 
 export const ENC_TR = '/ansiklopedi/';

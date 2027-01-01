@@ -1825,6 +1825,21 @@ const DEFS: AircraftDef[] = [
     guns: [gun('aden', 4, 150, 'wing', 4.18)], loadouts: [STD],
     buildTime: 390, cruiseAlt: 12000, vmaxKmh: 1141, vmaxAlt: 0,
   },
+  {
+    // Scimitar F.1 (en wikipedia, Supermarine Scimitar): boş 23.962 lb (10.869 kg), dolu 34.200 lb (15.513 kg), açıklık 11,33 m, boy 16,84 m, alan
+    // 45,06 m². 2 × Avon 202, 11.250 lbf (50 kN), art yakıcısız. Deniz seviyesinde 640 knot (1.185 km/sa), tavan 46.000 ft, menzil 1.237 deniz mili; tırmanış
+    // 6.751 ft/dk (ortalama: itki/ağırlık oranı başlangıçta çok daha fazlasını verir). İç yakıt ağırlıklardan (~1.060 galon, yaklaşık). Dört 30 mm
+    // ADEN, top başına 160 mermi (Buttler, 2001); dört askıda 1.000 lb bomba, en çok 16 roket, Sidewinder ya da tank. Üflemeli flap iniş hızını düşürür; clMax Hunter'ınki (o da köpek dişli hücum kenarı), yaklaşık
+    id: 'scimitar', name: 'Supermarine Scimitar F.1', abbr: 'Scimitar', origin: 'Birleşik Krallık', year: 1958,
+    generation: 'J1', role: 'fighter', model: 'scimitar',
+    description: 'Kraliyet Donanması’nın gemiden kalkan ağır avcı-bombardıman jeti. İki Avon motoruyla alçakta ses hızına çok yaklaşır, dik tırmanır. Dört 30 mm topu var; kanat altındaki dört askıda 1000 lb bomba, 16 roket, Sidewinder ya da yakıt tankı taşır. Büyük ve ağırdır: küçük avcılarla dönüşe girmek yerine hızını kullanıp yer hedeflerine ve bombardıman uçaklarına dalmalı.',
+    hp: 250, armor: 0.12, crew: 1, engine: jet('2 × Rolls-Royce Avon 202', 50, { count: 2, spool: 5, tsfc: 0.09 }),
+    massEmpty: 11300, fuelKg: 3850, wingArea: 45.06, span: 11.33, clMax: 1.2, oswald: 0.75, mcrit: 0.9, mdd: 0.95, cdWave: 0.05, machTuck: 0.12, vneKmh: 1260, nMax: 7,
+    roll: [150, 530, 900], tactic: 'energy', tailDragger: false, rearView: 0.45, gOnset: 7, airBrake: 0.04, radar: 'ari5820',
+    guns: [gun('aden', 4, 160, 'nose')], loadouts: [STD],
+    dive: { diveAngle: 45, releaseAlt: 900 },
+    buildTime: 380, cruiseAlt: 10500, vmaxKmh: 1185, vmaxAlt: 0,
+  },
   // ============================================================ Çeşitlilik: diğer pervaneliler
   {
     // I-16 tip 27 (1939; M. Maslov, "Istrebitel' I-16", 1997, sürümler tablosu): kanatta iki ShVAK'lı tip 17, tip 18'in M-62'siyle
@@ -2865,7 +2880,7 @@ const SPIN_PRONE: Record<string, number> = {
   // MiG-17 MiG-15'ten uysal; delta kanatlı MiG-21 dik hücum açısında geç, ama birden bırakır; Su-7 alçak hızda affetmez
   yak23: 0.9, mig17: 1.5, mig19pt: 1.4, mig21: 1.2, su7b: 1.6,
   // Hunter vrilleden kolay çıkar
-  hunterf6: 0.8, venomfb4: 0.8, javelin9: 1.3,
+  hunterf6: 0.8, venomfb4: 0.8, javelin9: 1.3, scimitar: 1.2,
 };
 
 /** Gerçek gövde uzunlukları (m). Me 262 A-1a/U4: burundan taşan ~2 m'lik namlu sayılmaz (isabet kutusu gövdedir). */
@@ -2882,7 +2897,7 @@ const LENGTHS: Record<string, number> = {
   f104a: 16.69,
   il28ddr: 17.65, f84fde: 13.23, cl13: 11.44, f104g: 16.66, g91r3: 10.3, mig19ddr: 12.54,
   yak23: 8.13, mig17: 11.26, mig19pt: 13.02, su7b: 16.8,
-  hunterf6: 13.98, venomfb4: 9.7, javelin9: 17.3,
+  hunterf6: 13.98, venomfb4: 9.7, javelin9: 17.3, scimitar: 16.84,
 };
 
 /**
@@ -2910,7 +2925,7 @@ export const CEILINGS: Record<string, [ceiling: number, lapse: number]> = {
   f104a: [18170, 0.65], f104g: [15240, 0.65],
   f100d: [15240, 0.85], f8u2: [17680, 0.6], mig19ddr: [17500, 0.75],
   yak23: [14800, 1.03], mig17: [16600, 0.87], mig19pt: [17250, 0.75], mig21: [19000, 0.55], su7b: [17600, 0.55],
-  hunterf6: [15240, 0.92], venomfb4: [13716, 1.06], javelin9: [16093, 1.06],
+  hunterf6: [15240, 0.92], venomfb4: [13716, 1.06], javelin9: [16093, 1.06], scimitar: [14021, 0.98],
 };
 
 /**

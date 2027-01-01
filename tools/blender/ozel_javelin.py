@@ -25,7 +25,7 @@ def jv_dis(c, nn, no):
 
 MO = dict(
     kes=JV_KA + JV_KB, cy=[(r_[0], (r_[2] + r_[3]) / 2) for r_ in JV_KA + JV_KB],
-    kol=0.15, govz=-6.745, bol=(4.4, -1.7), boya_parlak=0.62, frenkanat=True, percin=0.8, disyuz=jv_dis,
+    kol=0.15, govz=-6.745, bol=(4.4, -1.7), boya_parlak=0.5, cilali=True, frenkanat=True, percin=0.8, disyuz=jv_dis,
     kabuk=lambda x0, x1, y0, y1, z0, z1: x1 < 1.9 and z1 - z0 > 9,
     kabuk_ek=[lambda x0, x1, y0, y1, z0, z1: x0 < 0.05 and x1 < 0.9 and z1 > 8, lambda x0, x1, y0, y1, z0, z1: x0 > 0.3 and x1 > 1.7 and x1 < 1.9 and z1 > 4 and z0 > 2.9],
     parca=[(11, lambda x0, x1, y0, y1, z0, z1: x1 > 7), (12, lambda x0, x1, y0, y1, z0, z1: x1 < 0.25 and y1 > 2), (15, lambda x0, x1, y0, y1, z0, z1: y0 > 2.1 and x1 > 2.3), (13, lambda x0, x1, y0, y1, z0, z1: x0 < 0.05 and x1 < 0.45 and y0 > 0.1 and z0 < 0.3 and z1 < 2.1),
@@ -228,7 +228,7 @@ if ADIM == 'son':
     ARALIK = ARALIK | (PI2 == 3) & (NZ2 > 0.45) & (Z > jv_thz(A) - 0.08) | (PI2 == 15) & (A > 0.33) & (NZ2 < -0.45) & (np.abs(NY) < 0.9) & (Z < jv_thz(A) + 0.1) & (Z > jv_thz(A) - 0.1)
     # ================ Boya
     boya_hazir()
-    YES, GRI, GUM, RAD = lin(0x5D6148), lin(0x7C8082), lin(0xB3B3AB), lin(0x4C4B4A)
+    YES, GRI, GUM, RAD = lin(0x6A6D56), lin(0x808586), lin(0xB3B3AB), lin(0x4C4B4A)
     gvx = dis | kok | cam | ufak & (A < 2) | sirt
     yl_, yr_, yt_ = Yuz(gvx & (X >= 0), Z, Y, NX), Yuz(gvx & (X < 0), Z, Y, NX), Yuz(gvx, Z, X, NY)
     # Burun: yandan (sol tümü yeşil, sağda kokpitin önüne dek)

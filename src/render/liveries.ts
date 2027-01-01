@@ -268,6 +268,8 @@ export const LIVERIES: Record<string, Livery> = {
   venom: two(DARK_SEA_GREY, DARK_GREEN, 0x7f97b4, { camo: 'wavy', finish: 'gloss' }),
   // Javelin FAW.9: üstü koyu yeşil ve koyu deniz grisi, altı gümüş boya
   javelin: two(DARK_SEA_GREY, DARK_GREEN, 0xb0b2b0, { camo: 'wavy', finish: 'gloss' }),
+  // Scimitar F.1 (Kraliyet Donanması): üstü çok koyu deniz grisi, altı beyaz
+  scimitar: { top: [XD_SEA_GREY], under: 0xd6d8d5, finish: 'gloss' },
   il28: metal(),
   il28ddr: metal(),
   // Tu-14: Deniz Havacılığında çıplak metal
@@ -352,6 +354,7 @@ export const PAINT_LIVERIES: Readonly<Record<string, Livery>> = {
   'cl13-yabanarisi': { ...LIVERIES.cl13, paint: 2 },
   'cl13-ormansisi': { top: [0x868c8d], under: 0xa1a5a5, finish: 'matte', paint: 3 },
   'hunter-karaoklar': { top: [0x232427], under: 0x232427, finish: 'gloss' },
+  'scimitar-deneysel': { top: [0xa6b9c8], under: 0xa6b9c8, finish: 'gloss' },
 };
 /**
  * Arması da farklı olan boya görünümleri: ülke arması, gövde ve kanat armasının büyüklük çarpanı, kanat armasının kökten uzaklık çarpanı.
@@ -380,6 +383,7 @@ MODEL_NATION.sabre = 'us47';
 MODEL_NATION.hunter = 'ukd';
 MODEL_NATION.venom = 'ukd';
 MODEL_NATION.javelin = 'ukd';
+MODEL_NATION.scimitar = 'ukn';
 
 /** Armanın yeri: yüzey noktası, normal, yüzeydeki "yatay" yön (kanatta açıklık, gövdede boy), yarıçap. */
 export interface MarkSpot {

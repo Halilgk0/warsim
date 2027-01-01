@@ -366,6 +366,8 @@ export const STORES: Record<string, StoreDef> = Object.fromEntries([
   { ...tank('tip150', 'Kanat ucu tankı (195 L)', 155, 20, 0.018, ['drop_tanks'], ['tip']), carriers: ['yak23'] },
   // Hunter'ın 100 ve 230 (imparatorluk) galonluk kanat altı tankları
   { ...tank('tank364', 'Kanat altı tankı (455 L)', 364, 45, 0.03, ['drop_tanks'], ['wing']), carriers: ['hunterf6'] },
+  // Scimitar'ın 200 galonluk tankı
+  { ...tank('tank727', 'Kanat altı jet tankı (910 L)', 727, 75, 0.045, ['drop_tanks', 'f_bigtank'], ['wing']), carriers: ['scimitar'] },
   { ...tank('tank836', 'Büyük jet tankı (1.045 L)', 836, 90, 0.05, ['drop_tanks', 'f_bigtank'], ['wing']), carriers: ['hunterf6'] },
   // Attacker'ın 250 galonluk karın tankı: geniş, yassı, gövdenin altına oturur
   tank('tank850', 'Karın tankı (1140 L)', 850, 85, 0.06, ['drop_tanks', 'f_bigtank']),
@@ -657,6 +659,25 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
     presets: [
       { id: 'fs', name: '4 × Firestreak', place: [P('w', 'firestreak'), P('o', 'firestreak')] },
       { id: 'fs2', name: '2 × Firestreak', place: [P('w', 'firestreak')] },
+    ],
+  },
+  // Scimitar F.1: dört kanat altı askısı (wikipedia): 4 × 1.000 lb bomba, 200 galonluk tank ya da Sidewinder; 16 roket. Dış askının füzesi görselden
+  // ölçüldü; iç askının yeri yaklaşık. Gerçekte roketler askı başına dörder; oyunda raylarda yan yana
+  scimitar: {
+    maxLoad: 3700,
+    hardpoints: [
+      W(950, ['bomb', 'tank', 'missile'], 1, { name: 'Kanat altı (iç)', at: 0.459, spots: [[-2.6, -0.93, 0.42], [2.6, -0.93, 0.42]] }),
+      hp('o', 'Kanat altı (dış)', 'wing', 2, 1, 950, ['bomb', 'tank', 'missile'], { at: 0.657, spots: [[-3.74, -0.937, -0.69], [3.74, -0.937, -0.69]] }),
+      R(8, { at: 0.66 }),
+    ],
+    presets: [
+      { id: 'tank', name: 'İki dış tank', place: [P('w', 'tank727')] },
+      { id: 'tank4', name: 'Dört dış tank', place: [P('w', 'tank727'), P('o', 'tank727')] },
+      { id: 'aim9', name: '4 × AIM-9B', place: [P('w', 'aim9b'), P('o', 'aim9b')] },
+      { id: 'aim9t', name: '2 × AIM-9B + iki dış tank', place: [P('w', 'tank727'), P('o', 'aim9b')] },
+      { id: 'fb', name: '4 × 1000 lb', place: [P('w', 'lb1000'), P('o', 'lb1000')] },
+      { id: 'fbt', name: '2 × 1000 lb + iki dış tank', place: [P('w', 'tank727'), P('o', 'lb1000')] },
+      { id: 'rk', name: '16 × RP-3 roket', place: [P('r', 'rp3', 8)] },
     ],
   },
   // Hunter F.6: dört kanat altı askısı, toplam 7.400 lb (wikipedia). İçte 1.000 lb bomba, tank, Matra 155 ya da (1977 denemeleri) iki SRAAM borusu;
