@@ -126,6 +126,12 @@ const DEFS: Record<string, Omit<SkinDef, 'rarity'>> = {
       'A display team scheme: gloss black from nose to tail, with white-ringed roundels and a slanted blue, white and red flash on the fin.'),
     bulbs: [], balls: [], tinsel: 0,
   },
+  'boya-deneysel': {
+    id: 'boya-deneysel', type: 'boya', paint: 'deneysel', name: L('Deneysel', 'Experimental'), variant: L('Açık mavi ve beyaz', 'Light blue and white'),
+    desc: L('Deneme uçağı boyası: baştan sona açık mavi; sırt çıkıntısı ve dikey kuyruk kırık beyaz, burnun üstü ve hücum kenarları koyu gri.',
+      'A trials aircraft scheme: light blue all over, with an off-white spine and fin and dark grey on top of the nose and along the leading edges.'),
+    bulbs: [], balls: [], tinsel: 0,
+  },
   'isik-renkli': {
     id: 'isik-renkli', type: 'isik', name: L('Işık zinciri', 'String lights'), variant: L('Renkli', 'Multicolour'),
     desc: ISIK_DESC, bulbs: MULTI, balls: [], tinsel: 0,
@@ -177,7 +183,7 @@ const REINDEER = new Set([
 ]);
 
 /** Boya görünümü olan uçaklar: kendi boyası süssüz, süslüsü burada (dokusu yalnız o uçak için pişmiş). */
-const PAINT: Readonly<Record<string, readonly string[]>> = { f84fde: ['boya-kizildis'], cl13: ['boya-yabanarisi', 'boya-ormansisi'], hunterf6: ['boya-karaoklar'] };
+const PAINT: Readonly<Record<string, readonly string[]>> = { f84fde: ['boya-kizildis'], cl13: ['boya-yabanarisi', 'boya-ormansisi'], hunterf6: ['boya-karaoklar'], scimitar: ['boya-deneysel'] };
 
 /** Noel Baba'nın kızağını taşıyabilecek büyük bombardıman uçağı (kanat açıklığı 24 m ve üstü). */
 export function sleighFits(spec: AircraftSpec): boolean {
