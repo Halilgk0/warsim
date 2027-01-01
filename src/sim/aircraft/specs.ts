@@ -1865,7 +1865,7 @@ const DEFS: AircraftDef[] = [
     // ve yakıtsız 31.068 lb, dolu 41.076 lb: iç yakıt 10.008 lb (4.540 kg; top takılı karın tankıyla). Açıklık 10,62 m, boy 16,84 m (pitotla), alan 44,08 m².
     // 2 × Avon 301R: kuru 12.690 lbf (56,4 kN), art yakıcıyla 16.360 (72,8). Red Top'larla 36.000 ft'te Mach 2,0; tavan 60.000 ft; 30.000 ft'e dek dakikada
     // 20.000 ft, 36.000 ft'e 2,8 dakikada. Karın tankının önünde iki 30 mm ADEN (mermi sayısı yaklaşık), gövde yanlarında iki Red Top ya da Firestreak; AI.23.
-    id: 'lightningf6', name: 'English Electric Lightning F.6', abbr: 'Lightning F.6', origin: 'Birleşik Krallık', year: 1966,
+    id: 'lightningf6', name: 'English Electric Lightning F.6', abbr: 'Lightning', origin: 'Birleşik Krallık', year: 1966,
     generation: 'J2', role: 'fighter', model: 'lightning',
     description: 'Üst üste duran iki güçlü motoruyla neredeyse dik tırmanan önleyici: birkaç dakikada 11 kilometreye varır, ses hızının iki katına çıkar. Radarı hedefi uzaktan bulur; gövdesinin iki yanında birer Red Top ya da Firestreak füzesi, karnında iki 30 mm top taşır. Yakıtını çok çabuk bitirir: uzun devriyeye değil, yaklaşan bombardıman uçağını karşılamaya uygundur.',
     hp: 235, armor: 0.11, crew: 1, engine: jet('2 × Rolls-Royce Avon 301R', 56.4, { count: 2, abKn: 72.8, spool: 5, tsfc: 0.09, inletLoss: 0.09 }),
