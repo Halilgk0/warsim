@@ -99,6 +99,8 @@ export async function startJets(game: Game): Promise<void> {
   const fillLoads = () => {
     const none = missiles(pick) !== pick;
     for (const b of guided) able(b, !none);
+    // Buccaneer füzesini yalnız savunma için taşır, önlemeye çıkmaz
+    if (!SPECS[pick].airDuty) able(guided[0], false);
     able(salvo, !!rocketLoad(pick));
     const box = SPECS[pick].decoys;
     able(dropFlare, !!box?.flares);
