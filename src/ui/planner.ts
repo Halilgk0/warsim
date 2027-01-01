@@ -1271,7 +1271,7 @@ export class Planner {
     const irMax = maxMissiles(spec);
     const stats = `<div class="hp-stats">
       <div class="hp-odds"><span>${capMission ? L('En az yakıt', 'Minimum fuel') : L('Başarı', 'Success')}</span><b>${P(now)}</b>${delta}<small>${d ? L('boş yüke göre', 'vs. no load') : ''}</small></div>
-      <div class="lbars">
+      <div class="lbars${ordOk && irMax ? ' n4' : ''}">
         ${ordOk || !irMax ? bar(L('Bomba/roket', 'Bombs/rockets'), strike / Math.max(spec.maxLoad, 1), strike ? `${nf.format(lo.bombKg)} kg${lo.rocketCount ? ` · ${lo.rocketCount} ${L('roket', 'rockets')}` : ''}` : '—', 'hit') : ''}
         ${irMax ? bar(L('Füze', 'Missiles'), lo.missileCount / irMax, missileText(lo), 'hit') : ''}
         ${bar(L('Hız kaybı', 'Speed loss'), loss / 80, loss ? `−${loss} ${KMH}` : '—', 'slow')}
@@ -1377,7 +1377,7 @@ export class Planner {
         <div class="lc-h"><span class="licons">${t.icons}</span><b>${esc(l.name)}</b>${l.id === suggested ? `<em>${L('önerilen', 'suggested')}</em>` : ''}${ok ? `<span class="lc-i">${impact}</span>` : ''}</div>
         ${t.text && t.text.replace(/\s·\s/g, ' + ') !== l.name ? `<small class="lc-t">${esc(t.text)}</small>` : ''}
         ${missileFacts(l).map((x) => `<small class="lc-t">${esc(x)}</small>`).join('')}
-        ${ok ? `<div class="lbars">
+        ${ok ? `<div class="lbars${ordAllowed && irMax ? ' n4' : ''}">
           ${ordAllowed || !irMax ? bar(L('Bomba/roket', 'Bombs/rockets'), strike / maxStrike, strike ? `${nf.format(l.bombKg)} kg${l.rocketCount ? ` · ${l.rocketCount} ${L('roket', 'rockets')}` : ''}` : '—', 'hit') : ''}
           ${irMax ? bar(L('Füze', 'Missiles'), l.missileCount / irMax, missileText(l), 'hit') : ''}
           ${bar(L('Hız kaybı', 'Speed loss'), loss / 80, loss ? `−${loss} ${KMH}` : '—', 'slow')}

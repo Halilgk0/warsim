@@ -1802,7 +1802,7 @@ const DEFS: AircraftDef[] = [
     // Hispano Mk V, top başına 150 mermi. Kanat ucu tankları (2 × 75 galon) hep takılı: yakıtı içte sayılır (toplam ~1.500 kg, dolu ağırlıktan tahmin).
     id: 'venomfb4', name: 'de Havilland Venom FB.4', abbr: 'Venom FB.4', origin: 'Birleşik Krallık', year: 1954,
     generation: 'J1', role: 'fighter', model: 'venom',
-    description: 'Vampire’ın güçlü kardeşi: aynı çift kirişli biçim, yarısından çok daha güçlü motor ve daha ince kanat. Hafif olduğu için hızla tırmanır, dar döner; dört 20 mm topu var, kanat altında sekiz roket ya da iki 1000 lb bomba taşır. Kanadı düz olduğundan ok kanatlı rakiplerine hızda yetişemez.',
+    description: 'Vampire’ın güçlü kardeşi: aynı çift kirişli biçim, yarı yarıya daha güçlü motor ve daha ince kanat. Hafif olduğu için hızla tırmanır, dar döner; dört 20 mm topu var, kanat altında sekiz roket ya da iki 1000 lb bomba taşır. Kanadı düz olduğundan ok kanatlı rakiplerine hızda yetişemez.',
     hp: 160, armor: 0.1, crew: 1, engine: jet('de Havilland Ghost 103', 21.6, { spool: 6, tsfc: 0.108 }),
     massEmpty: 4450, fuelKg: 1500, wingArea: 25.9, span: 12.7, clMax: 1.3, oswald: 0.8, mcrit: 0.78, mdd: 0.855, cdWave: 0.085, machTuck: 0.35, vneKmh: 1080, nMax: 7.5,
     roll: [120, 450, 620], tactic: 'turn', tailDragger: false, rearView: 0.5, gOnset: 7.5, airBrake: 0.03,
@@ -1816,7 +1816,7 @@ const DEFS: AircraftDef[] = [
     // 20.000 ft'in üstünde (oyunda her yükseklikte). 710 mph, M 0,93 (ikisi ancak deniz seviyesinde tutar: 1.141 km/sa); tavan 52.800 ft; tırmanış
     // 5.400 ft/dk (ortalama: itki/ağırlık oranı başlangıçta çok daha fazlasını verir). Menzil 954 mil; iç yakıt ağırlıklardan (~2.900 kg, yaklaşık).
     // Kanatta dört 30 mm ADEN (mermi sayısı yaklaşık), kanat altında dört Firestreak. AI.17 radarı, iki kişi.
-    id: 'javelin9', name: 'Gloster Javelin FAW.9', abbr: 'Javelin FAW.9', origin: 'Birleşik Krallık', year: 1959,
+    id: 'javelin9', name: 'Gloster Javelin FAW.9', abbr: 'Javelin', origin: 'Birleşik Krallık', year: 1959,
     generation: 'J1', role: 'fighter', model: 'javelin',
     description: 'Gecede ve kötü havada bombardıman uçağı avlamak için yapılmış iki kişilik, iki motorlu, delta kanatlı büyük avcı. Radarı geceyi ve bulutu aşar; kanadının altında dört Firestreak, içinde dört 30 mm top taşır. Geniş kanadı yüksekte iyi tutunur ama uçak ağırdır ve sesi aşamaz: avcılarla dönmek yerine bombardıman kollarına saldırmalı.',
     hp: 290, armor: 0.12, crew: 2, engine: jet('2 × Armstrong Siddeley Sapphire 7R', 48.9, { count: 2, abKn: 54.7, spool: 5.5, tsfc: 0.092 }),
