@@ -406,8 +406,9 @@ export const TECH: TechNode[] = [
     // Yak-28B Il-28'in ardından; motoru MiG-21F-13'ünkünün kardeşi
     ac('yak28b', 'bombardiman', 7, 430, ['j_swept', 'su_r11']),
   ]),
-  // İngiltere'nin jetleri (2027-01-01): Sea Fury → Hunter F.6 (PATH_PARENT); motor, top ve füze düğümleri nationTech.ts'te (uk_*)
+  // İngiltere'nin jetleri (2027-01-01): Vampire → Venom FB.4, Sea Fury → Hunter F.6 (PATH_PARENT); motor, top ve füze düğümleri nationTech.ts'te (uk_*)
   ...fresh([
+    ac('venomfb4', 'hafif', 6, 290, ['uk_ghost']),
     ac('hunterf6', 'enerji', 6, 340, ['j_swept', 'uk_avon', 'uk_aden']),
   ]),
   ac('f15a', 'hafif', 8, 0, ['future'], { future: true }),
@@ -602,7 +603,7 @@ export const PATH_PARENT: Record<string, string> = {
   // Batı Almanya'nın yolu Doğu'nun MiG-15'inden ayrı ilerler
   ac_cl13: 'ac_f84fde', ac_f104g: 'ac_cl13', ac_g91r3: 'ac_f84fde', ac_mig19ddr: 'ac_mig15ddr',
   ac_yak23: 'ac_yak9p', ac_mig17: 'ac_mig15', ac_mig19pt: 'ac_mig17', ac_mig21: 'ac_mig19pt', ac_su7b: 'ac_il10', ac_yak28b: 'ac_il28',
-  ac_hunterf6: 'ac_seafury',
+  ac_hunterf6: 'ac_seafury', ac_venomfb4: 'ac_vampire',
 };
 
 function nationPaths(list: TechNode[]): void {

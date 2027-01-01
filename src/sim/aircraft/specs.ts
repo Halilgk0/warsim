@@ -1796,6 +1796,20 @@ const DEFS: AircraftDef[] = [
     dive: { diveAngle: 45, releaseAlt: 900 },
     buildTime: 300, cruiseAlt: 11000, vmaxKmh: 1150, vmaxAlt: 0,
   },
+  {
+    // Venom FB.4 (en wikipedia, de Havilland Venom): boş 9.202 lb (4.174 kg), dolu 15.400 lb (6.985 kg), açıklık 12,70 m, boy 9,70 m, alan 25,9 m², %10
+    // kalınlık. Ghost 103 4.850 lbf (21,6 kN). 640 mph (1.030 km/sa), tırmanış 9.000 ft/dk (45,7 m/sn), tavan kaynağa göre 39.400–48.000 ft (45.000 alındı), menzil 1.080 mil. Dört 20 mm
+    // Hispano Mk V, top başına 150 mermi. Kanat ucu tankları (2 × 75 galon) hep takılı: yakıtı içte sayılır (toplam ~1.500 kg, dolu ağırlıktan tahmin).
+    id: 'venomfb4', name: 'de Havilland Venom FB.4', abbr: 'Venom FB.4', origin: 'Birleşik Krallık', year: 1954,
+    generation: 'J1', role: 'fighter', model: 'venom',
+    description: 'Vampire’ın güçlü kardeşi: aynı çift kirişli biçim, yarısından çok daha güçlü motor ve daha ince kanat. Hafif olduğu için hızla tırmanır, dar döner; dört 20 mm topu var, kanat altında sekiz roket ya da iki 1000 lb bomba taşır. Kanadı düz olduğundan ok kanatlı rakiplerine hızda yetişemez.',
+    hp: 160, armor: 0.1, crew: 1, engine: jet('de Havilland Ghost 103', 21.6, { spool: 6, tsfc: 0.108 }),
+    massEmpty: 4450, fuelKg: 1500, wingArea: 25.9, span: 12.7, clMax: 1.3, oswald: 0.8, mcrit: 0.78, mdd: 0.855, cdWave: 0.085, machTuck: 0.35, vneKmh: 1080, nMax: 7.5,
+    roll: [120, 450, 620], tactic: 'turn', tailDragger: false, rearView: 0.5, gOnset: 7.5, airBrake: 0.03,
+    guns: [gun('hisp', 4, 150, 'nose')], loadouts: [STD],
+    dive: { diveAngle: 45, releaseAlt: 900 },
+    buildTime: 240, cruiseAlt: 10000, vmaxKmh: 1030, vmaxAlt: 0,
+  },
   // ============================================================ Çeşitlilik: diğer pervaneliler
   {
     // I-16 tip 27 (1939; M. Maslov, "Istrebitel' I-16", 1997, sürümler tablosu): kanatta iki ShVAK'lı tip 17, tip 18'in M-62'siyle
@@ -2836,7 +2850,7 @@ const SPIN_PRONE: Record<string, number> = {
   // MiG-17 MiG-15'ten uysal; delta kanatlı MiG-21 dik hücum açısında geç, ama birden bırakır; Su-7 alçak hızda affetmez
   yak23: 0.9, mig17: 1.5, mig19pt: 1.4, mig21: 1.2, su7b: 1.6,
   // Hunter vrilleden kolay çıkar
-  hunterf6: 0.8,
+  hunterf6: 0.8, venomfb4: 0.8,
 };
 
 /** Gerçek gövde uzunlukları (m). Me 262 A-1a/U4: burundan taşan ~2 m'lik namlu sayılmaz (isabet kutusu gövdedir). */
@@ -2853,7 +2867,7 @@ const LENGTHS: Record<string, number> = {
   f104a: 16.69,
   il28ddr: 17.65, f84fde: 13.23, cl13: 11.44, f104g: 16.66, g91r3: 10.3, mig19ddr: 12.54,
   yak23: 8.13, mig17: 11.26, mig19pt: 13.02, su7b: 16.8,
-  hunterf6: 13.98,
+  hunterf6: 13.98, venomfb4: 9.7,
 };
 
 /**
@@ -2881,7 +2895,7 @@ export const CEILINGS: Record<string, [ceiling: number, lapse: number]> = {
   f104a: [18170, 0.65], f104g: [15240, 0.65],
   f100d: [15240, 0.85], f8u2: [17680, 0.6], mig19ddr: [17500, 0.75],
   yak23: [14800, 1.03], mig17: [16600, 0.87], mig19pt: [17250, 0.75], mig21: [19000, 0.55], su7b: [17600, 0.55],
-  hunterf6: [15240, 0.92],
+  hunterf6: [15240, 0.92], venomfb4: [13716, 1],
 };
 
 /** 500 m arayla azami hız, tırmanma ve tırmanma hızı (tam gaz ya da kuru itki). */

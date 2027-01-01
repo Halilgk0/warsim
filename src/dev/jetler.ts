@@ -19,7 +19,7 @@ import { RICH } from '../platform';
 import { settings } from '../ui/settings';
 import { forceSeason } from '../ui/xmas';
 
-const JETS = ['hunterf6', 'tu4', 'b29', 'yak28b', 'yak23', 'su7b', 'mig21', 'mig17', 'mig19pt', 'mig19ddr', 'g91r3', 'f104g', 'cl13', 'il28ddr', 'f84fde', 'il28', 'f104a', 'b66b', 'f8u2', 'f100d', 'a4b', 'f84f', 'f9f2'];
+const JETS = ['venomfb4', 'hunterf6', 'tu4', 'b29', 'yak28b', 'yak23', 'su7b', 'mig21', 'mig17', 'mig19pt', 'mig19ddr', 'g91r3', 'f104g', 'cl13', 'il28ddr', 'f84fde', 'il28', 'f104a', 'b66b', 'f8u2', 'f100d', 'a4b', 'f84f', 'f9f2'];
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export async function startJets(game: Game): Promise<void> {

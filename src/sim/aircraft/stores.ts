@@ -638,6 +638,15 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
       { id: 'fb', name: '2 × FAB-50', place: [P('w', 'fab50')] },
     ],
   },
+  // Venom FB.4: iki 1.000 lb bomba ya da sekiz RP-3 (wikipedia); kanat ucu tankları hep takılı
+  venomfb4: {
+    maxLoad: 910, hardpoints: [W(454, ['bomb'], 1, { at: 0.455 }), R(4, { at: 0.5 })],
+    presets: [
+      { id: 'rk', name: '8 × RP-3 roket', place: [P('r', 'rp3', 4)] },
+      { id: 'fb', name: '2 × 1000 lb', place: [P('w', 'lb1000')] },
+      { id: 'fb5', name: '2 × 500 lb', place: [P('w', 'lb500')] },
+    ],
+  },
   // Hunter F.6: dört kanat altı askısı, toplam 7.400 lb (wikipedia). İçte 1.000 lb bomba, tank, Matra 155 ya da (1977 denemeleri) iki SRAAM borusu;
   // dışta bomba, 100 galonluk tank ya da Matra 155. Boruların yeri fotoğraftan ölçüldü
   hunterf6: {
