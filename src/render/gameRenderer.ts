@@ -22,6 +22,7 @@ import { CameraRig } from './camera';
 import { TerrainView, setRockDetail, waterU } from './terrain';
 import { AutoResolution } from './autoRes';
 import { StructureRings, StructureView, muzzleDevice, parkedLooks, placeKeyOf, viewRadius } from './structures';
+import { backgroundModels, modelReady } from './modelLoad';
 import { WRECK_PARTS, aircraftMaterials, attachStores, buildAircraftModel, buildStoreMeshes, fractureModel, groundLift, modelBuilt, parkedParts, propU, releaseRich, requestSkin, setTextureUploader, tearStores, wantRich, type AircraftModel, type WreckPart } from './models';
 import { Wrecks } from './wreck';
 import type { SimEvent } from '../sim/world';
@@ -62,7 +63,7 @@ import { archBakedMaterial, archMaterial, archU, archView, setArchCut } from './
 import { VEHICLE_SNOW } from './vehicleModels';
 import { scaffoldMaterial } from './construction';
 import { glBare, glLevel, glPlain, glStep, glThin } from '../glGuard';
-import { compileAll, compileVisible, emptyable, gpuDone, skipEmpty, warmMesh, warmShadowDepth } from './warm';
+import { compileAll, compileVisible, emptyable, gpuDone, skipEmpty, warmMesh, warmShadowDepth, quietShaders } from './warm';
 import { updateLamps } from './lamps';
 import { applyFestive, festiveTick, removeFestive, type FestiveView } from './festive';
 import { FestiveFx } from './festiveFx';
@@ -558,7 +559,7 @@ export class GameRenderer {
   constructor(container: HTMLElement, private readonly labelLayer: HTMLElement, opts: { preserveBuffer?: boolean } = {}) {
     // Oyun haritayı önceden yükler (main.ts); kayıt kipi ve görsel denetim yüklemez: eskisi gibi ilk harita, 300 km
     if (!terrainMap.key) loadMap(MAPS[0].id);
-    this.renderer = makeRenderer(!!opts.preserveBuffer);
+    this.renderer = quietShaders(makeRenderer(!!opts.preserveBuffer));
     this.gpu = gpuInfo(this.renderer.getContext());
     this.renderer.setPixelRatio(this.baseRatio);
     container.appendChild(this.renderer.domElement);
@@ -863,6 +864,7 @@ export class GameRenderer {
     for (const v of this.views.values()) if (!v.santa) kinds.add(v.ac.spec.model);
     for (const v of this.structViews.values()) for (const k of v.parkedKinds()) kinds.add(k);
     if (detail) await until(() => [...kinds].filter((k) => !requestSkin(k)).length === 0 && [...this.structViews.values()].filter((v) => !v.gunsReady()).length === 0, 8000);
+    await until(() => [...kinds].filter((k) => !modelReady(k, detail)).length === 0, 30000);
     const list = (this.renderer.info.programs ?? []) as unknown as { isReady(): boolean }[];
     await until(() => list.every((p) => p.isReady()), 15000);
     for (const k of kinds) {
@@ -1114,6 +1116,8 @@ export class GameRenderer {
     (this.contrails.mesh.material as THREE.MeshBasicMaterial).color.setScalar(0.98 * this.atmosphere.skyLight ** 2 * (1 - 0.55 * glow))
       .add(_glow.copy(this.atmosphere.cloudGlow).multiplyScalar(1.3));
 
+    // Oyun akarken yeni türün modeli arka planda kurulur, hazır olunca çizilir (modelLoad.ts)
+    backgroundModels(draw && !this.fixedBuffer);
     this.syncStructures(w, simDt);
     this.roadLayer.update(w, this.rig.distance);
     this.syncFire(w);
@@ -2255,7 +2259,7 @@ export class GameRenderer {
     v.label.remove();
   }
 
-  /** spread: yeni türlerin modeli kare başına bir kurulur (yükleme ekranında ve video kaydında hepsi aynı karede). */
+  /** spread: yeni türlerin modeli arka planda kurulur (yükleme ekranında ve video kaydında hepsi aynı karede, burada). */
   private syncAircraft(w: World, simDt: number, vis: number, ms: number, spread: boolean): void {
     const alive = new Set<number>();
     const dlPos = this.dropLines.geometry.attributes.position.array as Float32Array;
@@ -2281,12 +2285,14 @@ export class GameRenderer {
     this.burnerGlow.begin();
     skinBurn.skAb.value[0].w = skinBurn.skAb.value[1].w = 0;
     let burnPx = 20;
-    // Yeni türün modeli ilk kurulumda pahalı (telefonda tür başına 0,1–0,3 sn): aynı karede gelen öbür yeni türlerin görünümü
-    // sonraki karelere kalır (2026-12-13; büyük akında üç yeni tür aynı karede ~0,9 sn donduruyordu)
+    // Yeni türün modeli arka planda kurulur, uçak hazır olunca çizilir (modelLoad.ts). İşçisiz cihazda burada kurulur (telefonda tür
+    // başına 0,1–0,8 sn): aynı karede gelen öbür yeni türlerin görünümü sonraki karelere kalır (2026-12-13; büyük akında üç yeni tür
+    // aynı karede ~0,9 sn donduruyordu)
     let built = false;
     for (const ac of w.aircraft) {
       let v = this.views.get(ac.id);
       if (!v) {
+        if (!ac.santa && !modelReady(ac.spec.model, this.modelDetail)) continue;
         const cold = !modelBuilt(ac.spec.model, this.modelDetail);
         if (cold && built && spread) continue;
         built ||= cold;

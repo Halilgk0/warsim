@@ -69,6 +69,15 @@ export async function gpuDone(gl: WebGL2RenderingContext, read = false): Promise
   return true;
 }
 
+/**
+ * Gölgelendirici hata denetimi yalnız geliştirmede ve ?glsl ile: three.js her gölgelendiricinin ilk kullanımında ekran kartından derleme
+ * günlüklerini ister, oyun o sırada bekler (telefonda gölgelendirici başına ~10 ms; 2027-01-01 ölçümü).
+ */
+export function quietShaders<R extends THREE.WebGLRenderer>(r: R): R {
+  r.debug.checkShaderErrors = import.meta.env.DEV || /[?&]glsl/.test(location.search);
+  return r;
+}
+
 type Program = { isReady(): boolean };
 const _frustum = new THREE.Frustum();
 const _m = new THREE.Matrix4();

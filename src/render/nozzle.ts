@@ -651,8 +651,10 @@ function pose(b: Builder, phi: number): { pos: number[]; nor: number[] } {
 
 const geoCache = new Map<string, THREE.BufferGeometry>();
 
+const liveKey = (kind: NozzleDef['kind'], r: number, detail: number): string => `${kind}|${r.toFixed(3)}|${detail}`;
+
 function liveGeo(kind: NozzleDef['kind'], r: number, detail: number): THREE.BufferGeometry {
-  const key = `${kind}|${r.toFixed(3)}|${detail}`;
+  const key = liveKey(kind, r, detail);
   let live = geoCache.get(key);
   if (!live) {
     const b = fixWinding(build(kind, r, detail), kind);
@@ -667,6 +669,19 @@ function liveGeo(kind: NozzleDef['kind'], r: number, detail: number): THREE.Buff
     geoCache.set(key, live);
   }
   return live;
+}
+
+/** Lülelerin hareketli geometrileri, anahtarlarıyla (models.ts packModel: işçide kurulur, sayfaya gider; burada kalmaz). Düz boruda boş. */
+export function takeNozzles(defs: readonly NozzleDef[], detail: number): [string, THREE.BufferGeometry][] {
+  if (defs.every((d) => plain(d.kind))) return [];
+  const out = new Map(defs.map((d): [string, THREE.BufferGeometry] => [liveKey(d.kind, d.r, detail), liveGeo(d.kind, d.r, detail)]));
+  for (const k of out.keys()) geoCache.delete(k);
+  return [...out];
+}
+
+/** takeNozzles'ın verdikleri sayfadaki önbelleğe. */
+export function giveNozzles(list: [string, THREE.BufferGeometry][]): void {
+  for (const [k, g] of list) if (!geoCache.has(k)) geoCache.set(k, g);
 }
 
 /** Yaprağın eğimi (radyan, içe): kapalı ve açık. */

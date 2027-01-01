@@ -465,7 +465,6 @@ function pick(g: Geo, id: string, test: Flap['test'], solid: boolean): [Geo | nu
 // ---------------------------------------------------------------- teker geometrisi
 
 interface WheelGeo { slow: Geo; fast: Geo }
-const wheelCache = new WeakMap<Geo, Map<string, WheelGeo>>();
 
 /** Renk ve parlaklıkla küçük levha (lastikteki kayma işareti, jant deliği): teker ekseninde, x yanı sd. */
 function decal(pts: [number, number][], x: number, sd: number, col: number, shine: number): { pos: number[]; nor: number[]; col: number[]; dk: number[] } {
@@ -485,18 +484,18 @@ function decal(pts: [number, number][], x: number, sd: number, col: number, shin
   return o;
 }
 
+const len = (y: number, z: number) => Math.sqrt(y * y + z * z);
 /** Tekerin duruşu: X ekseninden aksa dönüş (aks düzse birim). */
 const poseOf = (w: GearWheel, out: THREE.Quaternion): THREE.Quaternion => (w.ax ? out.setFromUnitVectors(_s.set(1, 0, 0), _b.set(...w.ax)) : out.identity());
 
 /**
  * Tekerin kendi geometrisi, aks başlangıçta ve X ekseninde. slow: lastikte dönüşü gösteren izler (tozlu dilim, dilim dilim ton, yanakta
  * beyaz kayma işareti) ve düz jantta hafifletme delikleri; fast: aynı tekerin döndüğünde görünen bulanığı (renk ve normal aksın
- * çevresinde ortalanır, üstünde çok soluk iki dilim).
+ * çevresinde ortalanır, üstünde çok soluk iki dilim). Ayrıntı ağının yanında saklanır (userData.rolls): model arka planda kurulduysa
+ * onunla birlikte gelir.
  */
-const len = (y: number, z: number) => Math.sqrt(y * y + z * z);
 function wheelGeo(g: Geo, cut: GeoCut, w: GearWheel): WheelGeo {
-  let by = wheelCache.get(g);
-  if (!by) wheelCache.set(g, (by = new Map()));
+  const by = (g.userData.rolls ??= new Map<string, WheelGeo>()) as Map<string, WheelGeo>;
   const hit = by.get(cut.key);
   if (hit) return hit;
   const take = (name: string) => {
@@ -634,6 +633,11 @@ function wheelGeo(g: Geo, cut: GeoCut, w: GearWheel): WheelGeo {
   const res = { slow: make(cat(pos, 'pos'), cat(nor, 'nor'), cat(col, 'col'), cat(dk, 'dk')), fast };
   by.set(cut.key, res);
   return res;
+}
+
+/** Ağlardaki bütün tekerleri önceden kur (models.ts packModel). */
+export function rollWheels(geos: (Geo | null)[], wheels: GearWheel[]): void {
+  for (const g of geos) if (g && !g.index && g.userData.cuts) for (const c of cutsOf(g)) if (/^w\d/.test(c.key)) wheelGeo(g, c, wheels[Number(c.key.slice(1))]);
 }
 
 const rodGeos = new Map<string, Geo>();

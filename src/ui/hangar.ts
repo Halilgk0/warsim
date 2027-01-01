@@ -7,6 +7,7 @@ import { ENGINE_NAMES, GENERATIONS, ROLE_NAMES, SPEC_LIST, generationInfo, origi
 import { aircraftNode, LINE_ORDER, TECH, TECH_BY_ID, requiresOf, techVisible, type Research } from '../sim/tech';
 import { NATIONS, nationOf, type NationId } from '../sim/nations';
 import { modAppliesTo } from '../sim/mods';
+import { quietShaders } from '../render/warm';
 import { buildAircraftModel, ensureSkin, groundLift, requestSkin, wantRich } from '../render/models';
 import { groundAngle } from '../sim/aircraft/flightModel';
 import { sound, type Ambience } from '../audio/sound';
@@ -356,7 +357,7 @@ export class Hangar {
     if (specId) this.mode = 'ac';
     this.el.classList.remove('hidden');
     if (!this.renderer) {
-      this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      this.renderer = quietShaders(new THREE.WebGLRenderer({ antialias: true, alpha: true }));
       this.renderer.setClearColor(0x000000, 0);
       this.renderer.shadowMap.enabled = false;
       this.renderer.toneMappingExposure = 1.2;

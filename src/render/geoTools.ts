@@ -95,3 +95,28 @@ export function flatGeo(g: Geo, names: string[]): Geo {
   }
   return o;
 }
+
+/** Sınır küresi: three.js computeBoundingSphere'in aynısı (kutunun ortası, en uzak köşe), köşe başına nesne işlevi çağırmadan. */
+export function setBall(g: Geo): void {
+  const a = g.getAttribute('position') as THREE.BufferAttribute;
+  const p = a.array;
+  const n = a.count * 3;
+  let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+  for (let i = 0; i < n; i += 3) {
+    const x = p[i], y = p[i + 1], z = p[i + 2];
+    if (x < x0) x0 = x;
+    if (x > x1) x1 = x;
+    if (y < y0) y0 = y;
+    if (y > y1) y1 = y;
+    if (z < z0) z0 = z;
+    if (z > z1) z1 = z;
+  }
+  const cx = (x0 + x1) * 0.5, cy = (y0 + y1) * 0.5, cz = (z0 + z1) * 0.5;
+  let r = 0;
+  for (let i = 0; i < n; i += 3) {
+    const dx = cx - p[i], dy = cy - p[i + 1], dz = cz - p[i + 2];
+    const d = dx * dx + dy * dy + dz * dz;
+    if (d > r) r = d;
+  }
+  g.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx, cy, cz), Math.sqrt(r));
+}

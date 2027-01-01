@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { SPEC_LIST, originName, type AircraftSpec } from '../sim/aircraft/specs';
 import { aircraftNode } from '../sim/tech';
 import { NATIONS, nationOf, type NationId } from '../sim/nations';
+import { quietShaders } from '../render/warm';
 import { ensurePaint, ensureSkin, wantRich } from '../render/models';
 import { canReveal } from '../render/reveal';
 import { SHOW_TILT, Showroom, dropRoom, loadRoom } from '../render/showroom';
@@ -318,7 +319,7 @@ export class CustomizeBox {
     this.nightNow = this.night ? 1 : 0;
     let r: THREE.WebGLRenderer;
     try {
-      r = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+      r = quietShaders(new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' }));
     } catch {
       return;                   // ikinci 3B sahne açılamadı (bellek): hazır resim kalır
     }

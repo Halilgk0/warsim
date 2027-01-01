@@ -15,6 +15,7 @@
 
 import * as THREE from 'three';
 import { SPECS, ROLE_NAMES, originName, type AircraftSpec } from '../sim/aircraft/specs';
+import { quietShaders } from '../render/warm';
 import { ensurePaint, ensureSkin } from '../render/models';
 import { BAY_SHOT, BAY_TINT, BAY_YAW, HangarBay } from '../render/bay';
 import { RARITIES, RARITY, SKINS, equipSkin, equippedSkin, ownsSkin, skinVersion, type SkinDef } from '../skins';
@@ -765,7 +766,7 @@ export class ShopBox {
     if (!this.renderer) {
       const fine = settings.graphics.quality !== 'low';
       try {
-        this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        this.renderer = quietShaders(new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }));
       } catch {
         // İkinci 3B sahne açılamadı (bellek): hazır resim kalır, satın alma çalışır
         hint.textContent = '';

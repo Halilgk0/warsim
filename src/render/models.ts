@@ -10,12 +10,13 @@ import { SPEC_LIST, type AircraftSpec } from '../sim/aircraft/specs';
 import { missileSpot, type Hardpoint, type StoreDef } from '../sim/aircraft/stores';
 import { gearHeight, groundAngle } from '../sim/aircraft/flightModel';
 import { ATMO_PARS, linkAtmosphere } from './atmosphere';
-import { creasedNormals as toCreasedNormals, flatGeo } from './geoTools';
-import { NozzleRig, staticNozzle } from './nozzle';
-import { GEAR_COVER, GEAR_EXTRA, GearRig, isGearJoint, tagWheels, type GearMeshes, type GearWheel, type GeoCut, type StayTag } from './gearMotion';
+import { creasedNormals as toCreasedNormals, flatGeo, setBall } from './geoTools';
+import { NozzleRig, giveNozzles, staticNozzle, takeNozzles } from './nozzle';
+import { GEAR_COVER, GEAR_EXTRA, GearRig, isGearJoint, rollWheels, tagWheels, type GearMeshes, type GearWheel, type GeoCut, type StayTag } from './gearMotion';
 import { FALLBACK_LIVERY, LIVERIES, MODEL_NATION, PAINT_LIVERIES, PAINT_MARKS, nationOf, type MarkSpot, type Nation } from './liveries';
 import { skinMaterial, type SkinInfo } from './skin';
 import { LAMP, LampSet } from './lamps';
+import { pack, unpack } from './modelPack';
 import { missileGeometry, missileRackGeometry, pylonSpan, rocketPodSize, slipperTank, storeGeometry, storeMaterial, type Mount, type StoreColors, type SweptPylon } from './storeModels';
 import type { TexDone, TexJob } from './texWorker';
 
@@ -2002,7 +2003,7 @@ async function loadSkin(kind: string): Promise<void> {
       const m = o as THREE.Mesh;
       if (!m.isMesh) return;
       const geo = (m.geometry as Geo).clone().applyMatrix4(m.matrixWorld);
-      geo.computeBoundingSphere();
+      setBall(geo);
       // GLTFLoader düğüm adındaki ':' gibi işaretleri siler: anahtar her iki yanda da yalnız harf ve rakam ('solid', 'jaileronL',
       // seyrek kopyalar 'solidlod', 'jaileronLlod')
       const key = (m.name || m.parent?.name || '').replace(/[^A-Za-z0-9]/g, '');
@@ -16943,7 +16944,7 @@ function merge(list: Geo[]): Geo {
   const uv = list.length > 0 && list.every((g) => !!g.getAttribute('uv'));
   const m = mergeGeometries(list.map((g) => cleanGeo(g, uv)), false);
   if (!m) throw new Error('model birleştirilemedi');
-  m.computeBoundingSphere();
+  setBall(m);
   return m;
 }
 
@@ -17023,7 +17024,11 @@ const _dn = new THREE.Vector3();
  * bakıyordu: kanat veteri ~150 ışın, roketli ya da bombalı uçağın askı yerleri model başına 0,6 sn sürüyor, uçak ilk kez
  * çizildiğinde oyun donuyordu (2026-12-13).
  */
-interface ProbeGrid { x0: number; z0: number; cs: number; nx: number; nz: number; cells: number[][]; pos: THREE.BufferAttribute | THREE.InterleavedBufferAttribute; index: THREE.BufferAttribute | null }
+interface ProbeGrid {
+  x0: number; z0: number; cs: number; nx: number; nz: number;
+  /** c hücresinin üçgenleri: tri[at[c]] … tri[at[c + 1] − 1], küçükten büyüğe. */
+  at: Uint32Array; tri: Uint32Array;
+}
 const _pa = new THREE.Vector3();
 const _pb = new THREE.Vector3();
 const _pc = new THREE.Vector3();
@@ -17032,19 +17037,23 @@ const _pc = new THREE.Vector3();
 export class Probe {
   private readonly mesh: THREE.Mesh;
   private grid: ProbeGrid | null = null;
-  constructor(g: Geo) {
+  constructor(g: Geo, grid: ProbeGrid | null = null) {
     this.mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+    this.grid = grid;
   }
-  private vertex(G: ProbeGrid, t: number, k: number, v: THREE.Vector3): THREE.Vector3 {
-    const i = G.index ? G.index.getX(t * 3 + k) : t * 3 + k;
-    return v.fromBufferAttribute(G.pos, i);
+  /** Taşınacak hâli (packModel): geometri ve kurulduysa ızgarası. */
+  data(): { geo: Geo; grid: ProbeGrid | null } {
+    return { geo: this.mesh.geometry as Geo, grid: this.grid };
+  }
+  private vertex(t: number, k: number, v: THREE.Vector3): THREE.Vector3 {
+    const { index, attributes } = this.mesh.geometry as Geo;
+    return v.fromBufferAttribute(attributes.position, index ? index.getX(t * 3 + k) : t * 3 + k);
   }
   private buildGrid(): ProbeGrid {
     const g = this.mesh.geometry as Geo;
     const pos = g.getAttribute('position');
-    const index = g.index;
-    const n = (index ? index.count : pos.count) / 3;
-    const G: ProbeGrid = { x0: 0, z0: 0, cs: 1, nx: 0, nz: 0, cells: [], pos, index };
+    const n = (g.index ? g.index.count : pos.count) / 3;
+    const G: ProbeGrid = { x0: 0, z0: 0, cs: 1, nx: 0, nz: 0, at: new Uint32Array(1), tri: new Uint32Array(0) };
     let x0 = Infinity;
     let x1 = -Infinity;
     let z0 = Infinity;
@@ -17063,18 +17072,30 @@ export class Probe {
     G.z0 = z0;
     G.nx = Math.floor((x1 - x0) / G.cs) + 1;
     G.nz = Math.floor((z1 - z0) / G.cs) + 1;
-    G.cells = Array.from({ length: G.nx * G.nz }, () => []);
+    // Üçgenin değdiği hücreler (i0, i1, j0, j1); önce sayılır, sonra yerlerine yazılır
+    const span = new Int32Array(n * 4);
+    const at = (G.at = new Uint32Array(G.nx * G.nz + 1));
     for (let t = 0; t < n; t++) {
-      const a = this.vertex(G, t, 0, _pa);
-      const b = this.vertex(G, t, 1, _pb);
-      const c = this.vertex(G, t, 2, _pc);
+      const a = this.vertex(t, 0, _pa);
+      const b = this.vertex(t, 1, _pb);
+      const c = this.vertex(t, 2, _pc);
       // Dik üçgen (xz izdüşümü çizgi): dikey ışın ona değmez
-      if ((b.x - a.x) * (c.z - a.z) - (c.x - a.x) * (b.z - a.z) === 0) continue;
-      const i0 = Math.floor((Math.min(a.x, b.x, c.x) - x0) / G.cs);
-      const i1 = Math.floor((Math.max(a.x, b.x, c.x) - x0) / G.cs);
-      const j0 = Math.floor((Math.min(a.z, b.z, c.z) - z0) / G.cs);
-      const j1 = Math.floor((Math.max(a.z, b.z, c.z) - z0) / G.cs);
-      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) G.cells[i + j * G.nx].push(t);
+      if ((b.x - a.x) * (c.z - a.z) - (c.x - a.x) * (b.z - a.z) === 0) {
+        span[t * 4 + 1] = -1;
+        continue;
+      }
+      const i0 = (span[t * 4] = Math.floor((Math.min(a.x, b.x, c.x) - x0) / G.cs));
+      const i1 = (span[t * 4 + 1] = Math.floor((Math.max(a.x, b.x, c.x) - x0) / G.cs));
+      const j0 = (span[t * 4 + 2] = Math.floor((Math.min(a.z, b.z, c.z) - z0) / G.cs));
+      const j1 = (span[t * 4 + 3] = Math.floor((Math.max(a.z, b.z, c.z) - z0) / G.cs));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) at[i + j * G.nx + 1]++;
+    }
+    for (let c = 0; c < at.length - 1; c++) at[c + 1] += at[c];
+    const tri = (G.tri = new Uint32Array(at[at.length - 1]));
+    const next = at.slice();
+    for (let t = 0; t < n; t++) {
+      const [i0, i1, j0, j1] = [span[t * 4], span[t * 4 + 1], span[t * 4 + 2], span[t * 4 + 3]];
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) tri[next[i + j * G.nx]++] = t;
     }
     return G;
   }
@@ -17086,10 +17107,11 @@ export class Probe {
     if (i < 0 || j < 0 || i >= G.nx || j >= G.nz) return null;
     let best = -1;
     let by = fromTop ? -Infinity : Infinity;
-    for (const t of G.cells[i + j * G.nx]) {
-      const a = this.vertex(G, t, 0, _pa);
-      const b = this.vertex(G, t, 1, _pb);
-      const c = this.vertex(G, t, 2, _pc);
+    for (let q = G.at[i + j * G.nx]; q < G.at[i + j * G.nx + 1]; q++) {
+      const t = G.tri[q];
+      const a = this.vertex(t, 0, _pa);
+      const b = this.vertex(t, 1, _pb);
+      const c = this.vertex(t, 2, _pc);
       const d = (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z);
       const l1 = ((b.z - c.z) * (x - c.x) + (c.x - b.x) * (z - c.z)) / d;
       const l2 = ((c.z - a.z) * (x - c.x) + (a.x - c.x) * (z - c.z)) / d;
@@ -17103,9 +17125,9 @@ export class Probe {
       }
     }
     if (best < 0) return null;
-    const a = this.vertex(G, best, 0, _pa);
-    const b = this.vertex(G, best, 1, _pb);
-    const c = this.vertex(G, best, 2, _pc);
+    const a = this.vertex(best, 0, _pa);
+    const b = this.vertex(best, 1, _pb);
+    const c = this.vertex(best, 2, _pc);
     const normal = THREE.Triangle.getNormal(a, b, c, new THREE.Vector3());
     return { distance: fromTop ? 40 - by : by + 40, point: new THREE.Vector3(x, by, z), face: { a: 0, b: 0, c: 0, normal, materialIndex: 0 }, faceIndex: best, object: this.mesh };
   }
@@ -17116,10 +17138,11 @@ export class Probe {
     const j = Math.floor((z - G.z0) / G.cs);
     if (i < 0 || j < 0 || i >= G.nx || j >= G.nz) return [];
     const ys: number[] = [];
-    for (const t of G.cells[i + j * G.nx]) {
-      const a = this.vertex(G, t, 0, _pa);
-      const b = this.vertex(G, t, 1, _pb);
-      const c = this.vertex(G, t, 2, _pc);
+    for (let q = G.at[i + j * G.nx]; q < G.at[i + j * G.nx + 1]; q++) {
+      const t = G.tri[q];
+      const a = this.vertex(t, 0, _pa);
+      const b = this.vertex(t, 1, _pb);
+      const c = this.vertex(t, 2, _pc);
       const d = (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z);
       const l1 = ((b.z - c.z) * (x - c.x) + (c.x - b.x) * (z - c.z)) / d;
       const l2 = ((c.z - a.z) * (x - c.x) + (a.x - c.x) * (z - c.z)) / d;
@@ -38698,10 +38721,60 @@ function smallParts(
 type BaseModel = { c: Omit<CachedModel, 'skin' | 'info'>; info: SkinInfo };
 const bases = new Map<string, BaseModel>();
 
-/** Türün modeli kurulu mu (yoksa ilk kurulum pahalı: gameRenderer.ts yeni türleri kare başına bir kurar). */
+/** Türün modeli kurulu mu (yoksa ilk kurulum pahalı: modelLoad.ts arka planda, o olmazsa gameRenderer.ts kare başına bir tür kurar). */
 export function modelBuilt(kind: string, detail: number): boolean {
   const key = `${kind}|${detail}`;
   return geoCache.has(key) || bases.has(key);
+}
+
+/** Türün modeli işçide kurulabilir mi: MiG-15'in tanımı sayfada yüklenen Blender modeline bağlı. */
+export const builtAway = (kind: string): boolean => skinOf(kind) !== 'mig15';
+
+/**
+ * İşçide (modelLoad.ts): türün yordamsal kurulumunu yap ve taşınacak hâlini ver (ayrıntılı istenince sade modeliyle birlikte).
+ * Kaplamanın malzemesi ve Blender geometrisi sayfada (cached()). Diziler aktarılınca burada okunamaz: önbellek boşaltılır.
+ */
+export function packModel(kind: string, detail: number, move: Set<ArrayBuffer>): unknown {
+  const low = lowBase(kind);
+  const list: [number, BaseModel][] = [[0, low]];
+  if (detail) list.push([detail, baseModel(kind, detail)]);
+  // Uçan uçağın ilk kurulumunda gerekenler de hazır gelsin: dönen tekerler (gearMotion.ts) ve hareketli lüle
+  const { c: top } = list[list.length - 1][1];
+  rollWheels([top.detail, ...top.joints.map((j) => j.detail)], top.gearRec.wheels);
+  const out = pack({
+    kind, probe: low.c.probe.data(), body: low.c.bodyProbe.data(), rad: RAD_SPOTS.get(kind) ?? null, nozzles: takeNozzles(top.nozzles, detail),
+    list: list.map(([d, { c, info }]) => [d, { ...c, probe: null, bodyProbe: null }, { ...info, livery: null }]),
+  }, move);
+  bases.clear();
+  geoCache.clear();
+  RAD_SPOTS.delete(kind);
+  return out;
+}
+
+/** packModel'in verdiğini sayfada yerine koy: model kurulu sayılır. */
+export function adoptModel(data: unknown): void {
+  const m = unpack(data) as {
+    kind: string; probe: ReturnType<Probe['data']>; body: ReturnType<Probe['data']>; rad: RadSpot[] | null; nozzles: [string, Geo][];
+    list: [number, BaseModel['c'], SkinInfo][];
+  };
+  const probe = new Probe(m.probe.geo, m.probe.grid);
+  const bodyProbe = new Probe(m.body.geo, m.body.grid);
+  for (const [d, c, info] of m.list) {
+    if (modelBuilt(m.kind, d)) continue;
+    bases.set(`${m.kind}|${d}`, { c: { ...c, probe, bodyProbe }, info: { ...info, livery: LIVERIES[m.kind] ?? FALLBACK_LIVERY } });
+  }
+  if (m.rad) RAD_SPOTS.set(m.kind, m.rad);
+  giveNozzles(m.nozzles);
+}
+
+/** Türün sade modelinin kurulumu (ayrıntılı modelin yoklamaları ondan; kaplaması ancak çizilecekse kurulur: cached()). */
+function lowBase(kind: string): BaseModel {
+  const key = `${kind}|0`;
+  const hit = geoCache.get(key);
+  if (hit) return { c: hit, info: hit.info };
+  let b = bases.get(key);
+  if (!b) bases.set(key, (b = baseModel(kind, 0)));
+  return b;
 }
 
 function cached(kind: string, detail: number): CachedModel {
@@ -38729,7 +38802,7 @@ function cached(kind: string, detail: number): CachedModel {
 /** Modelin yordamsal kurulumu (kaplama malzemesi ve Blender geometrisi cached()'te). */
 function baseModel(kind: string, detail: number): BaseModel {
   // Yerleşim yoklamaları (arma, takım, egzoz, namlu) düşük ayrıntılı geometride: sonuç aynı, ışın testi çok daha az
-  const low = detail ? cached(kind, 0) : null;
+  const low = detail ? lowBase(kind).c : null;
   const gearRec: GearRec = { wheels: [], points: [] };
   gearSink = gearRec;
   DETAIL = detail;
@@ -39044,7 +39117,7 @@ function detailGeo(sets: { geos: Geo[]; color: number; glow: number; shine: numb
     });
     m.userData = { cuts, stays };
   }
-  m.computeBoundingSphere();
+  setBall(m);
   return m;
 }
 
@@ -39217,9 +39290,10 @@ function ellipseRad(cx: number, cy: number, z: number, rx: number, ry: number, r
   return [shell, radFace(d, 0, rz * 0.7)];
 }
 
-const RAD_SPOTS = new Map<string, { x: number; y: number; z: number; facing: number; size: number }[]>();
+interface RadSpot { x: number; y: number; z: number; facing: number; size: number }
+const RAD_SPOTS = new Map<string, RadSpot[]>();
 /** Ayrıntılı modeldeki soğutucu yüzlerinin yeri (radFace; yakın çekim aracı tools/ucak/yakin.ts okur). */
-export function radiatorSpots(kind: string): { x: number; y: number; z: number; facing: number; size: number }[] {
+export function radiatorSpots(kind: string): RadSpot[] {
   return RAD_SPOTS.get(kind) ?? [];
 }
 
@@ -40040,7 +40114,7 @@ export function parkedParts(kind: string, detail: number, level = 0): { geo: THR
   add([c.glass, ...c.joints.map((j) => j.glass)], GLASS[detail]);
   add([c.detail, level ? null : full.engines, ...c.joints.map((j) => j.detail)], DETAIL_MAT[detail]);
   add([c.gear], DARK[detail]);
-  for (const p of out) p.geo.computeBoundingSphere();
+  for (const p of out) setBall(p.geo);
   parkedCache.set(key, out);
   return out;
 }
