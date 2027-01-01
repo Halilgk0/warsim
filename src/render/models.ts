@@ -36306,7 +36306,7 @@ function buNacelles(H: SovHull): Geo[] {
     return [p.x, p.y, p.z, m.x, m.y, m.z];
   }), 0x9fa3a3, 1.1));
   const duct = D ? [[RX, RY, BU_LIP, CX, CY], [0.338, 0.41, 3.58, 1.15, 0.147], [0.352, 0.39, 3.3, 1.135, 0.138], [0.361, 0.374, 3.05, 1.12, 0.128], [0.365, 0.365, 2.8, 1.1, 0.12]] : [[RX, RY, BU_LIP, CX, CY], [0.365, 0.365, 2.8, 1.1, 0.12]];
-  both(cruTint(buRing(duct, D ? 36 : 12), sovDeep(2.7, 3.82, 0x8f928e), 0.35));
+  both(cruTint(buRing(duct, D ? 36 : 12), sovDeep(2.9, 3.84, 0x7f827e), 0.3));
   both(hunTint(new THREE.CircleGeometry(0.37, D ? 32 : 12).translate(1.1, 0.12, 2.81), 0x0a0b0b, 0.1));
   if (D) {
     both(hunTint(buRing([[0.001, 0.001, 3.03, 1.1, 0.12], [0.06, 0.06, 3.0, 1.1, 0.12], [0.1, 0.1, 2.94, 1.1, 0.12], [0.12, 0.12, 2.87, 1.1, 0.12], [0.125, 0.125, 2.82, 1.1, 0.12]].reverse(), 20), 0x3a3d3e, 0.7));
@@ -36440,7 +36440,7 @@ function buWings(): Geo[] {
     const n = v(Math.cos(t), 0, -Math.sin(t));
     vg.quad(q[0], q[1], q[2], q[3], n).quad(q[0], q[1], q[2], q[3], n.clone().negate());
   }
-  both(hunTint(vg.geo(), 0x3c4144, 0.3));
+  both(hunTint(vg.geo(), 0x565f64, 0.25));
   out.push(...ingFillet({ sideX: buNacX } as unknown as SovHull, (x, u, d) => cruFoilPt(F, x, u, d), 1.66, 0.03, 0.97, (u) => 0.03 + 0.06 * THREE.MathUtils.smoothstep(u, 0.02, 0.3)).flatMap(ornBoth));
   return out;
 }
@@ -36537,8 +36537,8 @@ function buSmall(H: SovHull): Geo[] {
   const [tx, ty] = [-0.7, -0.675];
   out.push(hunTint(sovDrop([[3.37, tx, ty, 0.05], [3.36, tx, ty, 0.06], [3.2, tx + 0.005, ty, 0.062], [3.02, tx + 0.02, ty + 0.005, 0.05], [2.9, tx + 0.045, ty + 0.01, 0.02]], 18), 0x3a4249, 0.5), hunTint(new THREE.CircleGeometry(0.05, 18).translate(tx, ty, 3.371), 0x030404, 0));
   // Dikey kuyruğun dibinde, hücum kenarında kısa boru; iki yanda ince bıçak antenler
-  out.push(hunTint(hunTube([v(0, 1.585, -5.1), v(0, 1.585, -5.72)], [0.042, 0.042], 14), 0x3b3f41, 0.5), hunTint(new THREE.CircleGeometry(0.034, 14).translate(0, 1.585, -5.097), 0x040505, 0));
-  both(hunTint(sovWeb([v(0.1, 1.24, -5.68), v(0.38, 1.21, -5.95), v(0.38, 1.21, -6.12), v(0.1, 1.24, -6.2)], v(0.1, 1, 0), 0.008), 0x3b4043, 0.3));
+  out.push(hunTint(hunTube([v(0, 1.585, -5.1), v(0, 1.585, -5.72)], [0.042, 0.042], 14), 0x646c71, 0.35), hunTint(new THREE.CircleGeometry(0.034, 14).translate(0, 1.585, -5.097), 0x040505, 0));
+  both(hunTint(sovWeb([v(0.1, 1.24, -5.68), v(0.38, 1.21, -5.95), v(0.38, 1.21, -6.12), v(0.1, 1.24, -6.2)], v(0.1, 1, 0), 0.008), 0x646c71, 0.25));
   return out;
 }
 

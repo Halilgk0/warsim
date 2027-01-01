@@ -14,6 +14,7 @@
 #   MO['ekyuz'](m, X, Y, Z, NX, NY, NZ, P, Yuz) (isteğe bağlı): uçağın kendi ek yüzleri {ad: Yuz}
 #   KATMAN['parlak'] (tarif boyarken): parlaklık çarpanı, ör. radarın mat burun konisi
 #   MO['boya_parlak'] (isteğe bağlı): boyanın parlaklığı (yoksa 0,38; bkz. boya_ortak.py)
+#   MO['cilali'] (isteğe bağlı): uçağın boyası oyunda 'gloss' ise True; _aos'un mavisi o zaman çıplak metali işaretler
 
 def mo_kes(q, i):
     # Kesit tablosunun i. sütunu
@@ -1149,6 +1150,12 @@ def ara_(q, a_, b_, yum_=0.12):
 
 if ADIM == 'parlaklik':
     spec, PAINT2 = MO_PARLAK, MO_BOYA
+    if MO.get('cilali'):
+        # Oyunda cilalı boya sayılan uçak (liveries.ts finish 'gloss'): orada mavi kanal boyayı değil çıplak metali işaretler (skin.ts SKIN_GLOSS)
+        m_ = cov0
+        for _ in range(4):
+            m_ = m_ | np.roll(m_, 1, 0) | np.roll(m_, -1, 0) | np.roll(m_, 1, 1) | np.roll(m_, -1, 1)
+        PAINT2 = np.where(m_, 1 - MO_BOYA, 0).astype(np.float32)
 
 if ADIM == 'golge':
     a_ = (aov - 0.35) / 0.65
