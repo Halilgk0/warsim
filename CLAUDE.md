@@ -833,6 +833,9 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
         bombadan önce araya giriyordu). `jet_yer` 6 koşu, taarruz: MiG-19S %23 → %100, F-104G %85 → %100; pike: bombalar MiG-19S'te 219 → 47 m,
         F-104G'de 491 → 44 m. Ses altı jetler ve pervaneliler aynı kaldı.
       - Araştırma panosunda (3. aşama) halef, yeri boşsa öncülünün satırında durur (`research.ts` `own`): çizgisi başka kartın ardından geçmesin.
+        Pano ülkenin ilk ses üstü uçağından üç yıl önce başlar (2027-01-01; 1965'te başlayan İngiltere'de boş açılıyordu).
+      - Başarım eğrisi (`specs.ts` `perfCurve`) 16 km'de biter, orada hâlâ tırmanan uçakta tavanına dek sürer: öncesinde hepsinin tavanı
+        ekranda 16.000 m görünüyordu (MiG-21, Su-7B, F8U-2, MiG-19; 2027-01-01).
     - Sovyetler'in beşi (2026-12-31; kullanıcının listesi ve görselleri, kaynaklar `specs.ts` ve `stores.ts` tanımlarının üstünde): Yak-23 (`yak23`),
       MiG-17F (`mig17`), MiG-19PT (`mig19pt`), MiG-21F-13 (`mig21`, eski uçurulamayan taslağın yerine), Su-7B (`su7b`). Listenin son ikisi
       Yak-28B ve Tu-4 aşağıda. Ansiklopedide gizliler (`ENCYCLOPEDIA_SECRET`, makaleler `makale/sovyet-jet.ts`); 4K'ları tamam.
