@@ -779,6 +779,21 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       1,5 km'den kare 20,5 → 15,9 ms (Orta), 23,7 → 17,6 ms (Yüksek), ekran kartı −%10–12; apronda 30 m'den 7,4 → 7,9 ms (Orta),
       ekran kartı +%1.
   - `models.ts`: kodla üretilen parametrik uçaklar. Modelde `+x` sol kanat (burun `+z`, üst `+y`).
+    - **Modeller arka planda kurulur** (2027-01-01; `modelLoad.ts`, `modelPack.ts`): yeni bir tür sahneye ilk çıkınca modelinin
+      kurulması telefonda kareyi yarım saniyeye kadar donduruyordu. Oyun akarken model bir işçide kurulur, hazır ağlar sayfaya aktarılır;
+      uçak (ve park yeri) hazır olunca çizilir. Yükleme ekranı, video kaydı, görsel araçları ve pencereler (hangar, araştırma…) eskisi gibi
+      kurdukları karede çizer. İşçi açılamazsa, 10 sn yanıt vermezse ya da cihaz belleği 2 GB'ysa model sayfada kurulur. MiG-15 gövdesi
+      glb'den: hep sayfada.
+      - İşçi `modelLoad.ts`'in kendisidir ve paketin "modeller" parçasını çalıştırır (`vite.config.ts`): **`models.ts` ve içe aktardıkları
+        sayfaya dokunmaz** (belge, pencere, çizici yok) ve oyunun kalanını içe aktarmaz; yoksa oyun işçide ikinci kez başlar.
+      - Model verisine yeni bir three.js türü ya da modül düzeyinde yeni bir tablo (`RAD_SPOTS` gibi) eklenirse `packModel` / `adoptModel`
+        onu da taşımalı; `modelPack.ts` tanımadığı türde hata verir (o model sayfada kurulur, konsola yazar).
+      - Kurulumun kendisi de hızlandı (kırık normaller, yoklama ızgarası: `geoTools.ts`, `Probe`). Sıcak işlevde her çağrıda yeni dizi ya da
+        tablo kurma: tabloyu dışarı al.
+      - Denetim: bütün türlerin iki ayrıntı düzeyi eski kodla aynı (scratchpad `ing/esit2.mjs`). Ölçüm (4× yavaş işlemci, Yüksek; Tu-14 üste belirip
+        kalkınca): en uzun duraklama 460 → 106 ms, 50 ms üstü duraklama 43 → 4 (betik scratchpad `yagmur/teljet_ana.cjs`).
+    - Gölgelendirici hata denetimi yayında kapalı (`warm.ts` `quietShaders`: her gölgelendiricinin ilk kullanımında telefonu ~10 ms bekletiyordu).
+      Derlenmiş sürümü denerken adrese `?glsl` ekle, yoksa gölgelendirici hatası konsola düşmez.
     - Araştırma ağacındaki bütün jetler üç görünüş çiziminden kurulur (ölçüler px/m ile çizimden okunur, fotoğrafla
       karşılaştırılır): `JetHull` kesit listesinden gövde, kanopi ve kanal yapar; `jetCanopy`, `jetFin`, `jetGear`,
       `sideIntake`, `glassFrames`. Yeni uçak için önce Wikimedia Commons'ta "<uçak> 3-view" ara. Sim'deki `gearHeight`
@@ -953,7 +968,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
         1,6 sn (en uzun kare 0,45 sn); masaüstünde 3,4 → 0,5 sn (en uzun 1,9 sn → 70 ms). Yarı boy doku 30 m'den bakışta gözle
         ayrılmaz (ortalama piksel farkı < 0,05/255); tam boy yol TextureLoader'la piksel piksel aynı. Denemeler scratchpad `grafik/`
         (`doku_olc2.cjs`, `doku_ayni.cjs`, `doku_yakin.cjs`, `model_ayni.cjs`, `model_iz.cjs`, `yeni_tur.cjs`, `doku_yan.cjs` hangar
-        ve kaya, `dist_doku.cjs` derlenmiş sürüm). Kalan: yeni türün yordamsal kurulumu telefonda tür başına ~170–450 ms.
+        ve kaya, `dist_doku.cjs` derlenmiş sürüm). Yeni türün yordamsal kurulumu 2027-01-01'den beri işçide (yukarıda).
       - Uzak görünüş: aynı dosyada seyrek kopya (`-lod`, düzlemsel seyreltme 4°, UV sınırı korunur; üçgenin %20–40'ı); uçak
         ekranda `LOD_PX` (45 CSS px yarıçap) altına inince ona geçer. Seyrek geometride sarım yüklemede normale uydurulur
         (`matchWinding`: oyunun bazı dönel gövdeleri içe sarımlı, iki yüzlü çizim).

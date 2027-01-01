@@ -13,6 +13,7 @@ import { buildAircraftModel, ensureSkin, requestSkin, type AircraftModel } from 
 import { applyFestive, festiveTick } from '../render/festive';
 import { archU } from '../render/arch';
 import { updateLamps } from '../render/lamps';
+import { quietShaders } from '../render/warm';
 import { RARITY, SKINS, collection, equipSkin, equippedCount, equippedSkin, ownsSkin, skinCount, skinsFor, type SkinDef } from '../skins';
 import { KEY_COST, type ShopOffer } from '../net/shop';
 import { KEY_ICON } from '../hangarKeys';
@@ -231,7 +232,7 @@ export class CustomizeBox {
     this.el.innerHTML = this.html();
     if (!this.renderer) {
       this.setup();
-      this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      this.renderer = quietShaders(new THREE.WebGLRenderer({ antialias: true, alpha: true }));
       this.renderer.setClearColor(0x000000, 0);
       this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
       // Gölge yalnız Orta ve Yüksek kalitede (pencere ilk açılırken)

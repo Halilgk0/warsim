@@ -21,6 +21,7 @@ import { GABLE } from './props';
 import { LAMP, LampSet } from './lamps';
 import { groundStructure } from './ground';
 import { bodyInfo, buildScaffold } from './construction';
+import { modelReady } from './modelLoad';
 import { groundLift, parkedParts, requestSkin, skinStamp } from './models';
 import { bakedGun, gunSkinStamp, requestGunSkin } from './gunSkins';
 import { autoParts } from './vehicleParts';
@@ -3155,10 +3156,12 @@ export class StructureView {
     // Yer personeli (erken erişim): model ilk gerekince iner, inince park yerleri yeniden kurulur; yıkılan üste personel yok
     const crewOn = detail > 0 && this.s.hp > 0;
     if (crewOn) requestCrew();
-    const sig = `${detail}|${detail ? skinStamp() : -1}|${crewOn ? crewStamp() : -1}|${usig}|${parkedLooks.stamp}|${parked.map((a) => a.specId).sort().join(',')}`;
+    // Modeli arka planda kurulan türler (modelLoad.ts): hazır olana dek yerleri boş durur
+    const wait = new Set(parked.map((a) => SPECS[a.specId].model).filter((k) => !modelReady(k, detail)));
+    const sig = `${[...wait].join()}|${detail}|${detail ? skinStamp() : -1}|${crewOn ? crewStamp() : -1}|${usig}|${parkedLooks.stamp}|${parked.map((a) => a.specId).sort().join(',')}`;
     if (sig !== this.parkedSig) {
       this.parkedSig = sig;
-      this.placeParked(parked.map((a) => SPECS[a.specId]), detail);
+      this.placeParked(parked.map((a) => SPECS[a.specId]), detail, wait);
     }
   }
 
@@ -3227,9 +3230,9 @@ export class StructureView {
    * (yukarı yuvarlanmış) kanat açıklığı ve boyu sığan ilk park yerine (hangar ağızları, T2 ve çadır hangarlar,
    * sığınaklar, siperler; aynı yerde yan yana, 3 m arayla); geri kalanlar ve sığmayanlar apron sıralarına, apron
    * dolarsa yine boş park yerlerine. Aynı türden uçaklar tek InstancedMesh (malzeme başına): çizim çağrısı uçak
-   * sayısından bağımsız.
+   * sayısından bağımsız. wait: modeli henüz kurulmamış türler.
    */
-  private placeParked(specs: AircraftSpec[], detail: number): void {
+  private placeParked(specs: AircraftSpec[], detail: number, wait: ReadonlySet<string>): void {
     // Örnek tamponları ve yılbaşı ampullerinin kendi geometrisi bırakılır (uçak ve süs geometrisi önbellekte, paylaşılan)
     disposeOwned(this.parkedGroup);
     this.parkedGroup.clear();
@@ -3260,6 +3263,7 @@ export class StructureView {
         x: bay.x + Math.cos(bay.yaw) * lat + Math.sin(bay.yaw) * bay.out, y: bay.y,
         z: bay.z - Math.sin(bay.yaw) * lat + Math.cos(bay.yaw) * bay.out, yaw: bay.yaw, apron,
       });
+      if (wait.has(sp.model)) return;
       const parts = parkedParts(sp.model, detail);
       const geo = parts[0].geo;
       if (!geo.boundingBox) geo.computeBoundingBox();

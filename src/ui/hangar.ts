@@ -9,6 +9,7 @@ import { NATIONS, nationOf, type NationId } from '../sim/nations';
 import { modAppliesTo } from '../sim/mods';
 import { buildAircraftModel, ensureSkin, groundLift, requestSkin } from '../render/models';
 import { groundAngle } from '../sim/aircraft/flightModel';
+import { quietShaders } from '../render/warm';
 import { buildAAGun, recoilAt } from '../render/structures';
 import { ensureGunSkin, requestGunSkin } from '../render/gunSkins';
 import { AA_CLASS_NAMES, AA_CLASS_ORDER, AA_WEAPONS, AA_WEAPON_ORDER, type AAClass, type AAWeaponId } from '../sim/structures/airDefense';
@@ -238,7 +239,7 @@ export class Hangar {
     if (specId) this.mode = 'ac';
     this.el.classList.remove('hidden');
     if (!this.renderer) {
-      this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      this.renderer = quietShaders(new THREE.WebGLRenderer({ antialias: true, alpha: true }));
       this.renderer.setClearColor(0x000000, 0);
       this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
       this.preview.appendChild(this.renderer.domElement);
