@@ -431,14 +431,14 @@ export class Clouds {
             float cNl = max( dot( vNormal, ( viewMatrix * vec4( cloudSunDir, 0.0 ) ).xyz ), 0.0 );
             vec3 cSky = mix( atmoHorizon, atmoZenith, 0.55 );
             cSky = mix( cSky, vec3( dot( cSky, vec3( 0.3, 0.59, 0.11 ) ) ), 0.4 );
-            float cDk = 1.0 - 0.8 * smoothstep( 0.05, 0.75, vCloudE.y );
+            float cDk = vCloudDk * ( 1.0 - 0.8 * smoothstep( 0.05, 0.75, vCloudE.y ) );
             vec3 cRel = vCW - cameraPosition;
             float cLen = length( cRel );
             vec3 cDir = cRel / max( cLen, 1.0 );
             float cFwd = pow( max( dot( cDir, cloudSunDir ), 0.0 ), 14.0 );
             vec3 cCol = cloudSunCol * ( RECIPROCAL_PI * ( 0.35 + 0.5 * cNl ) * mix( 0.2, 1.25, cLit ) + cFwd * 0.1 * mix( 0.3, 1.0, cLit ) )
               + cloudGlow * ( 0.55 + 0.9 * smoothstep( 1500.0, 9000.0, vCW.y ) ) * mix( 0.6, 1.0, cLit );
-            cCol = ( cCol * ( 1.0 - 0.9 * cDk ) + cSky * cloudAmb * 0.33 * mix( 0.72, 0.9, cLit ) * ( 1.0 - 0.52 * cDk ) ) * cData.z;
+            cCol = ( cCol * max( 1.0 - 0.9 * cDk, 0.0 ) + cSky * cloudAmb * 0.33 * mix( 0.72, 0.9, cLit ) * ( 1.0 - 0.52 * cDk ) ) * cData.z;
             float cFog = atmoFogAmount( cameraPosition.y, cDir, cLen );
             vCloudCol = vec4( mix( sceneGrade( softNeutral( cCol ) ), atmoFogColor( fogColor, cDir ), cFog ), 1.0 + cFog );
           }`);
@@ -499,12 +499,12 @@ export class Clouds {
           // Kapalı hava: bulutun tabanı koyu gri, tepesi yine aydınlık
           if ( vCloudDk > 0.0 ) {
             float cDk = vCloudDk * ( 1.0 - 0.8 * smoothstep( 0.05, 0.75, vCloudE.y ) );
-            reflectedLight.directDiffuse *= 1.0 - 0.9 * cDk;
+            reflectedLight.directDiffuse *= max( 1.0 - 0.9 * cDk, 0.0 );
             reflectedLight.indirectDiffuse *= 1.0 - 0.52 * cDk;
           }
           #include <aomap_fragment>`);
     };
-    mat.customProgramCacheKey = () => 'clouds9';
+    mat.customProgramCacheKey = () => 'clouds10';
     this.mesh = new THREE.Mesh(this.geo, mat);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 1;

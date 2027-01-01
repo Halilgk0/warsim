@@ -635,6 +635,9 @@ export class Atmosphere {
     const g = this.gloom;
     // Yağmur bulutunun altındaki karanlık: yağmıyorken ve ince yağarken az, sağanakta tam
     const d = g * (0.45 + 0.55 * this.pour);
+    // Sağanak (yağışın üst yarısı): gök, pus ve ışık belirgin koyulaşır (2027-01-01, kullanıcı isteği; yoğun pus göğü ince yağmurdakinden
+    // açık gösteriyordu)
+    const s = g * smooth(0.55, 1, this.pour);
     const { elevation: e, azimuth } = sunAt(hour);
     this.setSun(e, azimuth);
     let i = 0;
@@ -649,10 +652,10 @@ export class Atmosphere {
     // Kar yağışı: gök ve ufuk ufkun parlaklığında soğuk griye döner, güneşin sisteki halesi söner; pus koyulaşır
     if (o > 0) {
       const h = shared.atmoHorizon.value;
-      const lum = (h.r * 0.3 + h.g * 0.59 + h.b * 0.11) * (1 - 0.14 * o - 0.3 * d);
+      const lum = (h.r * 0.3 + h.g * 0.59 + h.b * 0.11) * (1 - 0.14 * o - 0.3 * d) * (1 - 0.32 * s);
       _cc.setRGB(lum * 0.96, lum * 0.99, lum * 1.04);
       shared.atmoZenith.value.lerp(_cc, 0.75 * o);
-      h.lerp(_cc, 0.5 * o);
+      h.lerp(_cc, (0.5 + 0.3 * s) * o);
       shared.atmoSunColor.value.lerp(_cc, 0.6 * o);
     }
     shared.atmoFog.value.x = FOG_DENSITY * this.haze;
@@ -675,7 +678,7 @@ export class Atmosphere {
       c.lerp(_cc.setRGB(l * 0.97, l, l * 1.04), 0.7 * g);
     }
     const up = 1 + 0.1 * o + 0.45 * g;
-    this.hemi.intensity = (a.hi + (b.hi - a.hi) * t) * this.fill * up;
+    this.hemi.intensity = (a.hi + (b.hi - a.hi) * t) * this.fill * up * (1 - 0.16 * s);
     this.shadeFill = (SHADE_FILL - 0.45 * d - 0.5 * smooth(0, -10, e)) / up;
     // Ay: güneşin karşısında, ufkun en az 25° üstünde
     this.moonDir.set(-this.sunDir.x, 0, -this.sunDir.z);

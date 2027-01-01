@@ -1085,6 +1085,7 @@ export class GameRenderer {
       this.scenery.setLight(this.atmosphere.skyLight);
     }
     this.atmosphere.setSunSeen(wx.sun);
+    wetU.wetSunK.value = 1 - (1 - wx.sun) * (1 - smoothstep(0.08, 0.35, this.atmosphere.sunDir.y));
     this.shadowMat.opacity = 0.13 * (0.25 + 0.75 * wx.sun);
     this.atmosphere.setGroundFor(terrainMap.id);
     this.atmosphere.update(this.camera);

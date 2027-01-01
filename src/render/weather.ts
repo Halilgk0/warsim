@@ -186,14 +186,14 @@ export const clamp01 = (v: number): number => clamp(v, 0, 1);
 /**
  * Bir bulutun o andaki hâli: x doluluk (0 yok .. 1 tam), y büyüklük çarpanı, z koyuluk. rank: bulutun sırası 0..1 (hava kapandıkça
  * küçük sıralılar önce belirir), kind: 0 kümülüs, 1 stratokümülüs, 2 sirrüs, 3 yağmur bulutu. top: yağmur bulutlarının payı (kamera
- * bulutların üstündeyken seyrelir: harita okunur kalsın). Parçacıklar (clouds.ts) ve gölge haritası (cloudShade.ts) ortak kullanır.
+ * bulutların üstündeyken seyrelir: harita okunur kalsın). Sağanak veren bulut daha da koyu (1,3'e dek). Parçacıklar (clouds.ts) ve gölge haritası (cloudShade.ts) ortak kullanır.
  * Doluluk yavaş açılır (hava değerinde 0,04 ≈ yarım dakikadan uzun): bulut birden belirmez.
  */
 export const CLOUD_STATE = /* glsl */ `
   vec3 wxCloud( float w, float rank, float kind, float top ) {
     if ( kind > 2.5 ) {
       float s = wxStorm( w ) * top;
-      return vec3( smoothstep( rank * 0.72 - 0.04, rank * 0.72 + 0.28, s ) * smoothstep( 0.0, 0.1, s ), 1.0, 1.0 );
+      return vec3( smoothstep( rank * 0.72 - 0.04, rank * 0.72 + 0.28, s ) * smoothstep( 0.0, 0.1, s ), 1.0, 1.0 + 0.3 * smoothstep( 0.55, 1.0, wxRain( w ) ) );
     }
     if ( wxOn < 0.5 || kind > 1.5 ) return vec3( 1.0, 1.0, 0.0 );
     float t = smoothstep( 0.36, 0.6, w );

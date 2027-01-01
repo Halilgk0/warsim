@@ -18,6 +18,8 @@ import { snowU } from './snow';
 export const wetU = {
   /** x ıslaklık (0..1; oyun sahnesi dışında 0), y yağış (0..1), z zaman (sn; oyun durunca durur), w yağmur haritasına güven (0..1). */
   wetK: { value: new THREE.Vector4() },
+  /** Güneşin ıslak zemindeki parıltısının payı: alçak güneşte bulut gölgesi haritası söner, bulutun arkasındaki güneş parlamasın. */
+  wetSunK: { value: 1 },
   /** Kameraya en yakın uçaklar: dünya konumu ve hızı (m/sn): suyun yönü yerde aşağı, havada kuyruğa. */
   wetAc: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -1e6, 0, 0)) },
   ...rainMapU,
@@ -39,6 +41,7 @@ export const wetKey = (): string => (wetLevel() ? `~w${wetLevel()}` : '');
  */
 export const wetPars = (noise = '', lv = wetLevel()): string => /* glsl */ `
   uniform vec4 wetK;
+  uniform float wetSunK;
   ${lv >= 2 ? RAIN_MAP_PARS : ''}
   ${lv >= 3 ? 'uniform sampler2D rmShade;' : ''}
   float wtHash( vec2 p ) {
@@ -446,7 +449,7 @@ export const wetSun = (P: string, N: string, A: string): string => /* glsl */ `
       vec3 wL = normalize( ( vec4( directionalLights[ 0 ].direction, 0.0 ) * viewMatrix ).xyz );
       vec3 wNn = ${N};
       float wSh = mix( 40.0, 420.0, ${A}.y );
-      reflectedLight.directDiffuse += directionalLights[ 0 ].color * ( pow( max( dot( reflect( wV, wNn ), wL ), 0.0 ), wSh ) * wSh * 0.02
+      reflectedLight.directDiffuse += directionalLights[ 0 ].color * wetSunK * ( pow( max( dot( reflect( wV, wNn ), wL ), 0.0 ), wSh ) * wSh * 0.02
         * wtFres( - dot( wV, wNn ) ) * mix( ${A}.x, 1.0, ${A}.y ) );
     }
   #endif
