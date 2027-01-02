@@ -322,6 +322,8 @@ const PARS = /* glsl */ `
     } else if ( nat == 20 && kind < 1.5 ) {
       if ( kind > 0.5 ) { SK_FILL( d - 1.0, ${MK.WHITE} ) SK_FILL( d - 0.935, ${MK.HINO_RED} ) }
       else { SK_FILL( d - 0.85, ${MK.HINO_RED} ) }
+    } else if ( nat == 21 && kind < 1.5 ) {
+      SK_FILL( d - 1.0, ${MK.WHITE} ) SK_FILL( d - 0.9, ${MK.HINO_RED} )
     } else if ( nat == 6 ) {
       if ( kind > 1.5 ) {
         float box = max( abs( q.x ) - 0.75, abs( q.y ) - 1.0 );

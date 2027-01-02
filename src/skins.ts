@@ -132,6 +132,12 @@ const DEFS: Record<string, Omit<SkinDef, 'rarity'>> = {
       'A trials aircraft scheme: light blue all over, with an off-white spine and fin and dark grey on top of the nose and along the leading edges.'),
     bulbs: [], balls: [], tinsel: 0,
   },
+  'boya-blueimpulse': {
+    id: 'boya-blueimpulse', type: 'boya', paint: 'blueimpulse', name: L('Blue Impulse', 'Blue Impulse'), variant: L('Mavi, turkuaz ve beyaz', 'Blue, turquoise and white'),
+    desc: L('Japon hava gösteri ekibinin 1982–1995 boyası: üstü koyu mavi, altı turkuaz; aralarında beyaz şeritler, dikey kuyruğunda uçak numarası.',
+      'The 1982–1995 scheme of the Japanese air display team: dark blue above and turquoise below, with white bands between them and the aircraft number on the fin.'),
+    bulbs: [], balls: [], tinsel: 0,
+  },
   'isik-renkli': {
     id: 'isik-renkli', type: 'isik', name: L('Işık zinciri', 'String lights'), variant: L('Renkli', 'Multicolour'),
     desc: ISIK_DESC, bulbs: MULTI, balls: [], tinsel: 0,

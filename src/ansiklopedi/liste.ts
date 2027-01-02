@@ -140,6 +140,9 @@ export const ENCYCLOPEDIA_SECRET: Record<string, string> = {
   scimitar: 'supermarine-scimitar-f1',
   buccaneers2: 'blackburn-buccaneer-s2',
   lightningf6: 'english-electric-lightning-f6',
+  f104j: 'lockheed-f-104j-starfighter',
+  t2: 'mitsubishi-t-2',
+  f1: 'mitsubishi-f-1',
 };
 
 export const ENC_TR = '/ansiklopedi/';

@@ -44,7 +44,7 @@ def sure(ad):
 SAKLI, SAKLA = {}, None
 if os.environ.get('DOKU_SAKLA'):
     oz_ = hashlib.sha1(open(SRC, 'rb').read())
-    yol_ = os.path.join(os.path.dirname(os.path.abspath(__file__)), f"ozel_{ {'sabre': 'cl13', 'mig19pt': 'mig19', 'b29': 'tu4'}.get(KIND, KIND)}.py")
+    yol_ = os.path.join(os.path.dirname(os.path.abspath(__file__)), f"ozel_{ {'sabre': 'cl13', 'mig19pt': 'mig19', 'b29': 'tu4', 'f1': 't2', 'f104j': 'f104g'}.get(KIND, KIND)}.py")
     if os.path.exists(yol_):
         oz_.update(open(yol_, encoding='utf-8').read().split("if ADIM == 'dikis':")[0].encode())
         if 'metal_ortak' in open(yol_, encoding='utf-8').read():  # çıplak metal jetlerin ortak adımları
@@ -305,6 +305,9 @@ STYLES.update({
     'buccaneer': dict(scheme='metal', demarc=-2, spec=0.55, frame=99, spars=(), rib=99, ozel='buccaneer', chip=False, jet=True),
     'lightning': dict(scheme='metal', demarc=-2, spec=0.55, frame=99, spars=(), rib=99, ozel='lightning', chip=False, jet=True),
     'venom': dict(scheme='metal', demarc=-2, spec=0.55, frame=99, spars=(), rib=99, ozel='venom', chip=False, jet=True),
+    # T-2 ve F-1 (Japonya): aynı gövde, ortak reçete ozel_t2.py
+    't2': dict(scheme='metal', demarc=-2, spec=0.55, frame=99, spars=(), rib=99, ozel='t2', chip=False, jet=True),
+    'f1': dict(scheme='metal', demarc=-2, spec=0.55, frame=99, spars=(), rib=99, ozel='t2', chip=False, jet=True),
     'hunter': dict(scheme='metal', demarc=-2, spec=0.55, frame=99, spars=(), rib=99, ozel='hunter', chip=False, jet=True),
     #
     # G.91 R/3 (Batı Almanya): zeytin yeşili ve gri, altı açık gri
@@ -557,6 +560,13 @@ META_FIX['lightning'] = dict(
     WR=[[0.66, 0.1, 3.79, 5.66, 0.30], [1.0, 0.09, 3.237, 5.493, 0.29], [1.5, 0.07, 2.421, 5.313, 0.27], [2.0, 0.05, 1.58, 5.106, 0.25], [2.5, 0.03, 0.738, 4.81, 0.23], [3.0, 0.01, -0.09, 4.5, 0.2], [4.0, -0.03, -1.667, 2.93, 0.14], [4.8, -0.06, -2.805, 1.74, 0.09], [5.25, -0.08, -3.466, 0.976, 0.05]],
     TR=[[0.6, -0.45, -4.42, 1.963, 0.09], [0.9, -0.45, -4.965, 1.84, 0.085], [1.5, -0.45, -5.86, 1.295, 0.06], [2.1, -0.45, -6.755, 0.49, 0.03]],
     fins=[dict(x=0, ymin=0.8, ymax=3.8, zmax=-3.72, zmin=-7.51, hz=-6.75, t=0.16)])
+# T-2 ve F-1: models.ts T2_CORE, T2_BODY, T2_HUMP (kesitler ozel_t2.py'de)
+META_FIX['t2'] = META_FIX['f1'] = dict(
+    hull=[[9.1, 0.024, 0.046, -0.002, 0], [8.5, 0.192, 0.249, -0.132, 0], [7.9, 0.323, 0.44, -0.194, 0], [7.1, 0.422, 0.597, -0.236, 0], [6.3, 0.489, 0.693, -0.291, 0], [5.5, 0.515, 0.703, -0.31, 0], [4.7, 0.531, 0.866, -0.353, 0], [3.5, 0.572, 0.983, -0.408, 0], [2.84, 0.986, 1.377, -0.438, 0], [1.64, 0.991, 1.24, -0.543, 0], [0.04, 0.961, 1.097, -0.618, 0],
+          [-1.56, 0.945, 0.973, -0.702, 0], [-3.16, 0.946, 0.874, -0.791, 0], [-4.36, 0.96, 0.748, -0.82, 0], [-5.06, 0.869, 0.671, -0.757, 0], [-5.21, 0.493, 0.655, -0.044, 0], [-6.46, 0.356, 0.548, -0.021, 0], [-7.26, 0.255, 0.515, 0.017, 0], [-7.86, 0.072, 0.455, 0.273, 0]],
+    WR=[[0.95, 0.66, 1.5, 4.12, 0.1], [1.34, 0.6, 0.547, 3.208, 0.18], [1.9, 0.49, 0.002, 2.704, 0.14], [2.5, 0.385, -0.412, 2.338, 0.13], [2.97, 0.3, -0.72, 2.07, 0.12], [3.4, 0.21, -1.005, 1.827, 0.1], [3.75, 0.14, -1.28, 1.578, 0.08], [3.92, 0.105, -1.561, 1.2, 0.05]],
+    TR=[[0.25, 0.377, -5.382, 2.218, 0.14], [0.9, 0.188, -5.974, 1.728, 0.11], [1.5, 0.014, -6.521, 1.275, 0.08], [2.15, -0.175, -7.114, 0.786, 0.045]],
+    fins=[dict(x=0, ymin=0.6, ymax=2.66, zmax=-3.18, zmin=-7.38, hz=-6.654, t=0.13)])
 # Hunter F.6: models.ts HF_HULL, HF_LE, HF_TE
 META_FIX['hunter'] = dict(
     hull=[[6.29, 0.216, 0.217, -0.214, 0], [6.1, 0.303, 0.308, -0.303, 0], [5.8, 0.386, 0.41, -0.376, 0], [5.57, 0.423, 0.475, -0.407, 0], [5.1, 0.503, 0.589, -0.495, 0], [4.5, 0.565, 0.604, -0.553, 0], [3.93, 0.6, 0.6, -0.6, 0], [2.94, 0.63, 0.605, -0.645, 0], [1.0, 0.675, 0.66, -0.68, 0],

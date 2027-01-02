@@ -24,6 +24,7 @@ import { G91R3 } from './makale/almanya-g91';
 import { MIG19_DDR } from './makale/almanya-mig19';
 import { MIG17F, MIG19PT, MIG21F13, SU7B, TU4, YAK23, YAK28B } from './makale/sovyet-jet';
 import { BUCCANEER, HUNTER, JAVELIN, LIGHTNING, SCIMITAR, VENOM } from './makale/ingiliz-jet';
+import { F104J, F1, T2 } from './makale/japon-jet';
 
 export type { Article, Tx } from './tur';
 
@@ -34,3 +35,4 @@ export const ARTICLES: Article[] = [...A1937_1939, ...A1940_1941, ...A1942_1943,
 ARTICLES.push(B66B);
 ARTICLES.push(IL28_DDR, F84F_DE, CL13, F104G, G91R3, MIG19_DDR, YAK23, MIG17F, MIG19PT, MIG21F13, SU7B, YAK28B, TU4);
 ARTICLES.push(VENOM, HUNTER, JAVELIN, SCIMITAR, BUCCANEER, LIGHTNING);
+ARTICLES.push(F104J, T2, F1);

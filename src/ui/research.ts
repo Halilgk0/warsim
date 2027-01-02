@@ -31,7 +31,7 @@ export const STAGES: { id: ResearchStage; name: string; years: string }[] = [
   { id: 1, name: L('Pervaneliler', 'Piston aircraft'), years: '1936–1945' },
   { id: 2, name: L('İlk nesil jetler', 'First-generation jets'), years: '1944–1955' },
   // 2027-01-01'e dek "Ses üstü jetler"di; Hunter, Skyhawk, Buccaneer gibi ses altı uçaklar da bu aşamada
-  { id: 3, name: L('İkinci nesil jetler', 'Second-generation jets'), years: '1955–1972' },
+  { id: 3, name: L('İkinci nesil jetler', 'Second-generation jets'), years: '1955–1978' },
 ];
 
 /** Düğümün aşaması (panonun ülkesinde; ülkesiz panoda ortak ağacınki). */

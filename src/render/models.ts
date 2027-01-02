@@ -1781,7 +1781,7 @@ const SKIN_KINDS = new Set([
   // Almanya, 1961 (2026-12-29)
   'f104g', 'g91', 'mig19',
   // Japonya, 1963–1977 (2027-01-02)
-  'f104j',
+  'f104j', 't2', 'f1',
   // Sovyetler Birliği, 1950'ler (2026-12-30)
   'mig19pt', 'mig17', 'mig21', 'su7b', 'yak23', 'yak28', 'tu4', 'hunter', 'venom', 'javelin', 'scimitar', 'buccaneer', 'lightning',
 ]);
@@ -38327,10 +38327,12 @@ function t2Wings(H: T2Hull): Geo[] {
   put(ornPiece(I.F, { ps: D ? [0, 0.35, 0.69, 0.82, 0.95, 1] : [0, 0.7, 1], a: flat(X0), b: flat(XF), us: whole(I), ribs: [false, true], inset: 0 }));
   put(ornPiece(I.F, { ps: D ? [0, 0.09, 0.2, 0.3, 0.45, 0.6, 0.75, 0.88, 1] : [0, 0.2, 1], a: flat(XF), b: flat(XD), us: (x) => fr.map((q) => q * hu(I)(x)), back: 'cove', ribs: [false, true], inset: 0 }));
   put(ornPiece(O.F, { ps: st(2), a: flat(XD), b: flat(XE), us: (x) => fr.map((q) => q * hu(O)(x)), back: 'cove', ribs: [true, false], inset: 0 }));
-  put(ornPiece(O.F, { ps: st(4), a: flat(XE), b: flat(XT), us: whole(O), ribs: [true, false], inset: 0 }));
+  // 0,937: uçtaki arka köşe keskin kalsın
+  const tip = (x: number) => (D ? [...whole(O)(x).slice(0, -1), 0.937, 1] : whole(O)(x));
+  put(ornPiece(O.F, { ps: st(4), a: flat(XE), b: flat(XT), us: tip, ribs: [true, false], inset: 0 }));
   const y = (x: number, t: number) => O.F.mid(x, t)[1];
   const E: V3[] = ([[XT, O.F.mid(XT, 0)[2], 0], [3.885, -1.47, 0.03], [3.92, -1.56, 0.09], [3.938, -1.72, 0.2], [3.944, -2.0, 0.4], [3.945, -2.35, 0.64], [3.945, -2.7, 0.88], [3.94, -2.865, 0.99], [XT, O.F.mid(XT, 1)[2], 1]] as [number, number, number][]).map(([x, z, t]): V3 => [x, y(x, t), z]);
-  put(sovCap(O.F, XT, E, whole(O)(XT)));
+  put(sovCap(O.F, XT, E, tip(XT)));
   // Flap: açıklığın dörtte üçü
   const TS = ornSteps(D ? 5 : 1).map((t) => 1 - (1 - t) ** 1.15);
   const aft = (x: number) => TS.map((t) => hu(I)(x) + 0.008 / I.c(x) + (0.998 - hu(I)(x) - 0.008 / I.c(x)) * t);
@@ -38390,17 +38392,20 @@ function t2Tail(F1: boolean): Geo[] {
   const ur = (y: number) => (hunAt(T2_FLE, y) + 6.65) / (hunAt(T2_FLE, y) - hunAt(T2_FTE, y));
   const [Y0, Y1, Y2] = [0.54, 2.035, 2.56];
   const whole = (y: number) => [...fr.map((q) => q * ur(y)), ur(y) + (1 - ur(y)) * 0.5, 1];
+  const tipF = (y: number) => (DETAIL > 0 ? [...whole(y).slice(0, -1), 0.936, 1] : whole(y));
   out.push(...col(ornPiece(T2_FIN, { ...span([0.44, Y0]), us: whole, ribs: [false, true], inset: 0 })));
   out.push(...col(ornPiece(T2_FIN, { ...span(N([Y0, 0.72, 0.84, 0.87, 0.905, 0.96, 1.01, 1.067, 1.13, 1.203, 1.35, 1.55, 1.8, Y1], [Y0, 0.86, 1.067, Y1])), us: (y) => fr.map((q) => q * ur(y)), back: 'cove' })));
-  out.push(...col(ornPiece(T2_FIN, { ...span(N([Y1, 2.2, 2.38, Y2], [Y1, Y2])), us: whole, ribs: [true, false], inset: 0 })));
+  out.push(...col(ornPiece(T2_FIN, { ...span(N([Y1, 2.2, 2.38, Y2], [Y1, Y2])), us: tipF, ribs: [true, false], inset: 0 })));
   const top: V3[] = ([[hunAt(T2_FLE, Y2), Y2], [-6.3, 2.618], [-6.4, 2.652], [-6.6, 2.664], [-6.9, 2.655], [-7.15, 2.643], [-7.28, 2.632], [hunAt(T2_FTE, Y2), Y2]] as [number, number][]).map(([z, y]) => [0, y, z]);
-  out.push(...col(sovCap(T2_FIN, Y2, top, whole(Y2))));
+  out.push(...col(sovCap(T2_FIN, Y2, top, tipF(Y2))));
   const TS = N([0, 0.2, 0.45, 0.72, 1], [0, 1]);
   const u1 = (y: number) => ur(y) + 0.008 / (hunAt(T2_FLE, y) - hunAt(T2_FTE, y));
   const rud = col(ornPiece(T2_FIN, { ...span(N([Y0 + 0.008, 0.6, 0.66, 0.713, 0.95, 1.3, 1.65, Y1 - 0.007], [Y0 + 0.008, 0.713, Y1 - 0.007])), us: (y) => TS.map((t) => u1(y) + (0.998 - u1(y)) * t), nose: true, ribs: [true, true] }), 0x7d8082);
   const [m, n] = [ornV(T2_FIN.mid(0.6, u1(0.6))), ornV(T2_FIN.mid(1.98, u1(1.98)))];
   const ax = n.clone().sub(m).normalize();
   out.push(...joint('rudder', [m.x, m.y, m.z], rud, true, [ax.x, ax.y, ax.z]));
+  // Dümenin altında gövdeye bağlı küçük üçgen
+  out.push(hunTint(sovWeb([v(0, 0.535, -7.045), v(0, 0.703, -7.376), v(0, 0.49, -7.376), v(0, 0.49, -7.045)], v(1, 0, 0), 0.009), 0x5c5f60, 0.2));
   finSink.push({ x: 0, yTop: 2.66, yRoot: 0.85, zTop: -6.9, zMid: -5.9, chordMid: 2.5 });
   // Dümenin üstünde arkaya uzanan mermi biçimli kaporta, ucunda beyaz lamba
   out.push(sovDrop([[-6.5, 0, 2.115, 0.012], [-6.62, 0, 2.115, 0.055], [-6.8, 0, 2.115, 0.08], [-7.1, 0, 2.115, 0.087], [-7.36, 0, 2.115, 0.08], [-7.47, 0, 2.113, 0.055], [-7.495, 0, 2.112, 0.03]], 16));
@@ -38499,11 +38504,11 @@ function t2Model(F1 = false): ModelDef {
     solids: [...t2Body(H, B, F1), ...t2Canopy(H, F1), ...t2Wings(H), ...t2Tail(F1), ...t2Small(H)],
     props: [],
     markZ: 3.91,
-    markR: F1 ? 0.3 : 0.365,
+    markR: F1 ? 0.29 : 0.39,
     markY: 0.438,
     finMarkY: 9,
-    wingMark: [2.67, 0.39],
-    wingMarkZ: -1.46,
+    wingMark: F1 ? [2.66, 0.3] : [2.69, 0.395],
+    wingMarkZ: F1 ? -1.47 : -1.43,
     ownPitot: true,
     ownMast: true,
     flushGuns: true,

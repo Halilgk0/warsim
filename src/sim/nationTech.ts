@@ -1173,11 +1173,11 @@ export const NATION_HIDE: Record<NationId, readonly string[]> = {
   // 30 mm'lik top kendi düğümünde (uk_aden), eksenel motor uk_avon'da
   uk: ['m_turbo', 'j_axial', 'a_diveflap', 'w_30mm', 'j_37mm', 'j_tiptank'],
   us: ['w_30mm', 'j_37mm'],
-  // Luftwaffe pilotlarında G elbisesi yoktu
-  de: ['m_turbo', 'rockets', 'n_rocketsight', 'j_37mm', 'j_tiptank', 'p_gsuit'],
+  // Luftwaffe pilotlarında G elbisesi yoktu. Kanat ucu tankı (j_tiptank) Almanya ve Japonya'da F-104'ün tankını açar: gizlenmez
+  de: ['m_turbo', 'rockets', 'n_rocketsight', 'j_37mm', 'p_gsuit'],
   // Sovyet pilotlarında savaşta ve Kore'de G elbisesi yoktu (ortak açıklama da böyle der)
   su: ['m_turbo', 'w_30mm', 'j_37mm', 'j_tiptank', 'p_gsuit'],
-  jp: ['m_turbo', 'rockets', 'n_rocketsight', 'w_30mm', 'j_37mm', 'j_tiptank'],
+  jp: ['m_turbo', 'rockets', 'n_rocketsight', 'w_30mm', 'j_37mm'],
 };
 
 /** Ülkede uçağın motor önkoşulu kendi motorunun düğümüne geçer: uçak kimliği → { ortak önkoşul: ülke düğümü }. */

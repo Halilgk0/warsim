@@ -65,7 +65,7 @@ export const ERA_NAMES: Record<Era, string> = {
   1: L('Erken pervaneli dönem · 1936–1941', 'Early piston era · 1936–1941'),
   2: L('Gelişmiş pervaneli dönem · 1941–1945', 'Late piston era · 1941–1945'),
   3: L('İlk jetler · 1944–1955', 'First jets · 1944–1955'),
-  4: L('İkinci nesil jetler ve füzeler · 1955–1972', 'Second-generation jets and missiles · 1955–1972'),
+  4: L('İkinci nesil jetler ve füzeler · 1955–1978', 'Second-generation jets and missiles · 1955–1978'),
 };
 
 export const CAT_NAMES: Record<ModCategory, string> = {

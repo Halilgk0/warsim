@@ -18,6 +18,7 @@ export const LOOK_RARITY: Readonly<Record<string, Rarity>> = {
   'boya-ormansisi': 'siradisi',
   'boya-karaoklar': 'siradisi',
   'boya-deneysel': 'siradisi',
+  'boya-blueimpulse': 'siradisi',
   'isik-renkli': 'nadir',
   'isik-sicak': 'nadir',
   'isik-kirmizi': 'nadir',
@@ -163,6 +164,7 @@ export const LOOK_TABLE: Readonly<Record<string, readonly [string, ...string[]]>
   venomfb4: ['uk', 'kurdele-kirmizi', 'isik-sicak'],
   javelin9: ['uk', 'kiragi', 'isik-kirmizi'],
   scimitar: ['uk', 'boya-deneysel'],
+  t2: ['jp', 'boya-blueimpulse'],
 };
 
 /**
@@ -178,6 +180,7 @@ export const LOOK_FROM: Readonly<Record<string, string>> = {
   yak23: '2027-01-06', mig17: '2027-01-06', mig19pt: '2027-01-06', mig21: '2027-01-06', su7b: '2027-01-06',
   yak28b: '2027-01-08', tu4: '2027-01-08',
   hunterf6: '2027-01-12', venomfb4: '2027-01-12', javelin9: '2027-01-12', scimitar: '2027-01-12',
+  t2: '2027-01-14',
 };
 
 /** Bütün görünümlerin sayısı. */

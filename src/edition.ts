@@ -61,6 +61,11 @@ export const EARLY_FEATURES: { id: string; tr: string; en: string }[] = [
     en: 'Six new jets for the United Kingdom: Venom FB.4, Hunter F.6, Javelin FAW.9, Scimitar F.1, Lightning F.6 and Buccaneer S.2. With them come new heat-seeking missiles: the Firestreak, the Red Top and the experimental SRAAM. The Hunter’s black display paint and the Scimitar’s experimental paint arrive in the daily shop as uncommon looks. Japan is next.',
   },
   {
+    id: 'nesil2-japonya',
+    tr: 'Japonya’nın ilk üç ses üstü jeti: yalnız önleme yapan F-104J Starfighter, iki koltuklu hafif avcı T-2 ve bomba ile roket taşıyan taarruz jeti F-1. Üçü de art yakıcılı; burunlarında altı namlulu top, araştırılınca Sidewinder taşırlar. T-2’nin Blue Impulse boyası günlük mağazaya sıradışı görünüm olarak gelir.',
+    en: 'Japan’s first three supersonic jets: the F-104J Starfighter, a pure interceptor, the two-seat T-2 light fighter and the F-1 attack jet with bombs and rockets. All three have afterburners and a six-barrelled gun in the nose, and carry Sidewinders once researched. The T-2’s Blue Impulse paint arrives in the daily shop as an uncommon look.',
+  },
+  {
     id: 'sergi-hangari',
     tr: 'Özelleştirme yenilendi: uçaklar artık kapalı bir sergi hangarında, tekerlekleri üstünde duruyor. Sürükleyip çevrelerinde dolaş, gündüz ve gece ışığında bak. Üç yeni sıradışı boya: F-84F’e köpekbalığı ağızlı Kızıl diş, CL-13 Sabre’a sarı-siyah Yaban arısı ve yeşil-gri Orman sisi.',
     en: 'Customise has a new home: aircraft now stand on their wheels in a closed showroom hangar. Drag to walk around them and see them by day or by night. Three new uncommon paints: Red fang, with a shark mouth, for the F-84F, and the yellow-and-black Wasp and green-and-grey Forest mist for the CL-13 Sabre.',
