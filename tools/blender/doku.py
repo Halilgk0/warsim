@@ -288,6 +288,8 @@ STYLES.update({
     #
     # F-104G (Batı Almanya)
     'f104g': dict(scheme='metal', demarc=-2, spec=0.55, frame=99, spars=(), rib=99, ozel='f104g', chip=False, jet=True),
+    # F-104J: aynı gövde ve aynı reçete; işaret, yazı ve uyarılar Japonya'nınki (ozel_f104g.py JPN)
+    'f104j': dict(scheme='metal', demarc=-2, spec=0.55, frame=99, spars=(), rib=99, ozel='f104g', chip=False, jet=True),
     #
     # MiG-19S (Doğu Almanya): çıplak metal
     'mig19': dict(scheme='metal', demarc=-2, spec=0.55, frame=99, spars=(), rib=99, ozel='mig19', chip=False, jet=True),
@@ -479,6 +481,7 @@ META_FIX['f104'] = dict(
 META_FIX['f104g'] = dict(
     hull=[r_ for r_ in META_FIX['f104']['hull'] if r_[0] > -6.1] + [[-6.21, 0.56, 0.948, -0.109, 0.4], [-6.3, 0.413, 0.95, 0.4, 0.43], [-6.6, 0.178, 0.973, 0.8, 0.43], [-7.0, 0.044, 1.027, 0.95, 0.43], [-7.3, 0.004, 1.076, 1.0, 0.43]],
     fins=[dict(x=0, ymin=0.9, ymax=2.67, zmax=-3.1, zmin=-7.3, hz=-6.65, t=0.13)])
+META_FIX['f104j'] = META_FIX['f104g']
 META_FIX['f84fde'] = META_FIX['f84f']  # aynı geometri
 # G.91 R/3: gövde kesitleri ve kanat işlevlerden (models.ts GinHull, ginWings; geo_al okuyamaz). Bölgeleri ozel_g91.py ayırır
 META_FIX['g91'] = dict(

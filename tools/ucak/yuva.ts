@@ -229,7 +229,7 @@ const TWIST: Record<string, Record<string, number>> = {
 const EXPOSED: Record<string, number> = { b17: 0.42, il2: 0.26, il2m3: 0.26, blenheim: 0.2, halifax: 0.24, pe8: 0.35, hs129: 0.16, ki21: 0.22 };
 
 /** Koyu yuvası kapaklarıyla aynı eklemde kurulan, kapağı yüzeye oturan uçaklar. */
-const OPEN = new Set(['f104', 'f104g', 'f8u', 'he162', 'f9f']);
+const OPEN = new Set(['f104', 'f104g', 'f104j', 'f8u', 'he162', 'f9f']);
 
 /** Elle verilen satırlar (hesap bulamayınca): model → parça → satır. */
 const FIXED: Record<string, Record<string, number[]>> = {
@@ -242,6 +242,7 @@ const FIXED: Record<string, Record<string, number[]>> = {
   // Yandaki büyük kapak kurucunun açtığı açıyla kapanır
   f104: { kapak: [51.2, 0, -0.016, 0.026, -0.001, 1, 1, 1, 0.3] },
   f104g: { kapak: [24.8, 0, -0.011, 0.015, 0.001, 1, 1, 1, -0.2] },
+  f104j: { kapak: [24.8, 0, -0.011, 0.015, 0.001, 1, 1, 1, -0.2] },
   f8u: { kapak: [40.4, 0, -0.003, 0.028, 0, 1, 1, 1, -1.9] },
   // İniş farları takımla döner, camı deliğin ağzında kalır
   su7b: { kapakF: [90, 0, 0, 0, 0, 1, 1, 1, 0] },

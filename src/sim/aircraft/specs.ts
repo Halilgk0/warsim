@@ -1035,6 +1035,22 @@ const DEFS: AircraftDef[] = [
     // Belgede 1.452 km/sa 10.000 m'de; oyundaki uçağın en hızlı olduğu irtifa tropopoz (11 km), azami hız orada tutturulur
     buildTime: 310, cruiseAlt: 10500, cd0: 0.0148, vmaxKmh: 1452, vmaxAlt: 11000,
   },
+  // ============================================================ Japonya'nın ses üstü jetleri (2027-01-02, kullanıcının listesi)
+  {
+    // F-104J (en wikipedia, F-104 sürümleri listesi; ja wikipedia, F-104): F-104G'nin önleme için ayrılmış sürümü; taarruz donanımı ve bombalama
+    // bilgisayarı çıkarıldı, bomba taşıyamaz. 3'ü hazır, 29'u parçalardan, 178'i Mitsubishi'de lisansla 210 uçak; JASDF alayları 1963–66'da kuruldu,
+    // 1986'da emekli. Motoru IHI'nın lisansla yaptığı J79-IHI-11A (G'ninkiyle aynı itki), radarı NASARR F15J-31; 20 mm JM61 (725 mermi), dört Sidewinder.
+    // J'nin kendi ölçüm tablosu kaynaklarda yok: hız, tavan ve ölçüler F-104G'den; boş ağırlık (13.900 lb) bir maket kataloğundan, yaklaşık.
+    // Flare ve chaff atıcısı kaynaklarda yok: eklenmedi
+    id: 'f104j', name: 'Lockheed F-104J Starfighter “Eikō”', abbr: 'F-104J', origin: 'Japonya', year: 1963,
+    generation: 'J2', role: 'fighter', model: 'f104j', family: 'us',
+    description: 'Starfighter’ın Japonya için yalnız önlemeye ayrılan sürümü; çoğu Mitsubishi’de lisansla yapıldı, adı “Eikō” (şan). Art yakıcıyla 7 ton iten motoruyla çok hızlı tırmanır ve Mach 2’ye çıkar; altı namlulu 20 mm topu ve dört Sidewinder’ı vardır. Bomba taşımaz. Küçük kanadı yüzünden geniş döner, hızlı iner.',
+    hp: 195, armor: 0.1, crew: 1, engine: jet('IHI J79-IHI-11A', 44.5, { abKn: 69.4, spool: 4.5, tsfc: 0.086, inletLoss: 0.09 }),
+    massEmpty: 6300, fuelKg: 2645, wingArea: 18.22, span: 6.68, clMax: 0.8, oswald: 0.75, mcrit: 0.92, mdd: 0.95, machTuck: 0.05, vneKmh: 1390, nMax: 7.3,
+    roll: [230, 620, 1100], tactic: 'energy', tailDragger: false, rearView: 0.35, gOnset: 8, airBrake: 0.034, radar: 'nasarrj', flapCl: 1.75, takeoffCl: 1.53,
+    guns: [gun('m61', 1, 725, 'nose')], loadouts: [STD],
+    buildTime: 330, cruiseAlt: 11000, cd0: 0.0172, vmaxKmh: 2125, vmaxAlt: 10700,
+  },
   // ============================================================ Sovyetler Birliği'nin 1950'ler jetleri (2026-12-30, kullanıcının listesi)
   {
     // Yak-23 (en wikipedia; airwar.ru): boş 1.980, normal 3.384 kg; iç yakıt 910 L; 8,73 m açıklık, 8,13 m boy, 13,5 m² alan. RD-500 (Derwent
@@ -2908,7 +2924,7 @@ const SPIN_PRONE: Record<string, number> = {
   bf109g: 0.9, p47d: 0.8, f86f: 0.8, f86f40: 0.7, meteor3: 0.8, meteor8: 0.8, attacker: 0.8, vampire: 0.8, f80c: 0.9,
   // F-100: "adverse yaw" ve Sabre dansı (alçak hızda affetmez); Panther ve Skyhawk uysal
   // F-104: T kuyruk yüksek hücum açısında kanadın izine girer, burnu kaldırıp savrulur
-  f104a: 1.7, f104g: 1.7,
+  f104a: 1.7, f104g: 1.7, f104j: 1.7,
   f9f2: 0.7, f84f: 1.1, a4b: 0.8, f100d: 1.6, f8u2: 1.3,
   cl13: 0.7, f84fde: 1.1, g91r3: 0.8, mig19ddr: 1.4,
   // MiG-17 MiG-15'ten uysal; delta kanatlı MiG-21 dik hücum açısında geç, ama birden bırakır; Su-7 alçak hızda affetmez
@@ -2930,6 +2946,7 @@ const LENGTHS: Record<string, number> = {
   f9f2: 11.41, f84f: 13.23, a4b: 12.01, f100d: 15.24, f8u2: 16.84,
   f104a: 16.69,
   il28ddr: 17.65, f84fde: 13.23, cl13: 11.44, f104g: 16.66, g91r3: 10.3, mig19ddr: 12.54,
+  f104j: 16.66,
   yak23: 8.13, mig17: 11.26, mig19pt: 13.02, su7b: 16.8,
   hunterf6: 13.98, venomfb4: 9.7, javelin9: 17.3, scimitar: 16.84, buccaneers2: 19.33, lightningf6: 16.84,
 };
@@ -2956,7 +2973,7 @@ export const CEILINGS: Record<string, [ceiling: number, lapse: number]> = {
   cl13: [16490, 0.95],
   b66b: [12010, 0.95],
   // Art yakıcılı: üs deniz seviyesi hızına ve tırmanışa göre seçildi (11 km'nin üstünde itki yoğunlukla orantılı, tavanı üs belirlemiyor)
-  f104a: [18170, 0.65], f104g: [15240, 0.65],
+  f104a: [18170, 0.65], f104g: [15240, 0.65], f104j: [15240, 0.65],
   f100d: [15240, 0.85], f8u2: [17680, 0.6], mig19ddr: [17500, 0.75],
   yak23: [14800, 1.03], mig17: [16600, 0.87], mig19pt: [17250, 0.75], mig21: [19000, 0.55], su7b: [17600, 0.55],
   hunterf6: [15240, 0.92], venomfb4: [13716, 1.06], javelin9: [16093, 1.06], scimitar: [14021, 0.98], buccaneers2: [12192, 1.01],

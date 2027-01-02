@@ -339,8 +339,8 @@ export const STORES: Record<string, StoreDef> = Object.fromEntries([
   // Hunter'ın ve Buccaneer'in 18 borulu Matra 155'i (boş ~58 kg)
   { id: 'matra155', name: 'Matra 155 roket gondolu (18 × SNEB)', short: 'Matra 155', kind: 'rocket', rounds: 18, mass: 180, drag: 0.022, carriers: ['hunterf6', 'buccaneers2'], mounts: ['wing'], rocket: ROCKETS.sneb },
   // Havadan havaya füzeler
-  { ...missile(MISSILES.aim9b, ['f104a', 'f100d', 'f8u2', 'a4b', 'cl13', 'f104g', 'scimitar', 'buccaneers2'], 'j2_ir'), families: ['us', 'uk'] },
-  missile(MISSILES.aim9e, ['f100d'], 'us_aim9e'),
+  { ...missile(MISSILES.aim9b, ['f104a', 'f100d', 'f8u2', 'a4b', 'cl13', 'f104g', 'scimitar', 'buccaneers2', 'f104j'], 'j2_ir'), families: ['us', 'uk'] },
+  missile(MISSILES.aim9e, ['f100d', 'f104j'], 'us_aim9e'),
   missile(MISSILES.aim9j, ['f100d'], 'us_aim9j'),
   missile(MISSILES.aim9d, ['f8u2'], 'us_aim9d'),
   missile(MISSILES.aim9c, ['f8u2'], 'us_aim9c'),
@@ -356,8 +356,8 @@ export const STORES: Record<string, StoreDef> = Object.fromEntries([
   // F-100, F-84F ve A-4'ün 275–300 galonluk kanat altı tankları
   tank('tank890', 'Büyük jet tankı (1.100 L)', 870, 90, 0.055, ['drop_tanks', 'f_bigtank'], ['center', 'wing']),
   // F-104'ün 170 galonluk kanat ucu ve 195 galonluk kanat altı tankları
-  { ...tank('tip500', 'Kanat ucu tankı (645 L)', 500, 60, 0.03, ['j_tiptank'], ['tip']), carriers: ['f104a', 'f104g'] },
-  { ...tank('tank575', 'Kanat altı jet tankı (740 L)', 575, 65, 0.05, ['drop_tanks', 'f_bigtank'], ['wing']), carriers: ['f104a', 'f104g'] },
+  { ...tank('tip500', 'Kanat ucu tankı (645 L)', 500, 60, 0.03, ['j_tiptank'], ['tip']), carriers: ['f104a', 'f104g', 'f104j'] },
+  { ...tank('tank575', 'Kanat altı jet tankı (740 L)', 575, 65, 0.05, ['drop_tanks', 'f_bigtank'], ['wing']), carriers: ['f104a', 'f104g', 'f104j'] },
   // MiG-19'un kanat altı tankı
   { ...tank('tank590', 'Kanat altı tankı (760 L)', 590, 65, 0.05, ['drop_tanks', 'f_bigtank'], ['wing']), carriers: ['mig19ddr', 'mig19pt'] },
   // MiG-21'in PTB-490'ı, Su-7'nin gövde altında yan yana duran iki tankı, Yak-23'ün kanat ucu tankları
@@ -730,6 +730,22 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
       { id: 'tank4', name: 'Kanat ucu tankları + iki dış tank', place: [P('t', 'tip500'), P('w', 'tank575')] },
       { id: 'fb', name: '3 × 1000 lb', place: [P('w', 'lb1000'), P('c', 'lb1000')] },
       { id: 'fbt', name: '3 × 500 lb + uç tankları', place: [P('w', 'lb500'), P('c', 'lb500'), P('t', 'tip500')] },
+    ],
+  },
+  // F-104J: G'nin askıları; yalnız füze ve tank (bomba donanımı yok)
+  f104j: {
+    maxLoad: 2000,
+    hardpoints: [
+      hp('t', 'Kanat ucu', 'tip', 2, 1, 570, ['missile', 'tank'], { at: 1, spots: [[-3.5, -0.33, -1.1], [3.5, -0.33, -1.1]] }),
+      W(660, ['tank'], 1, { at: 0.6 }),
+      C(200, ['missile'], 2, { spots: [[-0.37, -0.93, 2.15], [0.37, -0.93, 2.15]] }),
+    ],
+    presets: [
+      { id: 'aim9', name: '4 × AIM-9B', place: [P('t', 'aim9b'), P('c', 'aim9b', 2)] },
+      { id: 'aim9t', name: '4 × AIM-9B + iki dış tank', place: [P('t', 'aim9b'), P('c', 'aim9b', 2), P('w', 'tank575')] },
+      { id: 'aim9e', name: '4 × AIM-9E', place: [P('t', 'aim9e'), P('c', 'aim9e', 2)] },
+      { id: 'tank', name: 'Kanat ucu tankları', place: [P('t', 'tip500')] },
+      { id: 'tank4', name: 'Kanat ucu tankları + iki dış tank', place: [P('t', 'tip500'), P('w', 'tank575')] },
     ],
   },
   // F-100D: iç askılarda ikişer Sidewinder (Type IX çift ray; B, E ve J), ortada tank ya da bomba, dışta bomba (7.040 lb). Rayların yeri
@@ -1594,7 +1610,7 @@ export interface LoadCheck {
 }
 
 /** Aynı mühimmatın düğümü ülkenin ağacında başkaysa (Almanya'nın lisansla yaptığı AIM-9B): menşe → { ortak düğüm: ülkenin düğümü }. */
-const ORIGIN_REQ: Record<string, Record<string, string>> = { Almanya: { j2_ir: 'de_aim9b' }, 'Birleşik Krallık': { j2_ir: 'uk_aim9b' } };
+const ORIGIN_REQ: Record<string, Record<string, string>> = { Almanya: { j2_ir: 'de_aim9b' }, 'Birleşik Krallık': { j2_ir: 'uk_aim9b' }, Japonya: { j2_ir: 'jp_aim9b', us_aim9e: 'jp_aim9e' } };
 /** Mühimmatın bu uçakta istediği araştırma düğümleri. */
 export function storeReqs(spec: AircraftSpec, s: StoreDef): string[] {
   const own = ORIGIN_REQ[spec.origin];

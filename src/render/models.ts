@@ -1780,6 +1780,8 @@ const SKIN_KINDS = new Set([
   'f84fde',
   // Almanya, 1961 (2026-12-29)
   'f104g', 'g91', 'mig19',
+  // Japonya, 1963–1977 (2027-01-02)
+  'f104j',
   // Sovyetler Birliği, 1950'ler (2026-12-30)
   'mig19pt', 'mig17', 'mig21', 'su7b', 'yak23', 'yak28', 'tu4', 'hunter', 'venom', 'javelin', 'scimitar', 'buccaneer', 'lightning',
 ]);
@@ -2034,6 +2036,7 @@ RICH_KINDS.add('f104');
 RICH_KINDS.add('cl13');
 RICH_KINDS.add('sabre');
 RICH_KINDS.add('f104g');
+RICH_KINDS.add('f104j');
 RICH_KINDS.add('g91');
 RICH_KINDS.add('mig19');
 RICH_KINDS.add('mig19pt');
@@ -2152,6 +2155,7 @@ FINE_SKIN.il28 = [0.2045, 7.085, 0.8];
 
 FINE_SKIN.f104 = [0.236, 6.7, 0.8];
 FINE_SKIN.f104g = FINE_SKIN.f104;
+FINE_SKIN.f104j = FINE_SKIN.f104;
 FINE_SKIN.cl13 = [0.24, 2.8, 0.8];
 FINE_SKIN.sabre = FINE_SKIN.cl13;
 FINE_SKIN.g91 = [0.21, 3.35, 0.6];
@@ -4538,6 +4542,7 @@ const GUN_PORTS: Record<string, [number, number, number, number?, number?][]> = 
   a4: [[0.558, -0.787, 2.54]],
   f104: [[0.49, -0.315, 6.02, 0.12, 1]],
   f104g: [[0.535, -0.285, 5.95, 0.12, 1]],
+  f104j: [[0.535, -0.285, 5.95, 0.12, 1]],
   g91: [[0.522, -0.163, 3.9, 0.06]],
   // MiG-19S: kanat köklerinde birer, burnun sağ altında bir NR-30
   mig19: [[0.87, -0.06, 4.5], [-0.32, -0.515, 5.75, 0, 1]],
@@ -15925,8 +15930,11 @@ function defineModel(key: string): ModelDef {
     // Batı Almanya'nın F-104G'si (2026-12-29): aynı gövde; ölçüleri kullanıcının beş görselinden (kameralar çözülerek) okunan farklarla:
     // finin bütün boyunda geniş dümen, altında uzun kaporta, arka gövdede iki ısı fişeği kutusu, uzun top oluğu, çok kollu jant, antenler
     case 'f104':
-    case 'f104g': {
-      const G = key === 'f104g';
+    case 'f104g':
+    case 'f104j': {
+      // F-104J (Mitsubishi'nin lisansla yaptığı önleyici): G'nin gövdesi; yalnız arka gövdedeki flare ve chaff kutuları yok
+      const J = key === 'f104j';
+      const G = J || key === 'f104g';
       // Ölçüler F-104C ve F-104A çizimlerinden (parçalar StaHull tablolarında), ayrıntılar fotoğraflardan. Sivri radomda çizgili pitot kolu,
       // önünde düz camlı V ön cam, gövdenin iki yanında yarım şok konili hava girişi, 10° sarkık jilet gibi ince kanat (hücum ve firar
       // kenarı flaplı), fin tepesinde tek parça hareketli yatay kuyruk, karında yüzgeç. Kuyruk açık halkayla biter: J79'un lüle yaprakları
@@ -16445,14 +16453,15 @@ function defineModel(key: string): ModelDef {
           ...both(wing), ...both(slab), ...both(brake),
           ...finParts,
           ...small,
-          ...(G ? both((s) => staDispenser(F, s)) : []),
+          ...(G && !J ? both((s) => staDispenser(F, s)) : []),
         ],
         props: [],
         // G: haç hava girişinin önünde, kanatta kanatçığın önünde; iki kanatta da
-        markZ: G ? 4.3 : 1.54,
-        markY: G ? -0.012 : 0.14,
-        markR: G ? 0.345 : 0.335,
-        wingMark: G ? [2.447, 0.452] : [2.2, 0.3],
+        // J: hinomaru hava girişinin hemen önünde (kenarı uyarı üçgeninin ucunda), kanatta G'nin haçının yerinde
+        markZ: J ? 3.555 : G ? 4.3 : 1.54,
+        markY: J ? 0 : G ? -0.012 : 0.14,
+        markR: J ? 0.368 : G ? 0.345 : 0.335,
+        wingMark: J ? [2.465, 0.385] : G ? [2.447, 0.452] : [2.2, 0.3],
         ...(G ? { wingMarkZ: -1.19 } : {}),
         wingMarkTurn: 0,
         finMarkY: 9,
@@ -38445,7 +38454,7 @@ function landingGear(probe: Probe, bb: THREE.Box3, spec: AircraftSpec | undefine
   if (kind === 'a4') return skyhawkGear(gearHeight(spec));
   //
   // F-104A
-  if (kind === 'f104' || kind === 'f104g') return starGear(gearHeight(spec), kind === 'f104g');
+  if (kind === 'f104' || kind === 'f104g' || kind === 'f104j') return starGear(gearHeight(spec), kind !== 'f104');
   //
   // F-100D
   if (kind === 'f100') return superSabreGear(gearHeight(spec));

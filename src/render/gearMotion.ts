@@ -235,6 +235,7 @@ const well = (name: string, key: string, x: number, from: number, to: number, te
 // F-104: burnun iki kapağı kendi menteşesinden içe kapanır
 FLAPS.f104 = [well('yuva', 'yuva', 0.3, 0.25, 0.95), well('burunyuva', 'burunyuva', 0, 0.15, 0.85), { of: 'kapak', name: 'burunk', test: (_x, _y, z) => z > 3, pivot: [0.212, -0.52, 4.67], axis: [0, 0.03, 1], sgn: -1 }];
 FLAPS.f104g = FLAPS.f104;
+FLAPS.f104j = FLAPS.f104;
 // F-8: karnın büyük kapağı dışa, arkasındaki küçük kapak ve burun kapakları içe kapanır; perde gövdeye çekilir
 FLAPS.f8u = [
   well('yuvai', 'yuva', 0.24, 0.1, 0.8, (x) => x < 0.24), well('yuva', 'yuva', 0.5, 0.3, 0.95), well('burunyuva', 'burunyuva', 0, 0.15, 0.85),
@@ -262,7 +263,7 @@ const LEG_TILL = 0.66;
 const COVER_FROM = 0.9;
 /** Toplanan bacağın menteşeden yukarıda çizilen payı (m); yuvası açık görünen uçakta bacak bütün çizilir. */
 const ROOT = 0.05;
-const WHOLE = new Set(['f104', 'f104g', 'f8u']);
+const WHOLE = new Set(['f104', 'f104g', 'f104j', 'f8u']);
 /** Ana bacağın menteşesi kanadın yüzünden aşağıda kalan uçaklar: menteşe bu kadar yukarı, bacağın kanada girdiği yere alınır (m). */
 const LIFT: Record<string, number> = {
   ar234: 0.6, ar234c: 0.78, f8f: 0.33, ad4: 0.29, sb2c: 0.26, f6f: 0.25, p51d: 0.25, canberra: 0.23, b57b: 0.22, a6m: 0.21, a6m5: 0.21, fw190: 0.2, la7: 0.17, p40: 0.16, yak3: 0.15,

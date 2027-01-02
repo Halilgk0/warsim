@@ -1,4 +1,4 @@
-# F-104G Starfighter'ın (Batı Almanya, 1961) kendi doku yerleşimi, bölge, dikiş ve boya adımları. doku.py 'ozel' anahtarıyla çalıştırır (ADIM:
+# F-104G (Batı Almanya, 1961) ve F-104J (Japonya, 1963; JPN) Starfighter'ın kendi doku yerleşimi, bölge, dikiş ve boya adımları. doku.py 'ozel' anahtarıyla çalıştırır (ADIM:
 # uv, bolge, dikis, son, parlaklik, golge); değişkenler doku.py ile ortaktır. Yerler model ekseninde (m), çiftler [z, öteki]: yanda, dikey
 # kuyrukta ve karın yüzgecinde y, sırtta ve karında x, kanatta ve yatay kuyrukta |x|. z burun, +x sol kanat. Ortak adımlar F-104A'nın
 # tarifinden (ozel_f104.py); dikiş, kapak, yazı ve bayrak yerleri kullanıcının beş görselinden, modelin üstüne geri yansıtılıp metreyle ölçüldü.
@@ -8,6 +8,7 @@ F4_CY = [(9.262, -0.085), (9, -0.0775), (8.5, -0.0595), (8, -0.0395), (7.5, -0.0
          (3.5, 0.14), (3, 0.15), (-1, 0.15), (-1.5, 0.155), (-2, 0.165), (-2.5, 0.18), (-3, 0.195), (-3.5, 0.22), (-4, 0.25), (-4.5, 0.286), (-5, 0.321), (-5.5, 0.356), (-6, 0.398), (-6.9, 0.43)]
 
 
+JPN = KIND == 'f104j'  # F-104J: aynı gövde, aynı yıpranmış metal; işaret, yazı ve uyarılar Japonya'nınki
 def f4_ara(q, pts):
     # Kırık çizgi: q'ya göre ikinci değer (sıra fark etmez)
     pts = sorted(pts)
@@ -1132,6 +1133,10 @@ if ADIM == 'son':
         cerceve(ad_, ('c', cg_), 0.008, SIYAH, 0.75, -0.003)
         kalip(ad_, ('c', cg_), lin(0xD9992A))
         m_ = p_(b_ * 0.52, 0)
+        if JPN:  # Japonca yazı görselde okunmuyor: iki küçük satır
+            satir(ad_, m_[0] + b_ * 0.06, m_[0] + b_ * 0.34, m_[1] + 0.010, h * 0.24, SIYAH, 7, 0.85)
+            satir(ad_, m_[0] - b_ * 0.36, m_[0] - b_ * 0.05, m_[1] - 0.006, h * 0.34, SIYAH, 9, 0.85)
+            return
         yazi_(ad_, 'f104g_kurtar', m_[0], m_[1], h * 0.52, SIYAH, 0.9, b_ * 0.62, 0.0, 0.2)
 
     def yazilar(liste):
@@ -1159,15 +1164,27 @@ if ADIM == 'son':
         serit('WU', [(-1.98, x_), (-2.15, x_)], 0.011, KOYU, 0.65)
 
     # ---- Burnun solu: kurtarma okları, sarı kol kapağı, kara talimat levhası, kırmızı çerçeveli metin, koltuk üçgeni
-    ok_('YL', 6.77, 0.258, 6.29, 0.263, 0.074, 0.115)
+    if not JPN:
+        ok_('YL', 6.77, 0.258, 6.29, 0.263, 0.074, 0.115)
     ok_('YL', 5.67, 0.272, 6.13, 0.266, 0.074, 0.11)
     cerceve('YL', ('c', F4_SAY), 0.007, SIYAH, 0.5, -0.003)
-    kalip('YL', ('c', F4_SAY), lin(0xDDC06A))
-    serit('YL', [(6.15, 0.10), (6.178, 0.112), (6.203, 0.145)], 0.018, lin(0xD9992A), 0.9)
-    kalip('YL', ('c', [(6.228, 0.186), (6.182, 0.158), (6.222, 0.128)]), lin(0xD9992A))
-    kalip('YL', ('k', 5.665, 6.135, 0.0, 0.195, 0.005), lin(0x232423))
-    for r_, (e0_, e1_) in enumerate(((6.02, 5.79), (5.98, 5.83), (6.03, 5.77), (5.99, 5.82), (6.0, 5.81), (6.10, 5.71))):
-        satir('YL', e0_, e1_, 0.170 - 0.029 * r_, 0.017, lin(0xD9A53A), 11 + r_, 0.85)
+    kalip('YL', ('c', F4_SAY), lin(0xDDA62E) if JPN else lin(0xDDC06A))
+    if JPN:
+        # Kolun altında kara talimat levhası (iki sütun), önünde kesik kara çerçeve
+        kalip('YL', ('k', 5.66, 6.15, 0.055, 0.158, 0.004), lin(0x232423))
+        for s0_, s1_, n_ in ((6.125, 6.005, 3), (5.975, 5.685, 3)):
+            for r_ in range(n_):
+                satir('YL', s0_ - 0.012 * (r_ % 2), s1_ + 0.02 * ((r_ * 2) % 3), 0.139 - 0.031 * r_, 0.019, lin(0xD9A53A), 11 + r_ + int(s0_ * 10), 0.9)
+        for (a0_, a1_), (b0_, b1_) in (((6.455, 0.238), (6.385, 0.238)), ((6.355, 0.238), (6.265, 0.238)), ((6.235, 0.238), (6.19, 0.238)), ((6.455, 0.058), (6.42, 0.058)), ((6.405, 0.058), (6.235, 0.058)), ((6.215, 0.058), (6.19, 0.058)),
+                                       ((6.455, 0.238), (6.455, 0.20)), ((6.458, 0.185), (6.458, 0.115)), ((6.46, 0.10), (6.46, 0.058)), ((6.19, 0.238), (6.19, 0.20)), ((6.19, 0.18), (6.19, 0.11)), ((6.19, 0.095), (6.19, 0.058))):
+            serit('YL', [(a0_, a1_), (b0_, b1_)], 0.012, SIYAH, 0.9)
+        satir('YL', 6.40, 6.24, 0.216, 0.016, KOYU, 5, 0.8)
+    else:
+        serit('YL', [(6.15, 0.10), (6.178, 0.112), (6.203, 0.145)], 0.018, lin(0xD9992A), 0.9)
+        kalip('YL', ('c', [(6.228, 0.186), (6.182, 0.158), (6.222, 0.128)]), lin(0xD9992A))
+        kalip('YL', ('k', 5.665, 6.135, 0.0, 0.195, 0.005), lin(0x232423))
+        for r_, (e0_, e1_) in enumerate(((6.02, 5.79), (5.98, 5.83), (6.03, 5.77), (5.99, 5.82), (6.0, 5.81), (6.10, 5.71))):
+            satir('YL', e0_, e1_, 0.170 - 0.029 * r_, 0.017, lin(0xD9A53A), 11 + r_, 0.85)
 
     def ucgen(ad_, z0_, z1_, y_, zu_, yu_):
         # Koltuk uyarısı: beyaz üçgenin içinde kenara koşut kırmızı satırlar ve kırmızı küçük üçgen, içinde beyaz yazı
@@ -1181,7 +1198,9 @@ if ADIM == 'son':
         satir(ad_, zo_ - 0.022, zo_ + 0.022, yo_ + 0.002, 0.010, AK, 5, 0.7)
     ucgen('YL', 5.555, 5.27, 0.436, 5.395, 0.224)
     ucgen('YR', 5.27, 5.56, 0.440, 5.395, 0.230)
-    for ad_, z0_, z1_ in (('YL', 5.45, 5.625), ('YR', 5.445, 5.62)):
+    if JPN:
+        yazilar([('YL', 5.275, 5.02, 0.385, 3, KIRY, 0.013, 0.026)])
+    for ad_, z0_, z1_ in (('YR', 5.445, 5.62),) if JPN else (('YL', 5.45, 5.625), ('YR', 5.445, 5.62)):
         a_ = F[ad_]
         j, sd, _, _ = a_.kutu(z0_, z1_, -0.02, 0.217, 0.004)
         bas(a_, j, orta(np.abs(sd + 0.005) - 0.004) * (1 - 0.4 * asinm[a_.i[j]]), KIRY, 0.9)
@@ -1193,9 +1212,16 @@ if ADIM == 'son':
     cerceve('YR', ('c', F4_NOT), 0.008, SIYAH, 0.8, -0.003)
     kalip('YR', ('c', F4_NOT), lin(0xEBCB2E))
     kalip('YR', ('c', [(6.394, 0.255), (6.834, 0.255), (6.824, 0.157), (6.389, 0.157)]), lin(0x232423))
-    yazi_('YR', 'f104g_notfall', 6.612, 0.288, 0.034, SIYAH, 0.88, 0.26, 0.0, 0.15)
-    yazi_('YR', 'f104g_kurtar', 6.598, 0.123, 0.034, SIYAH, 0.88, 0.22, 0.0, 0.15)
-    for r_, (e0_, e1_) in enumerate(((6.44, 6.74), (6.43, 6.78), (6.42, 6.77), (6.46, 6.72))):
+    if JPN:
+        # Üstte sarı zeminde RESCUE, altı baştan sona kara: üç satır İngilizce talimat
+        kalip('YR', ('c', [(6.394, 0.255), (6.834, 0.255), (6.816, 0.089), (6.386, 0.091)]), lin(0x232423))
+        yazi_('YR', 'f104g_kurtar', 6.618, 0.290, 0.044, SIYAH, 0.9, 0.285, 0.0, 0.1)
+        for y_, t_, e_, o_ in ((0.226, 'f104j_giris', 0.40, 6.614), (0.172, 'f104j_kol', 0.40, 6.610), (0.120, 'f104j_yan', 0.115, 6.462)):
+            yazi_('YR', t_, o_, y_, 0.031, lin(0xE0B53A), 0.95, e_, 0.0, 0.1)
+    else:
+        yazi_('YR', 'f104g_notfall', 6.612, 0.288, 0.034, SIYAH, 0.88, 0.26, 0.0, 0.15)
+        yazi_('YR', 'f104g_kurtar', 6.598, 0.123, 0.034, SIYAH, 0.88, 0.22, 0.0, 0.15)
+    for r_, (e0_, e1_) in enumerate(() if JPN else ((6.44, 6.74), (6.43, 6.78), (6.42, 6.77), (6.46, 6.72))):
         satir('YR', e0_, e1_, 0.240 - 0.022 * r_, 0.015, lin(0xE0B53A), 31 + r_, 0.88)
     kalip('YR', ('d', 6.05, 0.284, 0.052), lin(0xD8D6CC), 0.9)
     cerceve('YR', ('d', 6.05, 0.284, 0.064), 0.008, SIYAH, 0.85)
@@ -1209,6 +1235,23 @@ if ADIM == 'son':
         for r_ in range(n_):
             yo_ = (y0_ + y1_) / 2 + (0.5 * (n_ - 1) - r_) * 1.5 * h_
             satir('YR', z0_ + 0.022, z1_ - 0.022, yo_, h_, ky3 if d_ else lin(0xE0AF35), 41 + r_ + int(z0_ * 10), 0.85)
+
+    # ---- F-104J: hava girişinin önünde kırmızı uyarı kaşlı ayracı; kollarında "tehlike" ve "hava girişi"
+    if JPN:
+        UC_, GR_, EN_ = (3.15, 0.055), 2.50, 0.115
+        for ust_, y1_ in ((True, 0.292), (False, -0.158)):
+            sg_ = 1 if ust_ else -1
+            L_ = math.hypot(UC_[0] - GR_, y1_ - UC_[1])
+            tz_, ty_ = (GR_ - UC_[0]) / L_, (y1_ - UC_[1]) / L_
+            ic_ = EN_ / abs(tz_)  # kolun dikey eni
+            kol_ = [UC_, (GR_, y1_), (GR_, y1_ - sg_ * ic_), (UC_[0] - ic_ / abs(ty_ / tz_), UC_[1])]
+            kalip('Y', ('c', kol_), lin(0xB3262C), 0.96, 0.35)
+        for ad_ in ('YL', 'YR'):
+            s_ = 1 if ad_ == 'YL' else -1
+            yazi_(ad_, 'jp_tehlike', 2.83, 0.122, 0.050, AK, 0.95, None, -18.0 * s_, 0.15)
+            yazi_(ad_, 'jp_hava', 2.79, -0.022, 0.048, AK, 0.95, None, 18.0 * s_, 0.15)
+            satir(ad_, 2.66, 2.45, -0.215, 0.014, KOYU, 3, 0.8)
+            satir(ad_, 2.69, 2.43, -0.238, 0.013, KOYU, 4, 0.8)
 
     # ---- Kırmızı halkalı kapaklar: solda oksijen/yangın, sırtta yakıt
     cerceve('YL', ('d', 2.87, 0.48, 0.095), 0.020, KIRY, 0.9)
@@ -1268,7 +1311,7 @@ if ADIM == 'son':
     serit('K', [(-5.556, 0.02), (-5.560, -0.048)], 0.011, lin(0xB8382F), 0.85)
 
     # ---- Kuyruktaki bayrak: siyah, kırmızı, altın
-    for y0_, y1_, c_ in ((2.0365, 2.125, 0x1F2022), (1.948, 2.0365, 0xAB2427), (1.86, 1.948, 0xDBBB28)):
+    for y0_, y1_, c_ in () if JPN else ((2.0365, 2.125, 0x1F2022), (1.948, 2.0365, 0xAB2427), (1.86, 1.948, 0xDBBB28)):
         q_ = lambda z_, y_: (z_ - 0.05 * (y_ - 1.99), y_)
         kalip('D', ('c', [q_(-5.752, y1_), q_(-6.182, y1_), q_(-6.182, y0_), q_(-5.752, y0_)]), lin(c_), 0.97, 0.06)
 

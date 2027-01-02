@@ -43,6 +43,8 @@ export const RADARS = {
   // F-104G'nin çok amaçlı radarı (Autonetics; Ulm'de Telefunken lisansla yaptı): hava hedefi, yer haritası, arazi uyarısı. F-104A'nınkinden güçlü;
   // izleme uzaklığı ve aşağıya bakış payı yaklaşık. Füze yöneltmez
   nasarr: { name: 'NASARR F15A-41B', track: 18500, cone: 45, lookDown: 0.09 },
+  // F-104J'ninki yalnız hava hedefine ayarlı F15J-31; sayıları G'ninkiyle aynı sayıldı
+  nasarrj: { name: 'NASARR F15J-31', track: 18500, cone: 45, lookDown: 0.09 },
   // Crusader'ın arama ve atış radarı (F-8D'yle geldi, F-8C'lere sonradan takıldı): AIM-9C'yi yöneltir. Avcı boyu hedefe ~20 mil (sonraki
   // APQ-134'ün değeri; APQ-83 için biraz kısaltıldı, yaklaşık), "kendi irtifasının altındaki hedefi göremez" (hushkit.net, F-8 pilotları)
   apq83: { name: 'AN/APQ-83', track: 26000, cone: 45, guide: 2.6, lookDown: 0.08 },

@@ -257,7 +257,7 @@ export function gearHeight(spec: AircraftSpec): number {
   // A-4B: uzun bacaklı takım (gövde altı bomba yeri)
   if (spec.id === 'a4b') return 2.42;
   // F-104A: kısa takım; gövde ekseninden (WL 100) tekerlerin altına
-  if (spec.id === 'f104a' || spec.id === 'f104g') return 1.46;
+  if (spec.id === 'f104a' || spec.id === 'f104g' || spec.id === 'f104j') return 1.46;
   // F-100D
   if (spec.id === 'f100d') return 1.85;
   // MiG-19S: görsellerden

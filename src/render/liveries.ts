@@ -204,6 +204,7 @@ export const LIVERIES: Record<string, Livery> = {
   // F-104A: çıplak metal (beyaz kanat üstü, gri kuyruk ve siyah burun üstü Blender boyasında; Düşükte modelin parça renkleri)
   f104: metal(),
   f104g: metal(),
+  f104j: metal(),
   // Lightning F.6: çıplak metal (kuyruğun siyah tepesi ve rozet çubukları Blender boyasında; Düşükte modelin parça renkleri)
   lightning: metal(),
   // G.91 R/3: üstte dalgalı sarı zeytin ve bazalt gri, altta açık gri (Luftwaffe'nin 1960'lar boyası)
@@ -334,10 +335,10 @@ export const FALLBACK_LIVERY: Livery = { top: [NEUTRAL_GREY], under: LIGHT_GRAY,
 
 // ------------------------------------------------------------------------------------------------ ulusal armalar
 
-export type Nation = 'uk' | 'de' | 'us' | 'su' | 'jp' | 'fr' | 'ddr' | 'ukd' | 'ukn' | 'us42' | 'us47' | 'us47n' | 'ddr59' | 'brd' | 'brd2' | 'brd3' | 'brd4' | 'su50' | 'uks';
+export type Nation = 'uk' | 'de' | 'us' | 'su' | 'jp' | 'fr' | 'ddr' | 'ukd' | 'ukn' | 'us42' | 'us47' | 'us47n' | 'ddr59' | 'brd' | 'brd2' | 'brd3' | 'brd4' | 'su50' | 'uks' | 'jp54';
 
 /** Gölgelendiricideki arma çizim kodu. */
-export const NATION_ID: Record<Nation, number> = { uk: 1, de: 2, us: 3, su: 4, jp: 5, fr: 6, ddr: 7, ukd: 8, ukn: 9, us42: 10, us47: 11, us47n: 12, ddr59: 13, brd: 14, brd2: 15, brd3: 16, brd4: 17, su50: 18, uks: 19 };
+export const NATION_ID: Record<Nation, number> = { uk: 1, de: 2, us: 3, su: 4, jp: 5, fr: 6, ddr: 7, ukd: 8, ukn: 9, us42: 10, us47: 11, us47n: 12, ddr59: 13, brd: 14, brd2: 15, brd3: 16, brd4: 17, su50: 18, uks: 19, jp54: 20 };
 
 /** Ülkesinden başka arma taşıyan model (Doğu Almanya'nın MiG-15'i Almanya ağacında, arması Balkenkreuz değil). */
 // Savaş sonrası RAF (1947'den): D tipi rozet (ukd: sarı halkasız, kanatta da beyazlı). Donanma (ukn): aynı rozet, kuyruk bayrağı
@@ -382,6 +383,8 @@ export function nationOf(origin: string | undefined): Nation | null {
 // Savaş sonrası Sovyet jetleri: beyaz kenarın dışında ince kırmızı çizgi (su50; kullanıcının görsellerinden ölçüldü)
 Object.assign(MODEL_NATION, { yak23: 'su50', yak28: 'su50', tu4: 'su50', mig17: 'su50', mig19pt: 'su50', mig21: 'su50', su7b: 'su50' } satisfies Record<string, Nation>);
 MODEL_NATION.b66 = 'us47';
+// JASDF (1954'ten): gövdede ince beyaz kenarlı hinomaru, beyaz kanadın üstünde kenarsız (kullanıcının görsellerinden ölçüldü)
+MODEL_NATION.f104j = 'jp54';
 MODEL_NATION.sabre = 'us47';
 // İngiliz jetleri (2027-01-01): D tipi rozet
 MODEL_NATION.hunter = 'ukd';
