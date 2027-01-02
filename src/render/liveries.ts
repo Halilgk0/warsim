@@ -205,6 +205,10 @@ export const LIVERIES: Record<string, Livery> = {
   f104: metal(),
   f104g: metal(),
   f104j: metal(),
+  // T-2: açık gri; turuncu kırmızı burun paneli, kuyruk ve kanat uçları Blender boyasında (Düşükte modelin parça renkleri)
+  t2: gloss(0xb7bbb8),
+  // F-1: üstte koyu yeşil, yeşil ve kum rengi yumuşak lekeler, altta açık gri
+  f1: { top: [0x4d5a40, 0x8f7f5e], under: 0xb9bdba, finish: 'gloss', camo: 'wavy' },
   // Lightning F.6: çıplak metal (kuyruğun siyah tepesi ve rozet çubukları Blender boyasında; Düşükte modelin parça renkleri)
   lightning: metal(),
   // G.91 R/3: üstte dalgalı sarı zeytin ve bazalt gri, altta açık gri (Luftwaffe'nin 1960'lar boyası)
@@ -385,6 +389,8 @@ Object.assign(MODEL_NATION, { yak23: 'su50', yak28: 'su50', tu4: 'su50', mig17: 
 MODEL_NATION.b66 = 'us47';
 // JASDF (1954'ten): gövdede ince beyaz kenarlı hinomaru, beyaz kanadın üstünde kenarsız (kullanıcının görsellerinden ölçüldü)
 MODEL_NATION.f104j = 'jp54';
+MODEL_NATION.t2 = 'jp54';
+MODEL_NATION.f1 = 'jp54';
 MODEL_NATION.sabre = 'us47';
 // İngiliz jetleri (2027-01-01): D tipi rozet
 MODEL_NATION.hunter = 'ukd';

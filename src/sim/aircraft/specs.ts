@@ -1051,6 +1051,35 @@ const DEFS: AircraftDef[] = [
     guns: [gun('m61', 1, 725, 'nose')], loadouts: [STD],
     buildTime: 330, cruiseAlt: 11000, cd0: 0.0172, vmaxKmh: 2125, vmaxAlt: 10700,
   },
+  {
+    // T-2 (en ve ja wikipedia): Japonya'nın ilk ses üstü uçağı; iki koltuklu ileri eğitim uçağı. 96 uçağın 62'si silahlı son sürüm (T-2(K)):
+    // 20 mm JM61A1, J/AWG-11 radarı, kanat uçlarında iki Sidewinder, karında ve kanat altında üç askı; burada o sürüm. İlk uçuş 20 Temmuz 1971,
+    // 1975'te hizmette, 2006'da emekli. Boş 6.197 kg, iç yakıt 3.823 L, Mach 1,6 (11.000 m), ilk tırmanış 178 m/sn, tavan 15.240 m, flaplı tutunma
+    // hızı 231,5 km/sa. Topun mermi sayısını kaynak vermiyor: aynı gövdedeki F-1'inki (750). Flare ve chaff atıcısı yok
+    id: 't2', name: 'Mitsubishi T-2', abbr: 'T-2', origin: 'Japonya', year: 1975,
+    generation: 'J2', role: 'fighter', model: 't2', family: 'us',
+    description: 'Japonya’nın kendi yaptığı ilk ses üstü uçak: iki koltuklu, çift motorlu ileri eğitim jeti, silahlı sürümüyle hafif avcı. Burnunun solunda altı namlulu 20 mm top, kanat uçlarında birer Sidewinder taşır. Art yakıcıyla Mach 1,6’ya çıkar; çevik ve dengelidir ama küçük kanadı yüzünden hızlı iner.',
+    hp: 190, armor: 0.1, crew: 2, engine: jet('2 × IHI TF40-IHI-801A', 22.75, { count: 2, abKn: 32.49, spool: 4.5, tsfc: 0.077, inletLoss: 0.07 }),
+    massEmpty: 6197, fuelKg: 3050, wingArea: 21.17, span: 7.88, clMax: 0.95, flapCl: 1.5, oswald: 0.72, mcrit: 0.91, mdd: 0.94, machTuck: 0.06, vneKmh: 1300, nMax: 7.3,
+    roll: [200, 600, 1050], tactic: 'energy', tailDragger: false, rearView: 0.4, gOnset: 8, airBrake: 0.034, radar: 'jawg11',
+    guns: [gun('m61', 1, 750, 'nose')], loadouts: [STD],
+    buildTime: 290, cruiseAlt: 11000, cd0: 0.0195, vmaxKmh: 1700, vmaxAlt: 11000,
+  },
+  {
+    // F-1 (en ve ja wikipedia, FAS): T-2'nin tek koltuklu taarruz sürümü; arka kokpitin yeri aviyonikle dolu. Boş 6.358 kg, en çok 13.674 kg, yakıt
+    // 3.891 L, yük 2.720 kg: 5 × 750 lb ya da 12 × 500 lb bomba, dört J/LAU-3 roket gondolu, üç 833 L tank; yedi askı (ortada, kanat altlarında
+    // ikişer, uçlarda birer). JM61A1 750 mermi, AIM-9B/E. İlk uçuş 3 Haziran 1975, 1977–78'de hizmette, 2006'da emekli; 77 uçak. Gemisavar füzesi
+    // oyunda yok. Flare ve chaff atıcısı kaynaklarda yok: eklenmedi
+    id: 'f1', name: 'Mitsubishi F-1', abbr: 'F-1', origin: 'Japonya', year: 1977,
+    generation: 'J2', role: 'attacker', model: 'f1', family: 'us',
+    description: 'T-2’den türeyen tek koltuklu taarruz jeti; Japonya’nın kendi yaptığı ilk ses üstü savaş uçağı. Kanat altında ve karnında 750 ve 500 librelik bombalar ya da roket gondolları, kanat uçlarında Sidewinder taşır; burnunda 20 mm Vulcan topu vardır. Yüksüzken Mach 1,6’ya çıkar, tam yükte ağırlaşır.',
+    hp: 195, armor: 0.12, crew: 1, engine: jet('2 × IHI TF40-IHI-801A', 22.75, { count: 2, abKn: 32.49, spool: 4.5, tsfc: 0.077, inletLoss: 0.07 }),
+    massEmpty: 6358, fuelKg: 3054, wingArea: 21.17, span: 7.88, clMax: 0.95, flapCl: 1.5, oswald: 0.72, mcrit: 0.91, mdd: 0.94, machTuck: 0.06, vneKmh: 1300, nMax: 7.3,
+    roll: [200, 600, 1050], tactic: 'energy', tailDragger: false, rearView: 0.35, gOnset: 8, airBrake: 0.034, radar: 'jawg12',
+    guns: [gun('m61', 1, 750, 'nose')], loadouts: [STD],
+    dive: { diveAngle: 45, releaseAlt: 900 },
+    buildTime: 310, cruiseAlt: 10000, cd0: 0.0195, vmaxKmh: 1700, vmaxAlt: 11000,
+  },
   // ============================================================ Sovyetler Birliği'nin 1950'ler jetleri (2026-12-30, kullanıcının listesi)
   {
     // Yak-23 (en wikipedia; airwar.ru): boş 1.980, normal 3.384 kg; iç yakıt 910 L; 8,73 m açıklık, 8,13 m boy, 13,5 m² alan. RD-500 (Derwent
@@ -2924,7 +2953,7 @@ const SPIN_PRONE: Record<string, number> = {
   bf109g: 0.9, p47d: 0.8, f86f: 0.8, f86f40: 0.7, meteor3: 0.8, meteor8: 0.8, attacker: 0.8, vampire: 0.8, f80c: 0.9,
   // F-100: "adverse yaw" ve Sabre dansı (alçak hızda affetmez); Panther ve Skyhawk uysal
   // F-104: T kuyruk yüksek hücum açısında kanadın izine girer, burnu kaldırıp savrulur
-  f104a: 1.7, f104g: 1.7, f104j: 1.7,
+  f104a: 1.7, f104g: 1.7, f104j: 1.7, t2: 1.2, f1: 1.2,
   f9f2: 0.7, f84f: 1.1, a4b: 0.8, f100d: 1.6, f8u2: 1.3,
   cl13: 0.7, f84fde: 1.1, g91r3: 0.8, mig19ddr: 1.4,
   // MiG-17 MiG-15'ten uysal; delta kanatlı MiG-21 dik hücum açısında geç, ama birden bırakır; Su-7 alçak hızda affetmez
@@ -2946,7 +2975,7 @@ const LENGTHS: Record<string, number> = {
   f9f2: 11.41, f84f: 13.23, a4b: 12.01, f100d: 15.24, f8u2: 16.84,
   f104a: 16.69,
   il28ddr: 17.65, f84fde: 13.23, cl13: 11.44, f104g: 16.66, g91r3: 10.3, mig19ddr: 12.54,
-  f104j: 16.66,
+  f104j: 16.66, t2: 17.85, f1: 17.85,
   yak23: 8.13, mig17: 11.26, mig19pt: 13.02, su7b: 16.8,
   hunterf6: 13.98, venomfb4: 9.7, javelin9: 17.3, scimitar: 16.84, buccaneers2: 19.33, lightningf6: 16.84,
 };
@@ -2973,7 +3002,7 @@ export const CEILINGS: Record<string, [ceiling: number, lapse: number]> = {
   cl13: [16490, 0.95],
   b66b: [12010, 0.95],
   // Art yakıcılı: üs deniz seviyesi hızına ve tırmanışa göre seçildi (11 km'nin üstünde itki yoğunlukla orantılı, tavanı üs belirlemiyor)
-  f104a: [18170, 0.65], f104g: [15240, 0.65], f104j: [15240, 0.65],
+  f104a: [18170, 0.65], f104g: [15240, 0.65], f104j: [15240, 0.65], t2: [15240, 0.65], f1: [15240, 0.65],
   f100d: [15240, 0.85], f8u2: [17680, 0.6], mig19ddr: [17500, 0.75],
   yak23: [14800, 1.03], mig17: [16600, 0.87], mig19pt: [17250, 0.75], mig21: [19000, 0.55], su7b: [17600, 0.55],
   hunterf6: [15240, 0.92], venomfb4: [13716, 1.06], javelin9: [16093, 1.06], scimitar: [14021, 0.98], buccaneers2: [12192, 1.01],

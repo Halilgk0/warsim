@@ -399,6 +399,8 @@ export const TECH: TechNode[] = [
   // Japonya'nın ses üstü jetleri (2027-01-02): Sabre'ın ardından (PATH_PARENT); motor ve füze düğümleri nationTech.ts'te (jp_*)
   ...fresh([
     ac('f104j', 'enerji', 7, 440, ['j_swept', 'jp_j79']),
+    ac('t2', 'enerji', 7, 390, ['j_swept', 'jp_tf40']),
+    ac('f1', 'taarruz', 7, 420, ['j_swept', 'jp_tf40']),
   ]),
   // Sovyetler Birliği'nin 1950'ler jetleri (2026-12-30): MiG-15bis → MiG-17F → MiG-19PT → MiG-21F-13, Yak-9P → Yak-23, Su-9 → Su-7B (PATH_PARENT; kullanıcı 2027-01-02, önce Il-10'dandı);
   // motor ve füze düğümleri nationTech.ts'te (su_*)
@@ -622,7 +624,7 @@ export const PATH_PARENT: Record<string, string> = {
   ac_yak23: 'ac_yak9p', ac_mig17: 'ac_mig15', ac_mig19pt: 'ac_mig17', ac_mig21: 'ac_mig19pt', ac_su7b: 'ac_su9', ac_yak28b: 'ac_il28',
   ac_hunterf6: 'ac_venomfb4', ac_venomfb4: 'ac_vampire', ac_javelin9: 'ac_meteor8', ac_scimitar: 'ac_attacker',
   ac_buccaneers2: 'ac_canberra', ac_lightningf6: 'ac_hunterf6',
-  ac_f104j: 'ac_f86f40',
+  ac_f104j: 'ac_f86f40', ac_t2: 'ac_f86f40', ac_f1: 'ac_t2',
 };
 
 function nationPaths(list: TechNode[]): void {

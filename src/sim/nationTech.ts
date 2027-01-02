@@ -1117,12 +1117,21 @@ export const NATION_NODES: NationNode[] = [
     effect: L('F-104J', 'F-104J'),
     fx: { apply: () => {}, applies: jetEng(/J79/) },
   }),
+  // T-2 ve F-1'in motoru (en ve ja wikipedia): Rolls-Royce/Turbomeca Adour'un IHI'da lisansla yapılan hâli
+  node({
+    id: 'jp_tf40', nation: 'jp', era: 4, cat: 'motor', time: 300, requires: ['j_axial', 'j_nene'],
+    name: L('TF40-IHI-801A ve art yakıcı', 'TF40-IHI-801A and afterburner'),
+    desc: L('İngiliz ve Fransız Adour motorunun IHI’da lisansla yapılan hâli: küçük, hafif bir turbofan. Öndeki fanın havasının bir bölümü çekirdeğin çevresinden geçer; yakıtı turbojetten az yakar. Art yakıcı her motorun itkisini 2,3 tondan 3,3 tona çıkarır; T-2 ve F-1 ikişer tane taşır.',
+      'The Anglo-French Adour engine, built under licence by IHI: a small, light turbofan. Part of the air from the front fan flows around the core, so it burns less fuel than a turbojet. The afterburner raises the thrust of each engine from 2.3 to 3.3 tonnes; the T-2 and F-1 carry two of them.'),
+    effect: L('T-2, F-1', 'T-2, F-1'),
+    fx: { apply: () => {}, applies: jetEng(/TF40/) },
+  }),
   node({
     id: 'jp_aim9b', nation: 'jp', era: 4, cat: 'silah', time: 300, requires: ['j_radarsight', 'j_swept'],
     name: L('AIM-9B Sidewinder', 'AIM-9B Sidewinder'),
     desc: L('ABD’nin ısı güdümlü füzesi, Japon Hava Öz Savunma Kuvvetleri’nin ilk güdümlü silahlarından. Arayıcısı yalnız sıcak egzozu görür: hedefin arkasından, düz uçarken ve 1–4 km’den atılır. Sert dönen hedefi ve güneşe kaçanı kaybeder.',
       'The American heat-seeking missile, one of the first guided weapons of the Japan Air Self-Defense Force. Its seeker sees only hot exhaust: it is fired from behind the target, in steady flight, from 1–4 km. It loses targets that turn hard or run towards the sun.'),
-    effect: L('AIM-9B: F-104J', 'AIM-9B: F-104J'),
+    effect: L('AIM-9B: F-104J, T-2, F-1', 'AIM-9B: F-104J, T-2, F-1'),
     fx: { apply: () => {}, applies: (s) => s.hardpoints.some((h) => h.accepts.includes('missile')) },
   }),
   node({
@@ -1130,7 +1139,7 @@ export const NATION_NODES: NationNode[] = [
     name: L('AIM-9E Sidewinder', 'AIM-9E Sidewinder'),
     desc: L('AIM-9B’nin geliştirilmiş sürümü: uzun konik burnundaki arayıcı elektrikle soğutulur. Egzozu daha uzaktan ve daha geniş açıdan görür, güneşe daha az aldanır ve sert dönüşün ortasında da atılabilir.',
       'An improved AIM-9B: the seeker in its long conical nose is cooled electrically. It sees the exhaust from farther away and from wider angles, the sun fools it less often, and it can be fired in the middle of a hard turn.'),
-    effect: L('AIM-9E: F-104J', 'AIM-9E: F-104J'),
+    effect: L('AIM-9E: F-104J, T-2, F-1', 'AIM-9E: F-104J, T-2, F-1'),
     fx: { apply: () => {}, applies: (s) => s.hardpoints.some((h) => h.accepts.includes('missile')) },
   }),
   node({

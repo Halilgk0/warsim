@@ -77,6 +77,8 @@ const RINGS: Record<RingKind, Ring> = {
   saph: { n: 16, rh: 0.955, zh: 0.95, len: 0.34, closed: 0.8, open: 0.88, thick: 0.03, bulge: 0, notch: 0 },
   // Lightning: Avon 301R. Parlak çelik halkanın içinde, geride çok dar yapraklı, adım adım açılan lüle
   avonr: { n: 24, rh: 0.945, zh: 0.3, len: 0.42, closed: 0.74, open: 0.87, thick: 0.03, bulge: 0, notch: 0 },
+  // T-2 ve F-1: TF40-IHI-801A (Adour). Daralan sacın içinde koyu halka; derinde sekiz düz levhanın açtığı sekizgen (kullanıcının arkadan görselleri)
+  tf40: { n: 8, rh: 0.93, zh: 0.34, len: 0.5, closed: 0.68, open: 0.86, thick: 0.03, bulge: 0, notch: 0 },
 };
 
 /** Art yakıcı alevinin tipe göre görünüşü; renkler doğrusal. */
@@ -161,6 +163,12 @@ const LOOKS: Record<RingKind, FlameLook> = {
     len: 18.5, dusk: 0.13, cell: 0.67, gem: 0.52, gemW: 1.05, damp: 0.045, tube: 0.42, streak: 0.7, core: 0.3,
     colors: [[1.02, 0.3, 0.42], [0.84, 0.235, 0.255], [1.3, 0.72, 0.55], [0.35, 0.07, 0.26], [1, 0.68, 0.58]],
     plasma: true, hot: [[1, 0.34, 0.2], [1, 0.72, 0.54]],
+  },
+  // T-2 ve F-1 (TF40-IHI-801A, kullanıcının gece videosu): orta boyda pembemsi kızıl iki sütun; lülenin içi açık pembe, çok parlak
+  tf40: {
+    len: 11.5, dusk: 0.15, cell: 0.9, gem: 0.3, gemW: 1, damp: 0.1, tube: 0.4, streak: 0.8, core: 0.36,
+    colors: [[1.15, 0.33, 0.3], [0.9, 0.235, 0.225], [1.4, 0.82, 0.74], [0.42, 0.075, 0.14], [1, 0.76, 0.72]],
+    plasma: true, hot: [[1, 0.42, 0.32], [1, 0.8, 0.72]],
   },
 };
 
@@ -502,11 +510,23 @@ function avonr(b: Builder, r: number, detail: number): void {
   interior(b, r, detail, { r0: 0.935, r1: 0.76, z0: 0.31, z1: 3.1, burner: true, tone: 0.15 });
 }
 
+/** T-2 ve F-1: koyu halkanın dibinde sekiz düz levha; ağız sekizgen. */
+function tf40(b: Builder, r: number, detail: number): void {
+  const seg = detail ? 40 : 16;
+  const g = RINGS.tf40;
+  b.rev([[0, 0.995 * r], [0.36 * r, 0.96 * r]], seg, (z) => ({ color: mul(mixc(SOOT, METAL, 0.18), 0.55 * Math.exp((-z / r) * 2)), glow: 0.2, shine: 0.1 }), true);
+  b.rev([[0.35 * r, 0.965 * r], [0.351 * r, 0.9 * r]], seg, () => ({ color: mul(SOOT, 0.2), glow: 0.2, shine: 0 }), true);
+  if (detail) b.rev([[0.17 * r, 0.985 * r], [0.172 * r, 0.945 * r]], seg, () => ({ color: mul(METAL, 0.22), glow: 0.25, shine: 0.25 }));
+  const step = (Math.PI * 2) / g.n;
+  for (let i = 0; i < g.n; i++) b.petal((i + 0.5) * step, g, (step / 2) * 0.985, r, (t, inner) => (inner ? { color: mul(SOOT, 0.5), glow: 0.8, shine: 0.05 } : { color: mul(mixc(SOOT, STEEL, 0.3), (0.2 + 0.14 * t) * jitter(i)), glow: 0.3, shine: 0.14 }), detail ? 2 : 1, detail ? 2 : 0);
+  interior(b, r, detail, { r0: 0.92, r1: 0.74, z0: 0.35, z1: 2.9, burner: true, tone: 0.15 });
+}
+
 function build(kind: NozzleDef['kind'], r: number, detail: number): Builder {
   const b = new Builder();
   const seg = detail ? 48 : 20;
-  if (kind === 'saph' || kind === 'avonr') {
-    (kind === 'saph' ? saph : avonr)(b, r, detail);
+  if (kind === 'saph' || kind === 'avonr' || kind === 'tf40') {
+    (kind === 'saph' ? saph : kind === 'avonr' ? avonr : tf40)(b, r, detail);
     return b;
   }
   if (kind === 'tube') {

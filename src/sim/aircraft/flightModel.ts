@@ -113,7 +113,7 @@ export function groundAngle(spec: AircraftSpec): number {
  * İlk tırmanışta gövdenin burun açısı (derece). Ok kanatlı jet büyük hücum açısıyla kalkar; F-8'in kanadı kendisi kalktığı için gövdesi az
  * döner. Kuyruk tekerlekli uçak kuyruğu kalkmış koşudan burnunu biraz çekerek ayrılır. Tekerler pistteyken burun buraya dek kalkmaz: wheelsOffAngle.
  */
-const LIFTOFF_ANGLE: Record<string, number> = { f86f: 10, f86f40: 10, mig15: 10, mig15ddr: 10, f84f: 10, f84fde: 10, cl13: 10, f100d: 9.2, a4b: 11, f8u2: 5.5, tu14: 5.5, b66b: 6.5, b29: 6.8, tu4: 6.8, yak28b: 5, buccaneers2: 7, lightningf6: 7.5 };
+const LIFTOFF_ANGLE: Record<string, number> = { f86f: 10, f86f40: 10, mig15: 10, mig15ddr: 10, f84f: 10, f84fde: 10, cl13: 10, f100d: 9.2, a4b: 11, f8u2: 5.5, tu14: 5.5, b66b: 6.5, b29: 6.8, tu4: 6.8, yak28b: 5, buccaneers2: 7, lightningf6: 7.5, t2: 8, f1: 8 };
 export function liftoffAngle(spec: AircraftSpec): number {
   return LIFTOFF_ANGLE[spec.id] ?? (spec.tailDragger ? clamp(groundAngle(spec) * 0.5, 2.6, 6.5) : spec.role === 'bomber' ? 7.5 : 8.5);
 }
@@ -274,6 +274,7 @@ export function gearHeight(spec: AircraftSpec): number {
   if (spec.id === 'scimitar') return 1.85;
   if (spec.id === 'buccaneers2') return 2;
   if (spec.id === 'lightningf6') return 2.155;
+  if (spec.id === 't2' || spec.id === 'f1') return 1.77;
   // G.91 R/3: görsellerden, iki takımın tekeri de gövde ortasının 1,505 m altında
   if (spec.id === 'g91r3') return 1.505;
   // F8U-2

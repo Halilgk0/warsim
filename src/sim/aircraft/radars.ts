@@ -45,6 +45,10 @@ export const RADARS = {
   nasarr: { name: 'NASARR F15A-41B', track: 18500, cone: 45, lookDown: 0.09 },
   // F-104J'ninki yalnız hava hedefine ayarlı F15J-31; sayıları G'ninkiyle aynı sayıldı
   nasarrj: { name: 'NASARR F15J-31', track: 18500, cone: 45, lookDown: 0.09 },
+  // T-2'nin arama ve uzaklık radarı, F-1'inki onun yer hedefine de ayarlı hâli (Mitsubishi Electric; en ve ja wikipedia). Uzaklık kaynaklarda yok:
+  // F-104'ünkinden küçük anten, yaklaşık. Füze yöneltmez
+  jawg11: { name: 'J/AWG-11', track: 13000, cone: 40, lookDown: 0.05 },
+  jawg12: { name: 'J/AWG-12', track: 13000, cone: 40, lookDown: 0.07 },
   // Crusader'ın arama ve atış radarı (F-8D'yle geldi, F-8C'lere sonradan takıldı): AIM-9C'yi yöneltir. Avcı boyu hedefe ~20 mil (sonraki
   // APQ-134'ün değeri; APQ-83 için biraz kısaltıldı, yaklaşık), "kendi irtifasının altındaki hedefi göremez" (hushkit.net, F-8 pilotları)
   apq83: { name: 'AN/APQ-83', track: 26000, cone: 45, guide: 2.6, lookDown: 0.08 },
