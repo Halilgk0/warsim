@@ -171,6 +171,8 @@ export class AASite {
   /** Takım geneli araştırmaların çarpanları (topçu okulu, gelişmiş mühimmat). */
   private crewMul = 1;
   private ammoMul = 1;
+  /** Çalışan arama radarı (birden çoksa en uzun menzillisi). Haritadaki kapsama katmanı ve panel için; kurallar okumaz. */
+  search: AAWeaponDef['search'];
   shotsFired = 0;
   /** İsabet ettirdiği uçak sayısı (mermi ya da patlama parçası; panel ve kayıt) ve düşürdüğü uçak sayısı. */
   hits = 0;
@@ -540,6 +542,7 @@ export class AASite {
         }
       }
     }
+    this.search = eye;
     if (eye) {
       this.sweep -= dt;
       if (this.sweep <= 0) {
@@ -636,12 +639,15 @@ export class AASite {
     const intel = world.teams[s.team].intel;
     for (const ac of world.aircraft) {
       if (ac.team === s.team || !ac.airborne || ac.santa) continue;
-      const dx = ac.pos.x - s.pos.x;
-      const dz = ac.pos.z - s.pos.z;
-      const d = dm.hypot2(dx, dz);
-      if (d > r.range || dm.atan2(ac.pos.y - s.pos.y, d) > r.elev * DEG) continue;
-      if (lineOfSight(s.pos.x, s.pos.y + 4, s.pos.z, ac.pos.x, ac.pos.y, ac.pos.z)) intel.report(ac, 'radar', world.time);
+      if (AASite.searchSees(s, r, ac.pos.x, ac.pos.y, ac.pos.z)) intel.report(ac, 'radar', world.time);
     }
+  }
+
+  /** Arama radarı bu noktayı görüyor mu (menzil, huzmenin üst açısı, arazi): tarama ve haritadaki kapsama aynı kuralı kullanır. */
+  static searchSees(s: Structure, r: NonNullable<AAWeaponDef['search']>, x: number, y: number, z: number): boolean {
+    const d = dm.hypot2(x - s.pos.x, z - s.pos.z);
+    if (d > r.range || dm.atan2(y - s.pos.y, d) > r.elev * DEG) return false;
+    return lineOfSight(s.pos.x, s.pos.y + 4, s.pos.z, x, y, z);
   }
 
   /**

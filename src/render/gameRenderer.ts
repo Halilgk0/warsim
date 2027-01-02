@@ -2847,7 +2847,9 @@ export class GameRenderer {
     }
     // Tüm bilinen radarlar (düşmanınki de): alçak uçuş rotasını planlamak için kör bölgeler görülsün
     const radars = w.structures.filter((s) => s.radar && s.active);
-    const key = radars.map((s) => `${s.id}:${s.radar!.level}`).join(',') + `|${settings.radarAgl}|${terrainEdits.version}`;
+    // Arama radarı olan araçlar (Gepard, XM246): bataryadan gördükleri
+    const eyes = w.structures.filter((s) => s.aa?.search && s.active);
+    const key = radars.map((s) => `${s.id}:${s.radar!.level}`).concat(eyes.map((s) => `${s.id}:${s.aa!.search!.range}`)).join(',') + `|${settings.radarAgl}|${terrainEdits.version}`;
     if (key !== this.coverageKey) {
       this.coverageKey = key;
       if (this.coverage) {
@@ -2868,6 +2870,18 @@ export class GameRenderer {
             const gy = groundLevel(x, z);
             const p = detectProbabilityAt(s, r, x, gy + settings.radarAgl, z, 7);
             if (p > 0.05) cells.push({ x, z, y: gy, p, size, team: s.team });
+          }
+        }
+      }
+      for (const s of eyes) {
+        const r = s.aa!.search!;
+        const size = (2 * r.range) / N;
+        for (let j = 0; j < N; j++) {
+          for (let i = 0; i < N; i++) {
+            const x = s.pos.x - r.range + (i + 0.5) * size;
+            const z = s.pos.z - r.range + (j + 0.5) * size;
+            const gy = groundLevel(x, z);
+            if (AASite.searchSees(s, r, x, gy + settings.radarAgl, z)) cells.push({ x, z, y: gy, p: 0.95, size, team: s.team });
           }
         }
       }

@@ -542,12 +542,18 @@ export class LeftPanel {
     const lvlRow = lvlOpt && (aa.level === 1 || research.has(aa.level === 2 ? 'hd_fort2' : 'hd_fort3'))
       ? `<div class="aarow ok"><span><b>${esc(lvlOpt.label)}</b><small>${esc(lvlOpt.detail)}</small></span><span class="aact">${act(lvlOpt, aa.level === 1 ? L('Genişlet', 'Expand') : L('Tahkim et', 'Fortify'))}</span></div>`
       : '';
-    const sensors = SENSOR_ORDER.filter((id) => aa.sensors.has(id) || research.has(AA_SENSORS[id].requires)).map((id) => {
+    // Kendi atış kontrolü olan araçlar (35 mm'likler, füzeliler) bataryanın aletlerini kullanmaz: yalnız onlar varken alet satılmaz
+    const own = aa.mounts.length > 0 && aa.mounts.every((m) => AA_WEAPONS[m.weapon].fcs || AA_WEAPONS[m.weapon].missile);
+    const ownNote = own && SENSOR_ORDER.some((id) => !aa.sensors.has(id) && research.has(AA_SENSORS[id].requires))
+      ? `<p class="muted small">${L('Bu bataryadaki araçlar hedefi kendi aletleriyle bulur. Telemetre, atış hesaplayıcı gibi aletler yalnız toplara ve eski araçlara yarar.', 'The vehicles in this battery find targets with their own instruments. Range finders, predictors and the like only help guns and older vehicles.')}</p>`
+      : '';
+    const sensors = SENSOR_ORDER.filter((id) => aa.sensors.has(id) || (!own && research.has(AA_SENSORS[id].requires))).map((id) => {
       const sd = AA_SENSORS[id];
       const has = aa.sensors.has(id);
       return `<div class="aarow ok"><span><b>${has ? '✓ ' : ''}${esc(sd.name)}</b><small>${esc(sd.desc)}</small></span><span class="aact">${has ? `<small class="inst">${L('kurulu', 'installed')}</small>` : act(byKey.get(`sen:${id}`), L('Kur', 'Install'))}</span></div>`;
     }).join('');
-    const extra = `${grow}${lvlRow}${sensors}`;
+    const extra = `${grow}${lvlRow}${sensors}${ownNote}`;
+    const eye = s.active ? aa.search : undefined;
     return `
       ${this.head(s)}
       <div class="kv">
@@ -560,6 +566,9 @@ export class LeftPanel {
       <h3>${L('Silah yuvaları', 'Gun pits')}</h3>
       <div class="pits">${pits}</div>
       ${job}
+      ${eye ? `<h3>${L('Arama radarı', 'Search radar')}</h3>
+      <p class="muted small">${L(`${nf.format(eye.range / 1000)} km içinde gördüğü düşmanı, alçaktakini de, haritaya ekler. Tepelerin arkasını görmez.`, `Adds the enemies it sees within ${nf.format(eye.range / 1000)} km to the map, low flyers included. It cannot see behind hills.`)}</p>
+      ${this.coverage()}` : ''}
       ${extra ? `<h3>${L('Mevzi', 'Position')}</h3><div class="aatree">${extra}</div>` : ''}
       <p class="muted small"><button class="link" data-act="research-hd">${L('Hava savunma araştırması ›', 'Air defence research ›')}</button></p>`;
   }
@@ -596,7 +605,12 @@ export class LeftPanel {
         'Seçilen yükseklikte uçan bir avcıyı radarın görme ihtimali. Tepelerin arkası ve vadiler boş kalır; alçaldıkça kapsama dağılır (yer yansıması ve dünya eğriliği).',
         'The chance that the radar sees a fighter flying at the chosen height. Areas behind hills and valleys stay empty; lower down, coverage breaks up (ground clutter and the curvature of the earth).',
       )}</p>
-      <label class="check"><input type="checkbox" data-act="cov" ${settings.map.radarCoverage ? 'checked' : ''}> ${L('Haritada göster', 'Show on map')}</label>
+      ${this.coverage()}`;
+  }
+
+  /** "Radar kapsaması" katmanının düğmesi ve yüksekliği (radar paneli, arama radarı olan batarya). */
+  private coverage(): string {
+    return `<label class="check"><input type="checkbox" data-act="cov" ${settings.map.radarCoverage ? 'checked' : ''}> ${L('Haritada göster', 'Show on map')}</label>
       <div class="form-row"><span class="muted small">${L('Yerden yükseklik', 'Height above ground')}</span>
         <select data-act="cov-agl">${[100, 200, 300, 600, 1500, 3000, 6000].map((v) => `<option value="${v}" ${v === settings.radarAgl ? 'selected' : ''}>${v} m</option>`).join('')}</select>
       </div>`;
