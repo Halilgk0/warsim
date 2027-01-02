@@ -147,7 +147,7 @@ function upgrades(w: AAWeaponDef, research: Research | null): string {
 function vehicleRows(w: AAWeaponDef): [string, string][] {
   const v = w.vehicle;
   if (!v) return [];
-  const armor = v.armor === 0 ? L('yok (mürettebat açıkta)', 'none (crew in the open)')
+  const armor = v.armor === 0 ? (w.missile ? L('yok (nişancı kabinde)', 'none (gunner in a cab)') : L('yok (mürettebat açıkta)', 'none (crew in the open)'))
     : `${v.armorMm ? `${nf.format(v.armorMm)} mm · ` : ''}${v.armor === 2 ? L('kapalı taret', 'enclosed turret') : L('zırhlı gövde, açık taret', 'armoured hull, open mount')}`;
   // Ölü bölge: kabinin ya da gövdenin üstünden ateş edemediği en geniş dilimdeki en düşük açı
   let worst = -90;
@@ -155,7 +155,7 @@ function vehicleRows(w: AAWeaponDef): [string, string][] {
   return [
     [L('Taşıyıcı', 'Carrier'), `${v.hull} · ${AA_DRIVE_NAMES[v.drive]}`],
     [L('Zırh', 'Armour'), armor],
-    [L('Ağırlık / yol hızı', 'Weight / road speed'), `${nf1.format(v.weight)} t · ${nf.format(v.speed)} km/${L('sa', 'h')}`],
+    [L('Ağırlık / yol hızı', 'Weight / road speed'), `${nf1.format(v.weight)} t${v.weightOf ? L(` (${v.weightOf} tankı)`, ` (${v.weightOf} tank)`) : ''} · ${nf.format(v.speed)} km/${L('sa', 'h')}`],
     ...(v.built ? [[L('Üretilen', 'Built'), nf.format(v.built)] as [string, string]] : []),
     ...(worst > 0 ? [[L('Ölü bölge', 'Dead zone'), worst > 90 ? L('bazı yönlere hiç ateş edemez', 'cannot fire in some directions') : `${L('kabinin ya da gövdenin üstünden en çok', 'over the cab or hull, up to')} ${nf.format(Math.round(worst))}°`] as [string, string]] : []),
   ];
@@ -164,7 +164,7 @@ function vehicleRows(w: AAWeaponDef): [string, string][] {
 /** Kaynağı bulunamayan değerler (kaynaklar aaWeapons.ts'te, tanımların üstünde). */
 const NOTES: Partial<Record<AAWeaponDef['id'], string>> = {
   gepard: L('Taretin dönüşü, menzili ve mühimmatı belgeli; tepki süresi tahmindir.', 'Traverse, range and ammunition are documented; the reaction time is an estimate.'),
-  xm246: L('Topu, menzili, mühimmatı ve radarı belgeli. Ağırlığı, taretin dönüşü, tepki ve doldurma süresi tahmindir: yalnız iki ilk örnek yapıldı.', 'The gun, range, ammunition and radar are documented. Weight, traverse, reaction and reload times are estimates: only two prototypes were built.'),
+  xm246: L('Topu, menzili, mühimmatı ve radarı belgeli. Ağırlık, üstüne kurulduğu tankınkidir; taretin dönüşü, tepki ve doldurma süresi tahmindir: yalnız iki ilk örnek yapıldı.', 'The gun, range, ammunition and radar are documented. The weight is that of the tank it was built on; traverse, reaction and reload times are estimates: only two prototypes were built.'),
   chaparral: L('Füzenin ve aracın değerleri belgeli. Kundağın dönüşü ve tepki süresi tahmindir; doldurma süresi kullananların anlattığına göre.', 'The missile and vehicle figures are documented. Traverse and reaction time are estimates; the reload time follows accounts of former crews.'),
   strela10: L('Kulenin dönüşü, tepki ve doldurma süresi dahil değerler belgelidir.', 'The figures, including traverse, reaction and reload times, are documented.'),
 };
