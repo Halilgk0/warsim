@@ -643,6 +643,9 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
         diziler), `fcs` (hesaplayıcının nişan hatası `err` ve gecikmesi `lag`), `search` (arama radarı: gördüğünü karargâha bildirir, `AASite.scan`),
         `slewEl` (ayrı yükseliş hızı), `react` (hedefi bulduktan atışa; karargâh zaten biliyorsa dörtte üçü), `missile` (`id`, `min` en kısa atış, `rail`).
         Kalan cephane kayda yazılır (`aa.ammo`).
+      - Arama radarının gördüğü alan "Radar kapsaması" katmanında (`gameRenderer.ts` `syncCoverage`) ve batarya panelinde ("Arama radarı", aynı düğme);
+        tarama da çizim de `AASite.searchSees`'i kullanır. Bataryada yalnız kendi atış kontrolü olan araçlar (`fcs`, `missile`) varsa nişan aletleri satılmaz:
+        onlara yaramaz (`panels.ts` `own`).
       - Füzeli araç (`kind: 'missile'`, `airDefense.ts` `launch`, `claimed`, `missileReaches`): her seferinde tek füze atar, sonucunu bekler, sonra
         sonrakini; üstünde füze olan uçağa ikinci araç atmaz, başkasını seçer; dördü bitince rampa yenilenir (Chaparral 300 sn, Strela 180 sn). Yalnız ısı
         güdümlü; füzenin verisi uçaklarınkiyle aynı tabloda ve gerçek. **Denge yalnız sayı, fiyat ve yenileme süresiyle** kurulur, füzenin verisiyle değil.
