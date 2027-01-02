@@ -780,7 +780,7 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
     hardpoints: [
       hp('t', 'Kanat ucu', 'tip', 2, 1, 120, ['missile'], { at: 1, spots: [[-4.075, 0.09, -1.5], [4.075, 0.09, -1.5]] }),
       C(960, ['bomb', 'tank'], 2), W(960, ['bomb', 'tank', 'rocket'], 2, { name: 'Kanat altı (iç)', at: 0.44, single: ['tank', 'rocket'] }),
-      hp('o', 'Kanat altı (dış)', 'wing', 2, 1, 480, ['bomb', 'rocket', 'missile'], { at: 0.685 }),
+      hp('o', 'Kanat altı (dış)', 'wing', 2, 1, 480, ['bomb', 'rocket', 'missile'], { at: 0.685, spots: [[-2.7, 0.13, -0.8], [2.7, 0.13, -0.8]] }),
     ],
     presets: [
       { id: 'fb5', name: '5 × M117 (750 lb)', place: [P('c', 'm117'), P('w', 'm117'), P('o', 'm117')] },
