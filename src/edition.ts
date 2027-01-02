@@ -57,8 +57,8 @@ export const EARLY_FEATURES: { id: string; tr: string; en: string }[] = [
   },
   {
     id: 'nesil2-ingiltere',
-    tr: 'İngiltere’nin altı yeni jeti: Venom FB.4, Hunter F.6, Javelin FAW.9, Scimitar F.1, Lightning F.6 ve Buccaneer S.2. Yanlarında ısı güdümlü yeni füzeler: Firestreak, Red Top ve deneme füzesi SRAAM. Hunter’ın siyah gösteri boyası ile Scimitar’ın deneysel boyası günlük mağazaya sıradışı görünüm olarak geliyor. Sırada Japonya var.',
-    en: 'Six new jets for the United Kingdom: Venom FB.4, Hunter F.6, Javelin FAW.9, Scimitar F.1, Lightning F.6 and Buccaneer S.2. With them come new heat-seeking missiles: the Firestreak, the Red Top and the experimental SRAAM. The Hunter’s black display paint and the Scimitar’s experimental paint arrive in the daily shop as uncommon looks. Japan is next.',
+    tr: 'İngiltere’nin altı yeni jeti: Venom FB.4, Hunter F.6, Javelin FAW.9, Scimitar F.1, Lightning F.6 ve Buccaneer S.2. Yanlarında ısı güdümlü yeni füzeler: Firestreak, Red Top ve deneme füzesi SRAAM. Hunter’ın siyah gösteri boyası ile Scimitar’ın deneysel boyası günlük mağazaya sıradışı görünüm olarak geliyor.',
+    en: 'Six new jets for the United Kingdom: Venom FB.4, Hunter F.6, Javelin FAW.9, Scimitar F.1, Lightning F.6 and Buccaneer S.2. With them come new heat-seeking missiles: the Firestreak, the Red Top and the experimental SRAAM. The Hunter’s black display paint and the Scimitar’s experimental paint arrive in the daily shop as uncommon looks.',
   },
   {
     id: 'nesil2-japonya',

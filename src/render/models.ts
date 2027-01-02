@@ -2048,6 +2048,7 @@ RICH_KINDS.add('yak28');
 RICH_KINDS.add('tu4');
 RICH_KINDS.add('b29');
 RICH_KINDS.add('hunter').add('venom').add('javelin').add('scimitar').add('buccaneer').add('lightning');
+RICH_KINDS.add('t2').add('f1');
 
 /** Türün (boya görünümü takılıysa o boyanın) 4K dokularını iste (yakından bakılan uçak için her kare çağrılabilir). */
 export function wantRich(model: string, paint?: string): void {
@@ -38460,13 +38461,13 @@ function t2Small(H: T2Hull): Geo[] {
   }
   // ---- Burnun sol altında top: öne açık yassı kaporta, önünde sığ oluk
   const gy = (z: number) => hunAt([[-6.25, -0.06], [-5.66, -0.145], [-4.93, -0.275]], -z);
-  out.push(...sovBump(H, 1, (t) => [5.66 - 0.73 * t, H.angAt(5.66 - 0.73 * t, gy(5.66 - 0.73 * t))], 0.105, 0.09, (t) => Math.sqrt(Math.max(0.004, 1 - t ** 1.6)), 0, D ? 10 : 3, D ? 9 : 4));
+  out.push(...sovBump(H, 1, (t) => [5.66 - 0.73 * t, H.angAt(5.66 - 0.73 * t, gy(5.66 - 0.73 * t))], 0.105, 0.09, (t) => Math.sqrt(Math.max(0.004, 1 - t ** 1.6)), 0, D ? 14 : 3, D ? 9 : 4, D ? 0.0105 : 0.002));
   if (D) {
     const zs = ornSteps(8, 5.67, 6.26);
     out.push(hunTint(new HunMesh().grid(zs.map((z) => {
       const w = 0.1 * ((6.265 - z) / 0.6) ** 0.8;
       const a = H.angAt(z, gy(z));
-      return [-1, 0, 1].map((q) => v(...H.pt(z, a + (q * w) / H.arc(z, a), 0.0025)));
+      return ornSteps(6, -1, 1).map((q) => v(...H.pt(z, a + (q * w) / H.arc(z, a), 0.0025)));
     }), () => v(1, -0.6, 0)).geo(1), 0x2a1c1a, 0.1));
   }
   // ---- Sırtın solunda omuzda uzun kaporta, ardında küçük hava çıkışı

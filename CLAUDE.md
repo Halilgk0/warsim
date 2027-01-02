@@ -930,7 +930,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
         (`j_tiptank`) Almanya ve Japonya'da da görünür: F-104G/J'nin uç tankını açan tek düğüm odur, eskiden gizliydi ve tank hiç açılamıyordu.
       - F-104J bomba taşımaz. F-1 yedi askılı (750/500 lb, J/LAU-3, uçlarda Sidewinder); gemisavar füzesi yok. Üçünde de flare ve chaff atıcısı
         kaynaklarda yok: eklenmedi.
-      - Boya reçetesi ortak: `ozel_t2.py` (`doku.py` `f1` → `t2`). `DOKU_SUS=1`: T-2'nin Blue Impulse boyası (`boya-blueimpulse`, sıradışı).
+      - Dokular 2K ve masaüstü Ultra'sı için 4K (`public/ucak4k`; Blue Impulse dahil). Boya reçetesi ortak: `ozel_t2.py` (`doku.py` `f1` → `t2`). `DOKU_SUS=1`: T-2'nin Blue Impulse boyası (`boya-blueimpulse`, sıradışı).
         Hinomarular gölgelendiricide: `jp54` (F-104J; yalnız gövdede beyaz kenar), `jp71` (T-2, F-1; kanatta da).
       - Ölçüm: iniş 48/48; kalkış en ağır yükte 1.230–1.540 m; F-1 madene 5 × 750 lb, 76 roket ve pikeyle 4/4 yıkım. 4'e 4 (8 koşu, yalnız top; kayıp
         bizim–onların): T-2–MiG-15 0–9, T-2–MiG-17F 0–3, F-104J–MiG-21F-13 8–2 (F-104G 11–2: ikisi de dalıp geçer, dönüş savaşında zayıf).
