@@ -2994,6 +2994,7 @@ export class Game {
    * oyuncuya ikinci pencere çıkmaz.
    */
   private inviteFrame(): void {
+    if (import.meta.env.DEV && $('loading').classList.contains('hidden')) void this.invite.preview();
     const now = performance.now();
     const free = (): boolean => this.mode === 'menu' && !this.coverOpen && !this.friends.isOpen && !this.lobby.isOpen && this.menu.calm
       && !this.tutorial.busy && !this.supportDue && !this.cleanupDue && !this.giftDue && $('loading').classList.contains('hidden');
