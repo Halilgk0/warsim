@@ -25,6 +25,9 @@ interface GunSkin {
   pars: THREE.Vector3[];
   /** Çok namlulu araç: bütün namlu uçları (beşik eksenine göre; düğümler muzzle0…; yoksa boş, tek uç tip). */
   tips: THREE.Vector3[];
+  /** Dönen kısımda kendi başına dönen antenlerin eksenleri (parçalar sp<i>) ve raydaki füzelerin sayısı (ms<i>, beşik ekseninde). */
+  spins: THREE.Vector3[];
+  stores: number;
 }
 
 /** Dokulu topun parçaları: yakın (anahtar parça adı), orta (+'orta') ve uzak (+'lod') görünüşler; yoksa yalnız yakın. */
@@ -36,6 +39,8 @@ export type BakedGun = {
   links: { A: THREE.Vector3; B: THREE.Vector3 }[];
   pars: THREE.Vector3[];
   tips: THREE.Vector3[];
+  spins: THREE.Vector3[];
+  stores: number;
 };
 
 /**
@@ -123,7 +128,15 @@ async function loadBody(src: AAWeaponId): Promise<GunBody> {
     if (!t) break;
     tips.push(t.position.clone().sub(pivot));
   }
-  return { geos, normal, ao, pivot, tip, metal: !!muzzle, links, pars, tips };
+  const spins: THREE.Vector3[] = [];
+  for (let i = 0; ; i++) {
+    const p = g.scene.getObjectByName(`sp${i}`);
+    if (!p) break;
+    spins.push(p.position.clone());
+  }
+  let stores = 0;
+  while (geos.has(`ms${stores}`)) stores++;
+  return { geos, normal, ao, pivot, tip, metal: !!muzzle, links, pars, tips, spins, stores };
 }
 
 /** Yapı malzemesi başına (hasar değeri yapıya özgü) top başına bir dokulu malzeme. */
@@ -137,5 +150,5 @@ export function bakedGun(w: AAWeaponId, src: THREE.Material): BakedGun | null {
   if (!per) mats.set(src, (per = new Map()));
   let mat = per.get(w);
   if (!mat) per.set(w, (mat = archBakedMaterial(src, sk.maps, 0.5, 0, false, sk.metal)));
-  return { geos: sk.geos, mat, pivot: sk.pivot, tip: sk.tip, links: sk.links, pars: sk.pars, tips: sk.tips };
+  return { geos: sk.geos, mat, pivot: sk.pivot, tip: sk.tip, links: sk.links, pars: sk.pars, tips: sk.tips, spins: sk.spins, stores: sk.stores };
 }

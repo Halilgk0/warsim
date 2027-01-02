@@ -637,6 +637,9 @@ function aaGun(w: AAWeaponId, mat: THREE.Material, baked = false): THREE.Group {
   let recoilBack = 0.1;
   /** Çok namlulu aracın bütün namlu uçları (beşik eksenine göre). */
   let vtips: THREE.Vector3[] = [];
+  /** Kodla kurulan modelin raydaki füzeleri ve dönen antenleri (eksenin yeriyle). */
+  const sb: ArchBatch[] = [];
+  const spb: [ArchBatch, THREE.Vector3][] = [];
   const P = GUN_PAINT[w];
   const D = COL.steel;
   const M = SURF.metal;
@@ -1604,7 +1607,10 @@ function aaGun(w: AAWeaponId, mat: THREE.Material, baked = false): THREE.Group {
       if (!AA_WEAPONS[w].vehicle) break;
       const vs = vehicleShape(w);
       pitchG.position.copy(vs.pivot);
-      vehicleCode(w, P, base, yb, pb, rb, vs.pivot, vs.tips);
+      vehicleCode(w, P, base, yb, pb, rb, vs.pivot, vs.tips, {
+        store: () => sb[sb.push(new ArchBatch()) - 1],
+        spin: (x, y, z) => spb[spb.push([new ArchBatch(), new THREE.Vector3(x, y, z)]) - 1][0],
+      });
       vtips = vs.tips;
       const g = AA_VEHICLE_GEO[w];
       recoilLen = g?.recoil[0] ?? (AA_WEAPONS[w].bore >= 35 ? 0.2 : 0.03);
@@ -1623,32 +1629,42 @@ function aaGun(w: AAWeaponId, mat: THREE.Material, baked = false): THREE.Group {
   }
   /** Yakın, orta, uzak görünüşün ağları (yalnız yeni hat; setGunLevel). */
   const levels: THREE.Mesh[][] = [[], [], []];
-  for (const [bt, grp, key] of [[base, g, 'base'], [yb, yawG, 'yaw'], [pb, pitchG, 'pitch'], [rb, recoilG, 'recoil']] as const) {
-    if (!sk?.geos.get(key)) {
-      bt.build(grp, mat);
-      continue;
-    }
+  /** Dokulu modelin bir parçası (üç görünüşüyle) gruba. */
+  const lay = (b: NonNullable<typeof sk>, to: THREE.Object3D, key: string): void => {
     for (const [lv, k] of [[0, key], [1, `${key}orta`], [2, `${key}lod`]] as const) {
-      const geo = sk.geos.get(k);
+      const geo = b.geos.get(k);
       if (!geo) continue;
-      const mesh = new THREE.Mesh(geo, sk.mat);
+      const mesh = new THREE.Mesh(geo, b.mat);
       mesh.visible = lv === 0;
-      grp.add(mesh);
+      to.add(mesh);
       levels[lv].push(mesh);
     }
+  };
+  for (const [bt, grp, key] of [[base, g, 'base'], [yb, yawG, 'yaw'], [pb, pitchG, 'pitch'], [rb, recoilG, 'recoil']] as const) {
+    if (sk?.geos.get(key)) lay(sk, grp, key);
+    else bt.build(grp, mat);
   }
+  // Raydaki füzeler: k. atış k. parça, atılınca gizlenir (syncAA). Arama radarının anteni: taretle döner, üstünde kendi başına da.
+  const stores = Array.from({ length: sk ? sk.stores : sb.length }, (_, i) => {
+    const o = new THREE.Group();
+    if (sk) lay(sk, o, `ms${i}`);
+    else sb[i].build(o, mat);
+    pitchG.add(o);
+    return o;
+  });
+  const spins = Array.from({ length: sk ? sk.spins.length : spb.length }, (_, i) => {
+    const o = new THREE.Group();
+    o.position.copy(sk ? sk.spins[i] : spb[i][1]);
+    if (sk) lay(sk, o, `sp${i}`);
+    else spb[i][0].build(o, mat);
+    yawG.add(o);
+    return o;
+  });
   // Bağlantılar (denge silindirleri): gövde ve kol dönen kısma, beşiğin açısına göre duruş (LinkNode)
   sk?.links.forEach((ln, i) => {
     for (const [rod, key] of [[false, `la${i}`], [true, `lb${i}`]] as const) {
       const node = new LinkNode(pitchG, ln.A, ln.B, rod);
-      for (const [lv, k] of [[0, key], [1, `${key}orta`], [2, `${key}lod`]] as const) {
-        const geo = sk.geos.get(k);
-        if (!geo) continue;
-        const mesh = new THREE.Mesh(geo, sk.mat);
-        mesh.visible = lv === 0;
-        node.add(mesh);
-        levels[lv].push(mesh);
-      }
+      lay(sk, node, key);
       yawG.add(node);
     }
   });
@@ -1657,14 +1673,7 @@ function aaGun(w: AAWeaponId, mat: THREE.Material, baked = false): THREE.Group {
     const node = new ParallelNode(pitchG);
     node.position.copy(P);
     parNodes.push(node);
-    for (const [lv, k] of [[0, `lp${i}`], [1, `lp${i}orta`], [2, `lp${i}lod`]] as const) {
-      const geo = sk.geos.get(k);
-      if (!geo) continue;
-      const mesh = new THREE.Mesh(geo, sk.mat);
-      mesh.visible = lv === 0;
-      node.add(mesh);
-      levels[lv].push(mesh);
-    }
+    lay(sk, node, `lp${i}`);
     yawG.add(node);
   });
   const muzzle = new THREE.Object3D();
@@ -1690,7 +1699,7 @@ function aaGun(w: AAWeaponId, mat: THREE.Material, baked = false): THREE.Group {
   const bg = sk?.geos.get('base');
   if (bg && !bg.boundingSphere) bg.computeBoundingSphere();
   Object.assign(g.userData, {
-    yaw: yawG, pitch: pitchG, recoil: recoilG, muzzle, muzzles, weapon: w, recoilLen, recoilHi, recoilBack, fired: -1, recoilT: 1e9, baked: !!sk,
+    yaw: yawG, pitch: pitchG, recoil: recoilG, muzzle, muzzles, stores, spins, weapon: w, recoilLen, recoilHi, recoilBack, fired: -1, recoilT: 1e9, baked: !!sk,
     lods: levels[1].length || levels[2].length ? levels : null, lv: 0, radius: Math.max(bg?.boundingSphere?.radius ?? 0, tip.length() * 0.6, 1),
   });
   return g;
@@ -1704,6 +1713,13 @@ export function setGunLevel(u: Record<string, unknown>, lv: number): void {
   lods.forEach((list, i) => {
     for (const m of list) m.visible = i === lv;
   });
+}
+
+/** Rampada kalan füzeler görünür (ilk atılan 0.), arama radarının anteni gerçek hızında döner. Topta ikisi de yok. */
+export function poseStores(u: Record<string, unknown>, rounds: number, dt: number): void {
+  const w = AA_WEAPONS[u.weapon as AAWeaponId];
+  (u.stores as THREE.Object3D[]).forEach((o, k) => (o.visible = k >= w.mag - rounds));
+  for (const o of u.spins as THREE.Object3D[]) o.rotation.y += (dt * 2 * Math.PI) / (w.search?.turn ?? 1);
 }
 
 /**
@@ -3926,6 +3942,7 @@ export class StructureView {
         u.recoilT += simDt;
       }
       (u.recoil as THREE.Object3D).position.z = -recoilAt(u.recoilT, recoilLenAt(u, m.pitch), u.recoilBack);
+      poseStores(u, m.rounds, simDt);
     });
     // Dokulu topların görünüşü ekrandaki boyuna göre (yakın, orta, uzak); video kaydında hep yakın
     const now = performance.now() / 1000;

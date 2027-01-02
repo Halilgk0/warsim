@@ -11,8 +11,10 @@ import { quietShaders } from '../render/warm';
 import { buildAircraftModel, ensureSkin, groundLift, requestSkin, wantRich } from '../render/models';
 import { groundAngle } from '../sim/aircraft/flightModel';
 import { sound, type Ambience } from '../audio/sound';
-import { barrelOf, buildAAGun, muzzleDevice, recoilAt, recoilLenAt } from '../render/structures';
+import { barrelOf, buildAAGun, muzzleDevice, poseStores, recoilAt, recoilLenAt } from '../render/structures';
 import { ShowroomFlash } from '../render/effects';
+import { missileGeometry, missileSize, storeMaterial } from '../render/storeModels';
+import { MISSILES } from '../sim/aircraft/stores';
 import { ensureGunSkin, requestGunSkin } from '../render/gunSkins';
 import { AA_CLASS_NAMES, AA_CLASS_ORDER, AA_VEHICLE_ORDER, AA_WEAPONS, AA_WEAPON_ORDER, vehicleFloor, type AAWeaponId } from '../sim/structures/airDefense';
 
@@ -158,6 +160,8 @@ export class Hangar {
   private flash: ShowroomFlash | null = null;
   /** Vitrindeki topun ateş ritmi. */
   private shot = { cooldown: 1, rounds: 0, recoilT: 1e9, reloading: false };
+  /** Rampadan ayrılan füze: doğrultusu, hızı, yaşı ve son alevin anı (sn). */
+  private missile: { mesh: THREE.Mesh; dir: THREE.Vector3; v: number; t: number; lit: number } | null = null;
   /** Yapı malzemesi sis tanımlarını ister (arch.ts atmoSky); bu kadar yakında sis görünmez. */
   private readonly aaFog = new THREE.Fog(0xf6f1ea, 1e6, 2e6);
   private stateEl!: HTMLElement;
@@ -321,6 +325,7 @@ export class Hangar {
       this.rig = null;
       this.abEl.classList.add('hidden');
     }
+    this.dropMissile();
     if (!aa) this.flash?.clear();
     this.scene.fog = aa ? this.aaFog : null;
     this.hemi.color.set(aa ? 0xe4e9ee : 0xffffff);
@@ -381,7 +386,14 @@ export class Hangar {
     this.raf = requestAnimationFrame(this.animate);
   }
 
+  /** Uçan füzeyi sahneden al. */
+  private dropMissile(): void {
+    this.missile?.mesh.removeFromParent();
+    this.missile = null;
+  }
+
   close(): void {
+    this.dropMissile();
     this.isOpen = false;
     this.el.classList.add('hidden');
     this.setBurner(false);
@@ -504,6 +516,8 @@ export class Hangar {
     const s = this.shot;
     s.cooldown -= dt;
     s.recoilT += dt;
+    if (w.missile) return this.animateMissile(w, u, dt);
+    poseStores(u, w.mag, dt);
     if (s.cooldown <= 0) {
       s.reloading = false;
       s.recoilT = 0;
@@ -520,15 +534,58 @@ export class Hangar {
       s.cooldown += 1 / w.rate;
       if (w.mag > 0 && --s.rounds <= 0) {
         s.rounds = w.mag;
-        s.cooldown += w.reload;
+        // Radarlı aracın dakikalar süren doldurması vitrinde kısa
+        s.cooldown += w.stock ? 6 : w.reload;
         s.reloading = true;
-      }
+      } else if (w.burst && (w.mag - s.rounds) % w.burst.n === 0) s.cooldown += w.burst.pause;
     }
     (u.recoil as THREE.Object3D).position.z = -recoilAt(s.recoilT, recoilLenAt(u, -pitch.rotation.x), u.recoilBack as number);
     this.flash?.update(dt, this.camera);
     const busy = s.reloading && s.recoilT > 0.15;
     this.stateEl.classList.toggle('hidden', !busy);
-    if (busy) this.stateEl.textContent = w.drum ? L('Tambur değişiyor', 'Changing drum') : w.clip ? L('Tarak değişiyor', 'Changing clip') : L('Şarjör değişiyor', 'Changing magazine');
+    if (busy) this.stateEl.textContent = w.stock ? L('Mermi yükleniyor', 'Loading ammunition') : w.drum ? L('Tambur değişiyor', 'Changing drum') : w.clip ? L('Tarak değişiyor', 'Changing clip') : L('Şarjör değişiyor', 'Changing magazine');
+  }
+
+  /** Füzeli araç: birkaç saniyede bir füze rampadan kendi motoruyla ayrılıp çıkar; dördüncüden sonra rampa bir süre boş kalır, yeniden dolar. */
+  private animateMissile(w: (typeof AA_WEAPONS)[AAWeaponId], u: Record<string, unknown>, dt: number): void {
+    const s = this.shot;
+    const def = MISSILES[w.missile!.id];
+    const { L: len } = missileSize(def.id);
+    const pitch = u.pitch as THREE.Object3D;
+    if (s.cooldown <= 0) {
+      if (s.rounds <= 0) {
+        s.rounds = w.mag;
+        s.cooldown = 1.5;
+      } else {
+        this.dropMissile();
+        const tips = u.muzzles as THREE.Object3D[];
+        const mesh = new THREE.Mesh(missileGeometry(def.id, 1), storeMaterial());
+        mesh.castShadow = true;
+        pitch.getWorldQuaternion(mesh.quaternion);
+        const dir = pitch.getWorldDirection(new THREE.Vector3());
+        tips[(w.mag - s.rounds) % tips.length].getWorldPosition(mesh.position).addScaledVector(dir, -len / 2);
+        this.scene.add(mesh);
+        this.missile = { mesh, dir, v: 0, t: 0, lit: 0 };
+        s.cooldown = --s.rounds > 0 ? 3.4 : 6;
+      }
+    }
+    poseStores(u, s.rounds, dt);
+    const m = this.missile;
+    if (m) {
+      m.t += dt;
+      m.v += (def.thrust / def.mass) * dt;
+      m.mesh.position.addScaledVector(m.dir, m.v * dt);
+      // Motorun alevi lüleden geriye; kısa aralıkla yenilenir
+      if (m.t - m.lit > 0.02) {
+        m.lit = m.t;
+        this.flash?.fire(_mz.copy(m.mesh.position).addScaledVector(m.dir, -len / 2), _md.copy(m.dir).negate(), 40, 'plain');
+      }
+      if (m.t > 1.2) this.dropMissile();
+    }
+    this.flash?.update(dt, this.camera);
+    const empty = s.rounds <= 0 && !this.missile;
+    this.stateEl.classList.toggle('hidden', !empty);
+    if (empty) this.stateEl.textContent = L('Füzeler takılıyor', 'Loading missiles');
   }
 
   /** Vitrine uçağın modelini koy (pervaneler döndürülmek için kaydedilir). Uçak yerdeki duruşunda: kuyruk tekerlekli kuyruğu üstünde. */

@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { SURF, type ArchBatch, type Surf } from './arch';
 import { AA_WEAPONS, type AAWeaponId } from '../sim/structures/airDefense';
 import { AA_VEHICLE_GEO } from '../sim/structures/aaVehicleGeo';
+import { missileGeometry, missileSize } from './storeModels';
 
 type B = ArchBatch;
 type V3 = THREE.Vector3;
@@ -544,8 +545,85 @@ function type73(b: B, P: number, o: number): void {
   side(b, [[1.95 + o, 1.52], [2.72 + o, 0.9], [2.82 + o, 0.95], [2.05 + o, 1.6]], -1.1, 1.1, P);
 }
 
+/** Leopard 1 gövdesi (Gepard): yedi yol tekeri, geniş yan taşma, eğik burun, arkada yanları pancurlu motor güvertesi. */
+function leopard1(b: B, P: number): void {
+  both((s) => {
+    trackRun(b, s * 1.35, 0.55, 0.96, [-1.79, -1.1, -0.42, 0.27, 0.99, 1.67, 2.36], 0.323, 0.391, [-2.489, 0.724, 0.31], [3.124, 0.747, 0.3], P);
+    box(b, 0.62, 0.04, 6.3, s * 1.33, 1.06, -0.3, P);
+    // Yan kutular ve arkadaki soğutma pancurları
+    side(b, [[-0.9, 1.1], [2.5, 1.1], [2.3, 1.42], [-0.9, 1.5]], s > 0 ? 1.28 : -1.636, s > 0 ? 1.636 : -1.28, P);
+    for (let k = 0; k < 3; k++) box(b, 0.03, 0.04, 1.35, s * 1.62, 1.14 + k * 0.07, -2.35, D);
+    b.add(CYZ, 0.09, 0.09, 0.1, s * 0.86, 1.3, 3.05, 0, D, M);
+  });
+  side(b, [[-3.5, 0.55], [3.1, 0.44], [3.588, 0.915], [2.81, 1.445], [-0.9, 1.6], [-3.58, 1.68]], -1.0, 1.0, P);
+  front(b, [[-1.62, 1.1], [1.62, 1.1], [1.62, 1.35], [1.2, 1.68], [-1.2, 1.68], [-1.62, 1.35]], -3.58, -0.95, P);
+  box(b, 2.5, 0.4, 3.6, 0, 1.13, 0.85, P);
+  // Motorun havalandırma ızgarası, sürücü kapağı sağda
+  cyl(b, 0.55, 0.02, 0, 1.675, -2.2, D);
+  cyl(b, 0.3, 0.06, -0.55, 1.53, 1.9, P);
+}
+
+/** M48A5 gövdesi (XM246): altı yol tekeri, döküm burun, geniş çamurluk, arkada yüksek motor bölmesi. */
+function m48(b: B, P: number): void {
+  both((s) => {
+    trackRun(b, s * 1.46, 0.71, 1.24, [-2.556, -1.66, -0.875, -0.1, 0.673, 1.444], 0.33, 0.425, [-3.627, 0.972, 0.3], [2.24, 0.977, 0.33], P);
+    for (const z of [-2.277, -1.398, -0.613, 0.167, 0.942]) drumX(b, 0.1, 0.5, s * 1.46, 1.136, z, RUB);
+    box(b, 0.84, 0.04, 6.85, s * 1.41, 1.42, -0.63, P);
+    box(b, 0.5, 0.24, 1.9, s * 1.52, 1.45, 0.2, P);
+    box(b, 0.5, 0.2, 1.5, s * 1.52, 1.45, -1.9, P);
+    for (const x of [0.72, 0.95]) b.add(CYZ, 0.08, 0.08, 0.1, s * x, 1.38, 2.35, 0, D, M);
+  });
+  side(b, [[-3.9, 0.65], [1.9, 0.5], [2.757, 1.06], [1.9, 1.6], [-3.95, 1.6]], -1.03, 1.03, P);
+  side(b, [[-4.07, 1.2], [-1.9, 1.5], [-2.1, 1.86], [-3.9, 1.95], [-4.07, 1.85]], -0.95, 0.95, P);
+  box(b, 1.5, 0.6, 0.04, 0, 1.05, -4.0, D);
+  cyl(b, 0.3, 0.05, 0, 1.6, 1.6, P);
+}
+
+/** M730 (Chaparral): M548'in kısa gövdesi; önde açık kabin ve motor bölmesi, arkada alçak düz güverte, yanlarda lastik örtü. */
+function m730(b: B, P: number): void {
+  both((s) => {
+    trackRun(b, s * 1.08, 0.381, 0.74, [-0.555, 0.13, 0.87, 1.615, 2.295], 0.305, 0.35, [3.045, 0.565, 0.25], [-1.267, 0.41, 0.25], P);
+    box(b, 0.03, 0.48, 4.6, s * 1.31, 0.42, 0.85, RUB);
+    // Kabinin yan levhaları
+    side(b, [[1.536, 0.885], [3.325, 0.885], [3.435, 1.948], [1.536, 1.97]], s > 0 ? 1.27 : -1.325, s > 0 ? 1.325 : -1.27, P);
+    b.add(CYZ, 0.08, 0.08, 0.08, s * 1.0, 1.2, 3.58, 0, D, M);
+  });
+  side(b, [[-1.99, 0.43], [3.21, 0.43], [3.424, 0.835], [3.3, 1.346], [-1.99, 1.346]], -0.86, 0.86, P);
+  box(b, 2.54, 0.46, 3.5, 0, 0.885, -0.24, P);
+  box(b, 2.62, 0.62, 0.934, 0, 1.346, 2.0, P);
+  // Burun, kabinin tabanı ve oturaklar, motor ızgaraları, fırlatmada camı örten demir siper (önde katlı)
+  side(b, [[3.33, 0.885], [3.43, 0.84], [3.708, 1.455], [3.737, 1.866], [3.43, 1.948]], -1.24, 1.24, P);
+  box(b, 2.5, 0.04, 0.86, 0, 1.35, 2.9, 0x3b3c33);
+  box(b, 2.2, 0.35, 0.18, 0, 1.45, 2.58, D);
+  both((s) => box(b, 0.75, 0.02, 0.6, s * 0.75, 1.966, 2.0, D));
+  box(b, 2.3, 0.06, 0.5, 0, 1.6, 3.95, P);
+  cyl(b, 0.74, 0.12, 0, 1.346, 0, P);
+}
+
+/** MT-LB gövdesi (Strela-10M): altı büyük yol tekeri, alçak ve geniş, uzun eğik burun. */
+function mtlb(b: B, P: number): void {
+  both((s) => {
+    trackRun(b, s * 1.25, 0.35, 0.86, [-0.74, 0, 0.74, 1.48, 2.22, 2.96], 0.335, 0.371, [3.713, 0.668, 0.26], [-1.5, 0.56, 0.272], P);
+    box(b, 0.44, 0.03, 5.9, s * 1.23, 1.03, 0.95, P);
+    b.add(CYZ, 0.09, 0.09, 0.12, s * 1.15, 1.35, 3.1, 0, D, M);
+  });
+  side(b, [[-1.93, 0.385], [3.875, 0.385], [4.4, 1.227], [3.18, 1.35], [-1.93, 1.35]], -0.965, 0.965, P);
+  front(b, [[-1.42, 1.055], [1.42, 1.055], [1.26, 1.47], [0.837, 1.655], [-0.837, 1.655], [-1.26, 1.47]], -1.93, 2.93, P);
+  side(b, [[2.9, 1.06], [4.35, 1.1], [4.4, 1.227], [3.18, 1.45], [2.93, 1.655], [2.9, 1.655]], -1.0, 1.0, P);
+  // Dalga levhası (kalkık), kapaklar, arkada iki yan kutu
+  side(b, [[3.85, 1.35], [4.5, 1.62], [4.48, 1.66], [3.83, 1.39]], -1.0, 1.0, P);
+  both((s) => {
+    cyl(b, 0.29, 0.07, s * 0.47, 1.655, 2.2, P);
+    box(b, 0.3, 0.2, 0.55, s * 0.95, 1.5, -1.5, P);
+  });
+  cyl(b, 0.14, 0.2, 0, 1.655, 1.45, P);
+}
+
+/** Raydaki füzeler ve dönen anten için parça açan işlevler (structures.ts aaGun): füze beşik ekseninde, anten verilen dikey eksende. */
+export interface VehicleExtra { store: () => B; spin: (x: number, y: number, z: number) => B }
+
 /** Kodla kurulan model: gövde, dönen kısım, beşik, namlular. tips: beşik eksenine göre namlu uçları (Blender ölçüsü ya da tahmin). */
-export function vehicleCode(w: AAWeaponId, P: number, base: B, yb: B, pb: B, rb: B, pivot: V3, tips: V3[]): void {
+export function vehicleCode(w: AAWeaponId, P: number, base: B, yb: B, pb: B, rb: B, pivot: V3, tips: V3[], ex: VehicleExtra): void {
   const py = pivot.y;
   switch (w) {
     case 'm13':
@@ -772,6 +850,98 @@ export function vehicleCode(w: AAWeaponId, P: number, base: B, yb: B, pb: B, rb:
       boxc(pb, 1.5, 0.3, 0.3, 0, 0, 0.05, P);
       break;
     }
+    case 'gepard': {
+      leopard1(base, P);
+      // Dar orta gövde (önde eğik), iki yanda top kutularının oturduğu omuzlar, arkada radarın kaidesi
+      cyl(yb, 1.05, 0.14, 0, 1.56, 0, P);
+      side(yb, [[-1.3, 1.68], [1.4, 1.62], [1.85, 1.95], [1.45, 2.72], [-0.75, 2.795], [-1.3, 2.6]], -0.56, 0.56, P);
+      side(yb, [[-1.0, 1.68], [1.15, 1.64], [1.25, 1.95], [-1.0, 2.1]], -1.02, 1.02, P);
+      box(yb, 0.95, 1.0, 0.45, 0, 1.75, -1.4, P);
+      both((s) => cyl(yb, 0.1, 0.1, s * 0.2, 2.78, 0.95, P));
+      cyl(yb, 0.42, 0.06, 0, 2.77, 0.3, P);
+      // Sis havanları, önde izleme radarının küresi
+      both((s) => { for (let k = 0; k < 3; k++) b2tube(yb, s * (0.72 + k * 0.13), 1.98, 1.35, 0.04, 0.22); });
+      b2tube(yb, 0, pivot.y - 0.07, 1.6, 0.42, 0.4, P);
+      ball(yb, 0.38, 0.38, 0.36, 0, pivot.y - 0.07, 2.05, P);
+      // Arama radarı: kaide, kol, geniş çukur yansıtıcı
+      const r = ex.spin(0, 2.96, -1.385);
+      cyl(r, 0.2, 0.2, 0, -0.2, 0, P);
+      box(r, 0.14, 0.5, 0.16, 0, 0, -0.08, D);
+      boxc(r, 0.5, 0.6, 0.05, 0, 0.78, -0.02, 0x2b2c2a);
+      both((s) => boxc(r, 0.44, 0.56, 0.05, s * 0.44, 0.78, 0.07, 0x2b2c2a, -s * 0.42));
+      rod(r, 0, 0.5, 0.05, 0, 0.72, 0.42, 0.06, D);
+      // Topların zırhlı kutuları (gövdenin dışında), namlu kovanları
+      for (const t of tips) {
+        const s = Math.sign(t.x) || 1;
+        front(pb, [[t.x - s * 0.24, -0.26], [t.x + s * 0.34, -0.2], [t.x + s * 0.34, 0.12], [t.x - s * 0.1, 0.27], [t.x - s * 0.24, 0.27]], -0.95, 0.95, P);
+        boxc(pb, 0.3, 0.3, 0.7, t.x, t.y, 1.25, P);
+        tubeZ(rb, 0.06, 0.9, t.x, t.y, 1.5, D);
+        tubeZ(rb, 0.035, t.z - 2.7, t.x, t.y, 2.4);
+        tubeZ(rb, 0.06, 0.32, t.x, t.y, t.z - 0.32);
+      }
+      drumX(pb, 0.26, 1.5, 0, 0, 0, P);
+      break;
+    }
+    case 'xm246': {
+      m48(base, P);
+      // Uzun, dik yanlı taret; önde sağda izleme radarının küresi, solda nişangâh kutusu, arkada arama radarının kubbesi (dışı dönmez)
+      cyl(yb, 1.15, 0.2, 0, 1.6, 0, P);
+      side(yb, [[-2.25, 1.9], [-0.7, 1.72], [0.4, 1.7], [1.3, 1.85], [1.3, 2.8], [0.9, 2.91], [-2.25, 2.91]], -0.56, 0.56, P);
+      for (const s of [-1, 1]) side(yb, [[-2.25, 1.9], [-0.7, 1.72], [0.4, 1.7], [1.35, 1.88], [1.35, 2.78], [-2.25, 2.85]], s > 0 ? 0.56 : -1.24, s > 0 ? 1.24 : -0.56, P);
+      side(yb, [[1.3, 1.9], [2.2, 1.95], [2.05, 2.8], [1.3, 2.85]], 0.62, 1.2, P);
+      box(yb, 0.4, 0.34, 0.5, 1.4, 2.25, 0.95, P);
+      ball(yb, 0.5, 0.5, 0.5, -1.05, 2.38, 1.8, 0x33322d);
+      cyl(yb, 0.36, 0.5, 0.05, 2.9, -1.78, P);
+      cyl(yb, 0.53, 0.3, 0.05, 3.42, -1.78, 0x33322d);
+      ball(yb, 0.53, 0.3, 0.53, 0.05, 3.7, -1.78, 0x33322d);
+      cyl(yb, 0.35, 0.1, -0.45, 2.91, -0.6, P);
+      cyl(yb, 0.35, 0.1, 0.5, 2.91, -0.6, P);
+      drumX(pb, 0.46, 1.08, 0, 0, 0, P);
+      side(pb, [[0, -0.45], [0.85, -0.3], [0.85, 0.3], [0, 0.45]], -0.52, 0.52, P);
+      for (const t of tips) {
+        tubeZ(rb, 0.06, 0.9, t.x, t.y, 0.8, D);
+        tubeZ(rb, 0.035, t.z - 2.0, t.x, t.y, 1.7);
+        tubeZ(rb, 0.07, 0.32, t.x, t.y, t.z - 0.32);
+      }
+      break;
+    }
+    case 'chaparral': {
+      m730(base, P);
+      // Kaide, camlı nişancı kulesi: önde eğik siper, üstte yarım silindir cam
+      cyl(yb, 0.55, 0.66, 0, 1.5, 0, P);
+      box(yb, 1.12, 0.78, 1.41, 0, 2.146, 0.075, P);
+      side(yb, [[0.78, 2.15], [1.15, 1.95], [1.4, 2.0], [1.4, 2.3], [0.78, 2.93]], -0.52, 0.52, P);
+      drumX(yb, 0.38, 0.9, 0, 2.93, -0.06, GLASS);
+      both((s) => box(yb, 0.1, 0.34, 0.9, s * 0.5, 2.9, -0.06, P));
+      // Kollar ve dört ray
+      both((s) => {
+        boxc(pb, 0.16, 0.34, 1.1, s * 0.66, 0, -0.1, P);
+        drumX(pb, 0.2, 0.3, s * 0.6, 0, 0, P);
+      });
+      for (const t of tips) boxc(pb, 0.07, 0.09, 1.75, t.x - Math.sign(t.x) * 0.12, t.y, t.z - 1.6, D);
+      railMissiles(ex, w, tips);
+      break;
+    }
+    case 'strela10': {
+      mtlb(base, P);
+      // Dönen halka, eğik mavi camlı nişancı penceresi, kabı taşıyan direk
+      cyl(yb, 0.72, 0.07, 0, 1.655, 0, P);
+      side(yb, [[-0.5, 1.72], [0.62, 1.72], [0.05, 2.3], [-0.35, 2.3]], -0.4, 0.4, 0x50594a);
+      side(yb, [[0.6, 1.78], [0.64, 1.8], [0.13, 2.28], [0.09, 2.26]], -0.34, 0.34, 0x3d4470);
+      both((s) => box(yb, 0.1, pivot.y - 2.05, 0.3, s * 0.24, 2.05, -0.12, 0x50594a));
+      // Kaplar, orta kutu ve uzaklık ölçen radarın çanağı; her kabın ön kapağı atılınca düşer, arkası koyu boru
+      boxc(pb, 1.3, 0.08, 1.1, 0, 0.02, 0.1, P);
+      boxc(pb, 0.62, 0.22, 1.35, 0, 0.17, -0.1, 0x6e7467);
+      b2disc(pb, 0, 0.17, 0.72, 0.31);
+      for (const t of tips) {
+        boxc(pb, 0.31, 0.31, t.z + 0.98 - 0.05, t.x, t.y, (t.z - 0.05 - 0.98) / 2, 0x616a47);
+        boxc(pb, 0.24, 0.24, 0.02, t.x, t.y, t.z - 0.045, 0x1b1d19);
+        const lid = ex.store();
+        boxc(lid, 0.3, 0.3, 0.045, t.x, t.y, t.z - 0.022, 0x74795a);
+        boxc(lid, 0.14, 0.14, 0.03, t.x, t.y, t.z + 0.01, 0x676d4b);
+      }
+      break;
+    }
     case 'lightaa1': {
       mk6(base, P, midZ(w, 0.1));
       // Köşeli küçük taret, önde namlu yarığı, tepede yuvarlak kapak ve arama ışığı
@@ -929,6 +1099,15 @@ export function vehicleCode(w: AAWeaponId, P: number, base: B, yb: B, pb: B, rb:
 }
 
 /** Radar çanağı: ince, öne bakan disk ve göbek. */
+/** İleri bakan kısa boru (sis havanı, radar kovanı). */
+const b2tube = (b: B, x: number, y: number, z: number, r: number, len: number, c = D) => b.add(CYZ, r, r, len, x, y, z, 0, c, M);
+
+/** Raydaki füzeler: uçandaki biçimin aynısı (sade görünüş), ucu tips'te. Atılan parça gizlenir (structures.ts poseStores). */
+function railMissiles(ex: VehicleExtra, w: AAWeaponId, tips: V3[]): void {
+  const id = AA_WEAPONS[w].missile!.id;
+  for (const t of tips) ex.store().push(missileGeometry(id, 0), null, M, 0, t.x, t.y, t.z - missileSize(id).L / 2);
+}
+
 function b2disc(b: B, x: number, y: number, z: number, r: number): void {
   b.add(CYZ, r, r, 0.05, x, y, z, 0, 0x8e9290, M);
   b.add(CYZ, r * 0.15, r * 0.15, 0.25, x, y, z + 0.05, 0, D, M);

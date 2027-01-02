@@ -1378,10 +1378,10 @@ const UK_MISSILES: Record<string, UkMissile> = {
  * geriye metre. MIM-72C: koyu gri sivri burunda ok kanatçıklar, zeytin gövdede beyaz bantlar, geniş kanatlar. 9M37M: baştan sona açık gri, küçük
  * kanatçıklar, yanlarda ikişer koyu tapa camı, kuyrukta kanatlar ve dümencikler.
  */
-interface SamMissile { L: number; R: number; shaft: number; canard: [number, number][]; canardLook: Look; fin: [number, number][]; finLook: Look; nose: [number, number][]; parts: [number, number, Look][]; rings: number[]; bore: number }
+interface SamMissile { L: number; R: number; shaft: number; canard: [number, number][]; canardLook: Look; bars?: Look; fin: [number, number][]; finLook: Look; nose: [number, number][]; parts: [number, number, Look][]; rings: number[]; bore: number }
 const SAM = {
   grey: { color: 0x4f5157, shine: 1.1 }, olive: { color: 0x615839, shine: 0.55 }, white: { color: 0xcfcbbd, shine: 0.55 }, pale: { color: 0x959080, shine: 0.6 }, red: { color: 0x70463c, shine: 0.5 },
-  eye: { color: 0x22262b, shine: 1.8 },
+  eye: { color: 0x2c3640, shine: 1.8 },
 } as const;
 const SAM_MISSILES: Record<string, SamMissile> = {
   mim72c: {
@@ -1390,7 +1390,7 @@ const SAM_MISSILES: Record<string, SamMissile> = {
     parts: [[0.46, 0.64, SAM.grey], [0.64, 0.79, SAM.white], [0.79, 0.84, SAM.olive], [0.84, 0.93, SAM.white], [0.93, 1.44, SAM.olive], [1.44, 1.5, SAM.white], [1.5, 2.84, SAM.olive]], rings: [0.815, 1.135, 2.17, 2.215, 2.26], bore: 0.05,
   },
   '9m37m': {
-    L: 2.19, R: 0.06, shaft: 0.28, canard: [[0.056, 0.2], [0.1, 0.325], [0.1, 0.345], [0.056, 0.345]], canardLook: SAM.red, fin: [[0.056, 1.71], [0.18, 1.83], [0.18, 1.965], [0.056, 1.945]], finLook: SAM.pale,
+    L: 2.19, R: 0.06, shaft: 0.28, canard: [[0.056, 0.2], [0.1, 0.325], [0.1, 0.345], [0.056, 0.345]], canardLook: SAM.pale, bars: SAM.red, fin: [[0.056, 1.71], [0.18, 1.83], [0.18, 1.965], [0.056, 1.945]], finLook: SAM.pale,
     nose: [[0, 0], [0.005, 0.027], [0.016, 0.043], [0.03, 0.049], [0.2, 0.0595], [0.22, 0.06]], parts: [[0.22, 2.1, SAM.pale]], rings: [0.19, 0.345, 0.5, 0.97], bore: 0.034,
   },
 };
@@ -1400,10 +1400,15 @@ function samMissile(t: Tris, d: SamMissile, q: number, part: 'all' | 'body' | 'c
   const z = (s: number) => L / 2 - s;
   const W = V(0, 0, 1);
   const th = 0.008;
-  if (part === 'canard') {
-    plate(t, d.canard.map(([r, s]): [number, number] => [r, d.shaft - s]), V(0, 0, 0), V(0, 1, 0), W, th, d.canardLook);
-    return;
-  }
+  // Kanatçık ve üstündeki üç şerit (uzakta şeritler yok)
+  const canard = (U: THREE.Vector3, at: (s: number) => number): void => {
+    plate(t, d.canard.map(([r, s]): [number, number] => [r, at(s)]), V(0, 0, 0), U, W, th, d.canardLook);
+    if (!d.bars || q === 2) return;
+    const [[r0, s0], [r1, s1]] = d.canard;
+    const edge = (s: number) => Math.min(r1, r0 + ((s - s0) / (s1 - s0)) * (r1 - r0)) - 0.004;
+    for (const a of [0.238, 0.274, 0.31]) plate(t, [[R + 0.001, at(a)], [edge(a), at(a)], [edge(a + 0.026), at(a + 0.026)], [R + 0.001, at(a + 0.026)]], V(0, 0, 0), U, W, th + 0.003, d.bars);
+  };
+  if (part === 'canard') return canard(V(0, 1, 0), (s) => d.shaft - s);
   const seg = q === 1 ? 20 : q === 0 ? 10 : 6;
   const last = d.parts[d.parts.length - 1];
   const pts = q === 2 ? [d.nose[0], d.nose[3], d.nose[d.nose.length - 1]] : d.nose;
@@ -1422,7 +1427,10 @@ function samMissile(t: Tris, d: SamMissile, q: number, part: 'all' | 'body' | 'c
       else plate(t, p.map(([r, s]): [number, number] => [r, z(s)]), V(0, 0, 0), U, W, th, l);
     };
     blade(d.fin, d.finLook);
-    if (part === 'all') blade(d.canard, d.canardLook);
+    if (part === 'all') {
+      if (q === 2) blade(d.canard, d.canardLook);
+      else canard(U, z);
+    }
     if (q !== 1 || d.L > 2.5) continue;
     // 9M37M: tapanın camları (her yanda iki) ve kuyruktaki dümencik
     const Y = V(Math.sin(a + Math.PI / 4), Math.cos(a + Math.PI / 4), 0);
