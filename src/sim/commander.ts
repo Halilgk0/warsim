@@ -702,7 +702,7 @@ export class Commander {
     }
     // Derinleştirme yeni ocaktan ucuz ve çabuk döner; biri bitmeden ötekine geçilmez
     if (deep && !mineHurt && !mines.some((m) => m.deepen)) {
-      const old = mines.find((m) => m.kind === 'mine' && m.active && !world.deepenRoom(m));
+      const old = mines.find((m) => m.kind === 'mine' && m.active && !('reason' in world.deepenPlace(m)));
       if (old) return { kind: 'deepen', cost: world.deepenCost(this.team), mine: old };
     }
     if (mineOk) return mine;

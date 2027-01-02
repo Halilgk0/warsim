@@ -84,6 +84,11 @@ export function nearestRoad(roads: readonly Road[], team: number, x: number, z: 
  * çakışması için. Dikdörtgenin boyu (halfL) yön doğrultusunda.
  */
 export function roadHitsRect(r: Road, cx: number, cz: number, halfW: number, halfL: number, headingRad: number, pad: number): boolean {
+  return roadInRect(r, cx, cz, halfW, halfL, headingRad, pad).hit;
+}
+
+/** Parçanın aynı dikdörtgenin içinde kalan boyu (m) ve bir ucunun içeride olup olmadığı. */
+export function roadInRect(r: Road, cx: number, cz: number, halfW: number, halfL: number, headingRad: number, pad: number): { hit: boolean; length: number; end: boolean } {
   const fx = dm.sin(headingRad);
   const fz = -dm.cos(headingRad);
   // Yerel eksenler: u ileri (boy), v yana (en)
@@ -110,7 +115,8 @@ export function roadHitsRect(r: Road, cx: number, cz: number, halfW: number, hal
   };
   const du = ub - ua;
   const dv = vb - va;
-  return clip(-du, ua + L) && clip(du, L - ua) && clip(-dv, va + W) && clip(dv, W - va);
+  const hit = clip(-du, ua + L) && clip(du, L - ua) && clip(-dv, va + W) && clip(dv, W - va);
+  return hit ? { hit, length: (t1 - t0) * dm.hypot2(du, dv), end: t0 === 0 || t1 === 1 } : { hit, length: 0, end: false };
 }
 
 /** Yolun yanındaki arsa: yapının merkezi ve yola bakan yönü. s: a ucundan uzaklık; side: hangi yan; depth: yarı derinlik. */

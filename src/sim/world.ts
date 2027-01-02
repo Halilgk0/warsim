@@ -22,7 +22,7 @@ import type { FormationType } from './ai/formation';
 import type { BeltId } from './aircraft/ammo';
 import { KEEP_KINDS, MOVABLE_KINDS, ROAD_KINDS, Structure, STRUCTURE_DEFS, flattenStructure, footprintOverlap, footprintsOverlap, isMine, type StructureKind } from './structures/structure';
 import {
-  GRID, LOT_LINE, ROAD_MAX, ROAD_MIN, ROAD_REACH, ROAD_SLOPE, ROAD_VERGE, TOWN_ROAD, lotAt, nearestRoad, projectOnRoad, roadComponents, roadHitsRect, type Road,
+  GRID, LOT_LINE, ROAD_MAX, ROAD_MIN, ROAD_REACH, ROAD_SLOPE, ROAD_VERGE, TOWN_ROAD, lotAt, nearestRoad, projectOnRoad, roadComponents, roadHitsRect, roadInRect, type Road,
 } from './roads';
 import { BASE_UPGRADES, bestRunwayHeading, newAirframe, pillarsBlockBase, runwayScore, type Airbase, type Airframe, type BaseUpgrade, type TakeoffRequest } from './structures/airbase';
 import { FIRE_STAFF, FIRE_UPGRADE_COST, FIRE_UPGRADE_STAFF, FIRE_UPGRADE_TIME, fireCrewFor, stationReaches } from './structures/fireStation';
@@ -1082,31 +1082,66 @@ export class World implements SimCtx {
 
   /**
    * Maden ocağı derin ocağa çevrilebilir mi (2027-01-02, kullanıcı: "ya sıfırdan kuruyoruz ya da olan bir maden ocağını seviye
-   * atlatıyoruz"). Olmuyorsa nedeni döner. Derin ocak daha geniş (160 × 124 m): bitişik kurulmuş yapıyla kenarları biraz örtüşebilir
-   * (yan yana kurulan iki ocakta olduğu gibi), daha çok örtüşürse çevrilmez.
+   * atlatıyoruz"). Olmuyorsa nedeni döner; yeri deepenPlace bulur.
    */
   deepenBlock(s: Structure): string | null {
     const def = STRUCTURE_DEFS.deepmine;
     if (s.kind !== 'mine' || !s.active) return L('Ocak hazır değil', 'The mine is not ready');
     if (s.deepen) return L('Çalışma sürüyor', 'Work is under way');
     if (def.requires && !this.teams[s.team].research.has(def.requires)) return `${L('Araştırma gerekli', 'Research required')}: ${TECH_BY_ID[def.requires].name}`;
-    const room = this.deepenRoom(s);
-    if (room) return room;
+    const place = this.deepenPlace(s);
+    if ('reason' in place) return place.reason;
     const cost = this.deepenCost(s.team);
     if (!this.canAfford(s.team, cost)) return `${L('Para yetmiyor', 'Not enough money')} (${fmtMoney(cost)})`;
     return null;
   }
 
-  /** Derin ocak bu ocağın yerine sığar mı; sığmıyorsa nedeni. */
-  deepenRoom(s: Structure): string | null {
+  /**
+   * Derin ocağın bu ocağın yerinde oturacağı nokta; sığmıyorsa nedeni. Derin ocak daha geniş (160 × 124 m): bitişik yapıdan ve yanından
+   * geçen yoldan en çok 12 m öteye kayar. Yine de bitişik yapıyla kenarları biraz örtüşebilir (yan yana kurulan iki ocakta olduğu gibi);
+   * ocağa gelen yolun ucu kapısının içinde kalabilir, içinden geçen yol kalamaz.
+   */
+  deepenPlace(s: Structure): { x: number; z: number } | { reason: string } {
     const def = STRUCTURE_DEFS.deepmine;
+    const SHIFT = 12;
     const wide = `${Math.round(def.halfW * 2)} × ${Math.round(def.halfL * 2)} m`;
-    for (const o of this.structures) {
-      if (o === s || o.destroyed) continue;
-      if (footprintOverlap(s, o, def) > (o.def.category === 'city' ? 12 : 24)) return L(`${o.name} çok yakın: derin ocak ${wide} yer ister`, `${o.name} is too close: a deep mine needs ${wide}`);
+    const reach = { ...def, halfW: def.halfW + SHIFT, halfL: def.halfL + SHIFT };
+    const near = this.structures.filter((o) => o !== s && !o.destroyed && footprintOverlap(s, o, reach) > 0);
+    const roads = this.roads.filter((r) => roadHitsRect(r, s.pos.x, s.pos.z, reach.halfW, reach.halfL, s.heading, ROAD_VERGE));
+    const fits = (x: number, z: number) => {
+      const st = footprintStats(x, z, def.halfW, def.halfL, s.heading, BUILD_WET);
+      return st.max - st.min <= def.maxRelief;
+    };
+    const fx = dm.sin(s.heading);
+    const fz = -dm.cos(s.heading);
+    const spots: { x: number; z: number; score: number }[] = [];
+    let reason = L('Çevresi çok engebeli', 'The ground around it is too uneven');
+    const free = !near.length && !roads.length;
+    for (let u = -SHIFT; u <= SHIFT; u += 4) {
+      for (let v = -SHIFT; v <= SHIFT; v += 4) {
+        if (free && (u || v)) continue;
+        const x = s.pos.x + fx * u - fz * v;
+        const z = s.pos.z + fz * u + fx * v;
+        let score = dm.hypot2(u, v) * 0.25;
+        let block = '';
+        for (const o of near) {
+          const over = footprintOverlap(s, o, def, x, z);
+          if (over > (o.def.category === 'city' ? 12 : 24)) block = L(`${o.name} çok yakın: derin ocak ${wide} yer ister`, `${o.name} is too close: a deep mine needs ${wide}`);
+          score += over;
+        }
+        for (const r of roads) {
+          const run = roadInRect(r, x, z, def.halfW, def.halfL, s.heading, ROAD_VERGE - 0.5);
+          if (run.length > (run.end ? 16 : 0)) block ||= L(`Yanından geçen yol engelliyor: derin ocak ${wide} yer ister`, `The road beside it is in the way: a deep mine needs ${wide}`);
+          score += run.length * 3;
+        }
+        if (block) {
+          if (!u && !v) reason = block;
+        } else spots.push({ x, z, score });
+      }
     }
-    const stats = footprintStats(s.pos.x, s.pos.z, def.halfW, def.halfL, s.heading, BUILD_WET);
-    return stats.max - stats.min > def.maxRelief ? L('Çevresi çok engebeli', 'The ground around it is too uneven') : null;
+    spots.sort((a, b) => a.score - b.score);
+    const spot = spots.find((p) => fits(p.x, p.z));
+    return spot ? { x: spot.x, z: spot.z } : { reason };
   }
 
   /** Derinleştirmeyi başlat: bedeli peşin, ocak o sırada çalışmayı sürdürür. */
@@ -1123,6 +1158,8 @@ export class World implements SimCtx {
     const old = s.name;
     s.deepen = null;
     s.richness = Math.max(s.richness, deepRichness(s.pos.x, s.pos.z));
+    const place = this.deepenPlace(s);
+    if (!('reason' in place)) s.pos.set(place.x, s.pos.y, place.z);
     s.turnInto('deepmine');
     s.name = this.structureName(s.team, 'deepmine');
     flattenStructure(s.kind, s.pos.x, s.pos.z, s.heading, s.pos.y);

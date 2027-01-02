@@ -9,6 +9,7 @@ import { fireCrewFor, roadLinked, stationReaches } from '../../src/sim/structure
 import { deserializeWorld, serializeWorld } from '../../src/sim/save';
 import { stateHash } from '../../src/sim/stateHash';
 import { runCommand as issue } from '../../src/sim/commands';
+import { roadInRect } from '../../src/sim/roads';
 import { applyTerrainEdits, captureTerrainEdits, footprintStats, loadMap } from '../../src/sim/terrain';
 import { MAP_SIZE } from '../../src/sim/mapData';
 
@@ -143,7 +144,33 @@ if (!bolum || bolum === 'cevir') {
   const d = W2.structures.find((s) => s.kind === 'aa' && s.team === 0 && Math.hypot(s.pos.x - n.pos.x, s.pos.z - n.pos.z) < 300)!;
   d.pos.x = n.pos.x + 90;
   d.pos.z = n.pos.z;
-  check('iç içe duran yapı engeller', !!W2.deepenRoom(n), W2.deepenRoom(n));
+  const neden = (q: ReturnType<World['deepenPlace']>) => ('reason' in q ? q.reason : '');
+  check('iç içe duran yapı engeller', !!neden(W2.deepenPlace(n)), neden(W2.deepenPlace(n)));
+  // Yanından geçen ve kapısına gelen yol: kuralın izin verdiği en yakın yere çekilir; tesis yoldan kayar, iki yanı da yolsa çevrilmez
+  const W3 = new World(23);
+  setupCampaign(W3, { enemies: 1, playerName: 'Deneme' });
+  W3.teams[0].money = 1e7;
+  W3.teams[0].research.done.add('eco_deepmine');
+  const y = W3.structures.find((s) => s.team === 0 && s.kind === 'mine')!;
+  const ileri = [Math.sin(y.heading), -Math.cos(y.heading)];
+  const nokta = (u: number, v: number): [number, number] => [y.pos.x + ileri[0] * u - ileri[1] * v, y.pos.z + ileri[1] * u + ileri[0] * v];
+  const yol = (a: [number, number], b: [number, number]) => W3.checkRoad(0, ...a, ...b, true).ok && !!W3.addRoad(0, ...a, ...b);
+  const enYakin = (ac: (r: number) => boolean) => { for (let r = 45; r < 140; r++) if (ac(r)) return r; return 0; };
+  const r1 = enYakin((r) => yol(nokta(-150, r), nokta(150, r)));
+  const r2 = enYakin((r) => yol(nokta(260, 0), nokta(r, 0)));
+  const yer = W3.deepenPlace(y);
+  const { halfW, halfL } = STRUCTURE_DEFS.deepmine;
+  const ic = W3.roads.slice(-2).map((r) => ('reason' in yer ? -1 : roadInRect(r, yer.x, yer.z, halfW, halfL, y.heading, 0).length));
+  check('yanındaki yoldan kayar', r1 > 0 && r2 > 0 && !('reason' in yer) && ic[0] === 0 && ic[1] >= 0 && ic[1] <= 16, `yan yol ${r1} m, gelen yol ${r2} m, kayma ${'reason' in yer ? '-' : Math.hypot(yer.x - y.pos.x, yer.z - y.pos.z).toFixed(1)} m, içeride ${ic.map((q) => q.toFixed(0)).join(' ve ')} m`);
+  const bagli = roadLinked(W3, y);
+  W3.startDeepen(y);
+  sur(W3, DEEPEN_TIME + 1);
+  check('kayan ocak yola bağlı kalır', bagli && y.kind === 'deepmine' && roadLinked(W3, y));
+  const z = W3.structures.find((s) => s.team === 1 && s.kind === 'mine')!;
+  W3.teams[1].research.done.add('eco_deepmine');
+  const nz = (u: number, v: number): [number, number] => [z.pos.x + Math.sin(z.heading) * u + Math.cos(z.heading) * v, z.pos.z - Math.cos(z.heading) * u + Math.sin(z.heading) * v];
+  const iki = [1, -1].map((yan) => enYakin((r) => W3.checkRoad(1, ...nz(-150, r * yan), ...nz(150, r * yan), true).ok && !!W3.addRoad(1, ...nz(-150, r * yan), ...nz(150, r * yan))));
+  check('iki yanından yol geçen ocak çevrilmez', iki.every((r) => r > 0) && !!neden(W3.deepenPlace(z)), `${iki.join(' ve ')} m: ${neden(W3.deepenPlace(z))}`);
   // Kuraldan önceki kayıt: zayıf damarlı derin ocak tabana çıkar, yeniden açınca değişmez
   const eski = JSON.parse(kayit);
   const o = eski.structures.find((s: { id: number }) => s.id === kimlik);

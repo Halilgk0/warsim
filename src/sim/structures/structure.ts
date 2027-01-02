@@ -201,10 +201,10 @@ export function footprintsOverlap(a: Structure, b: Structure): boolean {
   return true;
 }
 
-/** İki tabanın iç içe geçtiği en az uzunluk (m; ayrıysa 0): ayıran eksenlerdeki en küçük örtüşme. */
-export function footprintOverlap(a: Structure, b: Structure, aDef: StructureDef = a.def): number {
-  const dx = b.pos.x - a.pos.x;
-  const dz = b.pos.z - a.pos.z;
+/** İki tabanın iç içe geçtiği en az uzunluk (m; ayrıysa 0): ayıran eksenlerdeki en küçük örtüşme. a başka ölçü ve yerle sorulabilir. */
+export function footprintOverlap(a: Structure, b: Structure, aDef: StructureDef = a.def, ax = a.pos.x, az = a.pos.z): number {
+  const dx = b.pos.x - ax;
+  const dz = b.pos.z - az;
   const reach = (h: number, d: StructureDef, nx: number, nz: number) => {
     const fx = dm.sin(h);
     const fz = -dm.cos(h);

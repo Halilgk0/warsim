@@ -277,6 +277,40 @@ function layoutTimeline(stage: ResearchStage): { placed: Placed[]; lanes: { line
   return { placed, lanes, width: Math.max(yx(Y1 + 1) + (stage === 1 ? CW : 12), right), height: y + 6 };
 }
 
+/**
+ * Öncülün sağından halefin soluna çizgi. Önce tek kavis; araya giren bir kartın arkasından geçiyorsa (o karta bağlıymış gibi
+ * görünüyordu: Su-9 → Su-7B çizgisi MiG-17F'nin ardından) kavis kartların arasındaki boşluğa alınır, kalanı satır boyunca düz gider.
+ */
+function linkPath(x1: number, y1: number, x2: number, y2: number, others: Placed[]): string {
+  const mid = (x1 + x2) / 2;
+  const hits = (at: number, half: number): number => {
+    let n = 0;
+    const in_ = (x: number, y: number) => others.some((c) => x > c.x - 3 && x < c.x + CW + 3 && y > c.y - 3 && y < c.y + CH + 3);
+    for (let x = x1; x < at - half; x += 6) if (in_(x, y1)) n++;
+    for (let k = 0; k <= 24; k++) {
+      const t = k / 24;
+      const s = t * t * (3 - 2 * t);
+      // Kavisin x'i: uçlar at ± half, denetim noktaları ortada
+      const u = (1 - t) ** 3 * -half + t ** 3 * half;
+      if (in_(at + u, y1 + (y2 - y1) * s)) n++;
+    }
+    for (let x = at + half; x < x2; x += 6) if (in_(x, y2)) n++;
+    return n;
+  };
+  const whole = (x2 - x1) / 2;
+  let best = { at: mid, half: whole, n: y1 === y2 ? 0 : hits(mid, whole), far: 0 };
+  for (const half of [48, 30, 16]) {
+    if (!best.n) break;
+    for (let at = x1 + half; at <= x2 - half; at += 4) {
+      const n = hits(at, half);
+      const far = Math.abs(at - mid);
+      if (n < best.n || (n === best.n && best.half === half && far < best.far)) best = { at, half, n, far };
+    }
+  }
+  const { at, half } = best;
+  return `M${x1},${y1} H${at - half} C${at},${y1} ${at},${y2} ${at + half},${y2} H${x2}`;
+}
+
 function timeline(r: Research, sel: string | null, stage: ResearchStage): string {
   const { placed, lanes, width, height } = layoutTimeline(stage);
   const byId = new Map(placed.map((p) => [p.t.id, p]));
@@ -313,8 +347,7 @@ function timeline(r: Research, sel: string | null, stage: ResearchStage): string
       } else {
         const x1 = q.x + CW;
         const y1 = q.y + CH / 2;
-        const mx = (x1 + x2) / 2;
-        links += `<path d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}" class="${cls}"/>`;
+        links += `<path d="${linkPath(x1, y1, x2, y2, placed.filter((c) => c !== p && c !== q))}" class="${cls}"/>`;
       }
     }
   }
