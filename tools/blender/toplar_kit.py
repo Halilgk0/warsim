@@ -90,6 +90,9 @@ class Gun:
         self.links = []
         # Paralel parçalar (lp<i>): dönen kısımda kendi ekseni çevresinde beşikle aynı açıyla döner (dişliyle bağlı nişangâh)
         self.pars = []
+        # Kendi başına dönen parçalar (sp<i>, arama radarının anteni) ve atılınca kaybolanlar (ms<i>, raydaki füze); 2027-01-02
+        self.spins = []
+        self.stores = []
         # Yükseliş sınırları (derece; toplar.py modülün ELEV'inden yazar): bağlantı boyları bunlara göre seçilir
         self.elev = (-5.0, 88.0)
         # Yağ lekeleri (pişirmede koyu ve parlak): (merkez, yarıçap)
@@ -106,7 +109,7 @@ class Gun:
         Bağlantı parçalarında (la<i>, lb<i>) koordinatlar mutlaktır (topun kökü, dinlenme duruşu)."""
         old = self._part
         self._part = self.parts.index(name)
-        self.Ms.append(ID.copy() if name[:2] in ('la', 'lb', 'lp') else Tr(*self.pivots[name]))
+        self.Ms.append(ID.copy() if name[:2] in ('la', 'lb', 'lp', 'sp') else Tr(*self.pivots[name]))
         try:
             yield
         finally:
@@ -133,6 +136,26 @@ class Gun:
         self.parts.append(name)
         self.pivots[name] = tuple(P)
         self.pars.append(tuple(P))
+        return name
+
+    def spin(self, P):
+        """Dönen kısımda (taret) P'den geçen dikey eksen çevresinde kendi başına, sürekli dönen parça: arama radarının anteni.
+        Döndürür parça adı 'sp<i>'; içinde koordinatlar mutlak (dinlenme duruşu: anten ileri bakar)."""
+        i = len(self.spins)
+        name = f'sp{i}'
+        self.parts.append(name)
+        self.pivots[name] = tuple(P)
+        self.spins.append(tuple(P))
+        return name
+
+    def store(self):
+        """Beşikle yükselen ve oyunda atılınca kaybolan parça: raydaki füze ya da fırlatma kabının kapağı (i. atış i. parça;
+        sırası mod.TIPS ile aynı). Döndürür 'ms<i>'; içinde koordinatlar beşik ekseninde (pitch parçası gibi)."""
+        i = len(self.stores)
+        name = f'ms{i}'
+        self.parts.append(name)
+        self.pivots[name] = tuple(self.pivots['pitch'])
+        self.stores.append(name)
         return name
 
     def link_at(self, i, elev_deg):

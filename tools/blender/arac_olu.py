@@ -46,7 +46,7 @@ def faces_of(sel):
 
 
 bv, bp = faces_of(lambda n: n == 'base')
-mv, mp = faces_of(lambda n: n in ('pitch', 'recoil'))
+mv, mp = faces_of(lambda n: n in ('pitch', 'recoil') or n[:2] == 'ms')
 yv, yp = faces_of(lambda n: n == 'yaw')
 if not len(bp) or not len(mp):
     print('HATA: base ya da pitch/recoil yüzü yok', flush=True)

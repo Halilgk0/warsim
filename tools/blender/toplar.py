@@ -137,7 +137,7 @@ def pose_set(objects, elev_deg, recoil=0.0):
     """Beşik ve namlu yükselişi (derece) ve geri tepme (m): Blender'da X çevresinde -θ; bağlantılar uçlarına göre."""
     for o in objects:
         nm = o.name.split('-')[0]
-        if nm in ('pitch', 'recoil'):
+        if nm in ('pitch', 'recoil') or (nm[:2] == 'ms' and nm[2:].isdigit()):
             o.rotation_euler = (-math.radians(elev_deg), 0, 0)
             if nm == 'recoil':
                 d = Vector((0, -1, 0))
@@ -550,7 +550,15 @@ if not CACHE_IN:
     ground = bpy.context.active_object
     ground.name = 'yer'
     LINKS = [n for n in g.parts if n[:2] in ('la', 'lb', 'lp')]
+    # Dönen anten (sp) çevresine gölge bırakmaz (yeri değişir), kendisi taretten gölge alır. Raydaki füze (ms) rayda iz
+    # bırakmaz (atılınca kaybolur), kendisi raydan ve komşu füzelerden gölge alır.
+    SPINS = [n for n in g.parts if n[:2] == 'sp']
+    STORES = [n for n in g.parts if n[:2] == 'ms']
     GROUPS = [(['base'], ['base', 'yer']), (['yaw'] + LINKS, ['yaw', 'pitch', 'recoil', 'yer'] + LINKS), (['pitch', 'recoil'], ['pitch', 'recoil'])]
+    if SPINS:
+        GROUPS.append((SPINS, SPINS + ['yaw', 'yer']))
+    if STORES:
+        GROUPS.append((STORES, STORES + ['pitch', 'recoil']))
     SIZE = max(max(o.dimensions) for o in objs)
 
 
