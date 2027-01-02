@@ -21,6 +21,11 @@ export const KV = {
   crew: t('Mürettebat', 'Crew'),
   built: t('Üretim', 'Number built'),
   sight: t('Nişan', 'Fire control'),
+  missile: t('Füze', 'Missile'),
+  seeker: t('Güdüm', 'Guidance'),
+  warhead: t('Savaş başlığı', 'Warhead'),
+  zone: t('Atış bölgesi', 'Engagement zone'),
+  launcher: t('Rampa', 'Launcher'),
 };
 
 // M3 yarı paletlileri (M13, M16): TM 9-710 (23 Şubat 1944; ölçü tablosu, §3i–k, §183, §185), AFV Database (M13, M16, M3), İngilizce
@@ -1123,6 +1128,242 @@ export const VEHICLE_ARTICLES: GunArticle[] = [
       t(
         'Oyunda araç bataryanın bir yuvasında, toprak setin içinde durur; kasanın yan kapakları açık, yatık durur. Top yedi mermilik taraklarla beslenir; her taraktan sonra dolduran yenisini koyarken kısa bir ara olur. Top her yöne döner ve namlu yataydan 10° aşağıya iner; yalnız önde kabinin üstünden daha az iner, tam önde tavandaki namlu desteğine oturur (7°). Zırhı olmadığı için hasar alan bataryada ilk susan silahlardandır; radarı da olmadığı için hedefi ancak görüşte bulur. Kurulumun çizimi kalmadığı için kasadaki masa ve topun yeri savaş fotoğraflarından çıkarılarak kuruldu.',
         'In the game the vehicle sits in a battery’s gun pit behind an earth berm, with the side boards of its bed folded down. The gun is fed with seven-round clips, with a short pause after each clip while the loader puts in the next. It traverses in every direction and the barrel depresses 10° below the horizontal, less over the cab: straight ahead it rests on the barrel support on the roof (7°). Having no armour, it is among the first weapons to fall silent when its battery is hit, and having no radar, it finds targets only by sight. As no drawing of the installation survives, the stand in the bed and the gun’s place on it were worked out from wartime photographs.',
+      ),
+    ],
+  },
+  // Gepard: Almanca Vikipedi (Flugabwehrkanonenpanzer Gepard; üretici ve Bundeswehr kaynaklarıyla), İngilizce Vikipedi (Flakpanzer Gepard, Oerlikon KDA)
+  {
+    id: 'gepard',
+    name: t('Flakpanzer Gepard', 'Flakpanzer Gepard'),
+    summary: t(
+      'Leopard 1 tankının gövdesinde iki 35 mm Oerlikon topu ve iki radar taşıyan Alman uçaksavar tankı: 1976’dan 2012’ye dek Alman ordusunda kaldı.',
+      'A German anti-aircraft tank with two 35 mm Oerlikon cannons and two radars on the hull of the Leopard 1: it served with the German Army from 1976 to 2012.',
+    ),
+    lead: t(
+      'Gepard, tank birliklerini alçaktan gelen uçaklara ve helikopterlere karşı korumak için yapılmış bir uçaksavar tankıdır. Arama radarı, izleme radarı, hesaplayıcısı ve topları aynı kulededir; gece ve kötü havada dışarıdan yardım almadan ateş edebilir. Batı Alman ordusu 1965’te Leopard 1 gövdesini seçti. İki tasarım yarıştı; 30 mm toplu olanı 1970’te bırakılınca İsviçreli Oerlikon-Contraves’in 35 mm’lik tasarımı üretime girdi. İlk araç Aralık 1976’da birliğe verildi, ordu 1980’e dek 420 araç aldı.',
+      'The Gepard is an anti-aircraft tank built to protect armoured units from low-flying aircraft and helicopters. Its search radar, tracking radar, computer and guns are all in one turret, so it can fight at night and in bad weather without outside help. The West German army chose the Leopard 1 hull in 1965. Two designs competed; when the one with 30 mm guns was dropped in 1970, the 35 mm design of the Swiss firm Oerlikon-Contraves went into production. The first vehicle was handed over in December 1976, and the army had received 420 by 1980.',
+    ),
+    facts: [
+      { k: KV.country, v: t('Batı Almanya', 'West Germany') },
+      { k: KV.maker, v: t('Krauss-Maffei (ana yüklenici), Oerlikon-Contraves (toplar), Siemens (radarlar)', 'Krauss-Maffei (main contractor), Oerlikon-Contraves (guns), Siemens (radars)') },
+      { k: KV.service, v: t('Aralık 1976; Alman ordusunda 2012’ye dek', 'December 1976; in German service until 2012') },
+      { k: KV.chassis, v: t('Uyarlanmış Leopard 1', 'Modified Leopard 1') },
+      { k: KV.gun, v: t('İki 35 mm Oerlikon KDA L/90', 'Two 35 mm Oerlikon KDA L/90 cannons') },
+      { k: KV.round, v: t('35 × 228 mm', '35 × 228 mm') },
+      { k: KV.shell, v: t('Yaklaşık 550 g, tahrip-yakıcı', 'About 550 g, high-explosive incendiary') },
+      { k: KV.mv, v: t('Yaklaşık 1.175 m/sn', 'About 1,175 m/s') },
+      { k: KV.rate, v: t('Top başına dakikada 550, ikisinde 1.100', '550 rounds per minute per gun, 1,100 from both') },
+      { k: KV.ammo, v: t('Uçaklara karşı 640, zırhlı hedeflere karşı 40 mermi', '640 rounds against aircraft, 40 against armoured targets') },
+      { k: KV.engine, v: t('MTU MB 838, V10 (830 bg)', 'MTU MB 838 V10 (830 hp)') },
+      { k: KV.sight, v: t('MPDR-12 arama radarı, izleme radarı, hesaplayıcı ve iki periskop', 'MPDR-12 search radar, tracking radar, computer and two periscopes') },
+      { k: KV.crew, v: t('3', '3') },
+      { k: KV.built, v: t('Almanya 420, Hollanda 95, Belçika 55', '420 for Germany, 95 for the Netherlands, 55 for Belgium') },
+    ],
+    sections: [
+      {
+        h: t('İki radar', 'Two radars'),
+        p: [
+          t(
+            'Kulenin arkasındaki arama radarı saniyede bir tur döner ve yaklaşık 15 km çevreyi tarar. Araç yürürken de çalışır, kullanılmadığında arkaya yatırılır. Nişancı hedefi seçince kulenin önündeki izleme radarı ona döner. Hesaplayıcı uçağın hızından, yolundan ve uzaklığından önlemeyi bulur ve topları çevirir. Namlu uçlarındaki ölçücü her merminin çıkış hızını ölçer, çünkü namlu ısındıkça bu hız değişir. Radar bozulursa ya da susması gerekirse hedef iki periskopla izlenir.',
+            'The search radar at the rear of the turret turns once a second and sweeps about 15 km around the vehicle. It works on the move too, and folds down when it is not needed. When the gunner picks a target, the tracking radar at the front of the turret turns to it. The computer works out the lead from the aircraft’s speed, course and range and lays the guns. Gauges at the muzzles measure the speed of every shell, because it changes as the barrels heat up. If the radar fails or has to stay silent, the target is followed through two periscopes.',
+          ),
+        ],
+      },
+      {
+        h: t('Kısa diziler', 'Short bursts'),
+        p: [
+          t(
+            'İki top sırayla ateş eder; böylece mermiler hedefin çevresinde sıklaşır. Uçağa karşı olağan dizi top başına en çok 12 mermidir. 640 mermi genellikle 25’ten fazla hedefe yeter; hiç durmadan atılsa 40 saniyeden kısa sürede biterdi. Kule 4 saniyede tam tur döner, toplar 2 saniyede 90° kalkar ve −10° ile +85° arasında hareket eder.',
+            'The two guns fire in turn, which packs the shells more closely around the target. The normal burst against an aircraft is at most 12 rounds per gun. The 640 rounds are usually enough for more than 25 targets; fired without a pause they would be gone in under 40 seconds. The turret makes a full turn in 4 seconds, and the guns rise through 90° in 2 seconds, moving between −10° and +85°.',
+          ),
+        ],
+      },
+      {
+        h: t('Sonraki yıllar', 'Later years'),
+        p: [
+          t(
+            'Hollanda’nın araçlarında başka radarlar vardı; Belçika Alman sürümünü aldı. Almanya’nın araçlarının bir bölümü yeni hesaplayıcı ve mermilerle 1A2 düzeyine çıkarıldı. Alman ordusu kalan araçları 2012’de hizmetten çekti; elden çıkarılanların bir bölümü başka ordulara geçti.',
+            'The Dutch vehicles had different radars, while Belgium bought the German version. Part of the German fleet was brought up to the 1A2 standard with a new computer and new ammunition. The German Army retired its remaining vehicles in 2012; some of those it gave up went to other armies.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda araç bataryanın bir yuvasında, toprak setin içinde durur. Arama radarı gördüğü alçak uçakları karargâha da bildirir. İzleme radarı ve hesaplayıcısı olduğu için nişanı radarsız toplarınkinden çok daha az şaşar. 24 mermilik diziler atar. 640 mermisi sınırlıdır: yakında hedef kalmayınca ya da bitince yenilenir, boş aracın tamamen dolması yaklaşık 15 dakika sürer. 3 km’den yüksekten geçen uçağa ateş edemez.',
+        'In the game the vehicle sits in a battery’s gun pit behind an earth berm. Its search radar also reports the low-flying aircraft it sees to headquarters. With a tracking radar and a computer, its aim wanders far less than that of guns without radar. It fires bursts of 24 rounds. Its 640 rounds are limited: they are replenished when no target is near or when they run out, and filling an empty vehicle takes about 15 minutes. It cannot fire at aircraft passing higher than 3 km.',
+      ),
+    ],
+  },
+  // XM246: İngilizce Vikipedi (M247 Sergeant York: DIVAD yarışması), Rusça Vikipedi (XM246; Jane's Armour and Artillery 1985-86)
+  {
+    id: 'xm246',
+    name: t('XM246', 'XM246'),
+    summary: t(
+      'M48A5 tankının gövdesinde iki 35 mm Oerlikon topu ve bir gemi savunma sisteminden uyarlanmış radarlar taşıyan ABD deneme aracı: 1980’de iki örneği denendi, seçilmedi.',
+      'A US trials vehicle with two 35 mm Oerlikon cannons and radars adapted from a ship defence system on the M48A5 tank hull: two prototypes were tested in 1980, but it was not chosen.',
+    ),
+    lead: t(
+      'XM246, ABD ordusunun M163’ün yerine radarla ateş eden ve her havada çalışan bir uçaksavar aradığı DIVAD yarışmasının iki finalistinden biridir. Yarışmacılar aynı gövdeyi, M48A5 tankını kullandı. General Dynamics buna yeni bir alüminyum kule yaptı ve iki 35 mm Oerlikon KDA topunu yan yana koydu. Ocak 1978’de rakibi Ford’un XM247’siyle birlikte sözleşme aldı; örnekler Haziran 1980’de Fort Bliss’e geldi. Çoğu kaynağa göre XM246 denemelerde 19, rakibi 9 hedef düşürdü. Yine de 7 Mayıs 1981’de Ford’un aracı seçildi.',
+      'The XM246 was one of the two finalists in the DIVAD contest, in which the US Army looked for a radar-directed, all-weather anti-aircraft vehicle to replace the M163. The competitors used the same hull, that of the M48A5 tank. General Dynamics built a new aluminium turret for it and mounted two 35 mm Oerlikon KDA cannons side by side. It won a contract in January 1978 together with its rival, Ford’s XM247, and the prototypes reached Fort Bliss in June 1980. By most accounts the XM246 shot down 19 targets in the trials against 9 for its rival. Ford’s vehicle was chosen all the same, on 7 May 1981.',
+    ),
+    facts: [
+      { k: KV.country, v: t('ABD', 'United States') },
+      { k: KV.maker, v: t('General Dynamics', 'General Dynamics') },
+      { k: KV.service, v: t('Hizmete girmedi (denemeler 1980)', 'Never entered service (trials in 1980)') },
+      { k: KV.chassis, v: t('M48A5 Patton', 'M48A5 Patton') },
+      { k: KV.gun, v: t('İki 35 mm Oerlikon KDA L/90', 'Two 35 mm Oerlikon KDA L/90 cannons') },
+      { k: KV.round, v: t('35 × 228 mm', '35 × 228 mm') },
+      { k: KV.shell, v: t('Yaklaşık 550 g, tahrip-yakıcı', 'About 550 g, high-explosive incendiary') },
+      { k: KV.mv, v: t('Yaklaşık 1.175 m/sn', 'About 1,175 m/s') },
+      { k: KV.rate, v: t('İki topta dakikada 1.100', '1,100 rounds per minute from both guns') },
+      { k: KV.ammo, v: t('600 mermi', '600 rounds') },
+      { k: KV.engine, v: t('Continental AVDS-1790-2D, V12 dizel (750 bg)', 'Continental AVDS-1790-2D V12 diesel (750 hp)') },
+      { k: KV.sight, v: t('Phalanx’tan uyarlanan arama ve izleme radarı, hesaplayıcı, gündüz ve gece nişangâhı', 'Search and tracking radars adapted from Phalanx, computer, day and night sights') },
+      { k: KV.crew, v: t('3', '3') },
+      { k: KV.built, v: t('2 örnek', '2 prototypes') },
+    ],
+    sections: [
+      {
+        h: t('Gemiden tanka', 'From ship to tank'),
+        p: [
+          t(
+            'Şirket, ABD savaş gemilerini yakından koruyan Phalanx sistemini de yapıyordu; aracın radarları ve ateş idaresi ondan uyarlandı. Kulenin tepesindeki silindir arama radarını, önündeki büyük yuvarlak kaplama izleme radarını taşır. Nişangâhların sarsıntıdan etkilenmemesi için o yıllarda denenen XM1 tankının düzeni kullanıldı.',
+            'The company also built Phalanx, the system that protects US warships at close range, and the vehicle’s radars and fire control were adapted from it. The cylinder on top of the turret holds the search radar, and the large round cover at the front holds the tracking radar. To keep the sights steady, it used equipment developed for the XM1 tank, which was being tested in those years.',
+          ),
+        ],
+      },
+      {
+        h: t('Seçilmeyen araç', 'The vehicle that was not chosen'),
+        p: [
+          t(
+            'Denemelerde iki araç birlikte iki F-86, beş UH-1 helikopteri ve yirmi bir küçük hedef uçağı düşürdü. Seçilen araç M247 Sergeant York adını aldı. Radarı helikopterleri ağaçlardan ayırmakta zorlandı, tepki süresi uzun çıktı ve program 1985’te iptal edildi. Ordu M163’lerle devam etti.',
+            'In the trials the two vehicles together shot down two F-86s, five UH-1 helicopters and twenty-one small target drones. The chosen vehicle was named the M247 Sergeant York. Its radar had trouble telling helicopters from trees and its reaction time proved long, and the programme was cancelled in 1985. The Army carried on with the M163.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda araç bataryanın bir yuvasında, toprak setin içinde durur. Arama radarı 40 km’ye dek alçaktan gelen uçakları görüp karargâha bildirir; yüksekten uçanlar huzmesinin üstünde kalır. İzleme radarı ve hesaplayıcısıyla 24 mermilik isabetli diziler atar. 600 mermisi yakında hedef kalmayınca ya da bitince yenilenir. 3 km’den yüksekten geçen uçağa ateş edemez.',
+        'In the game the vehicle sits in a battery’s gun pit behind an earth berm. Its search radar sees low-flying aircraft out to 40 km and reports them to headquarters; those flying high stay above its beam. With its tracking radar and computer it fires accurate bursts of 24 rounds. Its 600 rounds are replenished when no target is near or when they run out. It cannot fire at aircraft passing higher than 3 km.',
+      ),
+    ],
+  },
+  // Chaparral: designation-systems.net (MIM-72; A. Parsch), afvdatabase.com (M730), İngilizce Vikipedi (M48 Chaparral), FAS
+  {
+    id: 'chaparral',
+    name: t('M48 Chaparral (MIM-72C)', 'M48 Chaparral (MIM-72C)'),
+    summary: t(
+      'Sidewinder’dan geliştirilmiş dört ısı güdümlü füze taşıyan paletli ABD hava savunma aracı: 1969’da hizmete girdi, önden de görebilen MIM-72C füzesi 1978’de geldi.',
+      'A tracked US air-defence vehicle with four heat-seeking missiles developed from the Sidewinder: it entered service in 1969, and the MIM-72C missile, which can also see an aircraft from the front, followed in 1978.',
+    ),
+    lead: t(
+      'Chaparral, radar güdümlü Mauler sistemi gecikince bulunan hızlı bir çözümdür. ABD ordusu 1963’te donanmanın AIM-9D Sidewinder füzesinin yerden atılıp atılamayacağını inceledi, 1965’te programı başlattı. Füzeler, M730 paletli taşıyıcının arkasındaki dönen rampadan atılır; nişancı rampanın ortasındaki kabinde oturur. İlk tabur Mayıs 1969’da kuruldu. Yakını M163 Vulcan, daha uzağı Chaparral korurdu.',
+      'Chaparral was a quick answer to the delays of the radar-guided Mauler system. In 1963 the US Army studied whether the Navy’s AIM-9D Sidewinder could be fired from the ground, and in 1965 it started the programme. The missiles are fired from a rotating launcher on the back of the M730 tracked carrier, with the gunner sitting in a cab in the middle of the launcher. The first battalion was formed in May 1969. The M163 Vulcan covered the close range and Chaparral the longer range.',
+    ),
+    facts: [
+      { k: KV.country, v: t('ABD', 'United States') },
+      { k: KV.maker, v: t('Ford Aeronutronic (füze), FMC (taşıyıcı)', 'Ford Aeronutronic (missile), FMC (carrier)') },
+      { k: KV.service, v: t('Mayıs 1969; MIM-72C füzesi Kasım 1978', 'May 1969; MIM-72C missile November 1978') },
+      { k: KV.chassis, v: t('M730 (M113 ailesinden paletli taşıyıcı)', 'M730 (tracked carrier of the M113 family)') },
+      { k: KV.launcher, v: t('M54: dört füze, 360° döner, −9° ile +90° arasında kalkar', 'M54: four missiles, turns through 360°, elevates from −9° to +90°') },
+      { k: KV.missile, v: t('MIM-72C, 2,9 m, 86 kg', 'MIM-72C, 2.9 m, 86 kg') },
+      { k: KV.seeker, v: t('Isı güdümlü; hedefi her yönden görür', 'Heat-seeking; sees the target from every side') },
+      { k: KV.warhead, v: t('M250, parça tesirli, yaklaşık 12 kg', 'M250 blast-fragmentation, about 12 kg') },
+      { k: KV.zone, v: t('500–6.000 m uzaklık, 15–3.000 m yükseklik', '500–6,000 m range, 15–3,000 m altitude') },
+      { k: KV.ammo, v: t('4 rampada, 8 yedek', '4 on the launcher, 8 spare') },
+      { k: KV.engine, v: t('General Motors 6V53T, V6 dizel (202 bg)', 'General Motors 6V53T V6 diesel (202 hp)') },
+      { k: KV.sight, v: t('Yansıtmalı nişangâh; araçta radar yok', 'Reflector sight; no radar on the vehicle') },
+      { k: KV.crew, v: t('5', '5') },
+      { k: KV.built, v: t('Yaklaşık 800', 'About 800') },
+    ],
+    sections: [
+      {
+        h: t('Yerden atılan Sidewinder', 'A Sidewinder from the ground'),
+        p: [
+          t(
+            'Uçaktan atılan füze uçağın hızıyla yola çıkar, yerden atılan ise sıfırdan hızlanır. Bu yüzden sürükleme azaltıldı: dört kuyruk kanadının ikisi ince ve sabittir; uçuşta yuvarlanmayı yavaşlatan çarklar yalnız öbür ikisindedir. Motoru AIM-9D’ninkiyle hemen hemen aynıdır ve yaklaşık 5 saniye yanar.',
+            'A missile fired from an aircraft starts out with the aircraft’s speed, but one fired from the ground has to accelerate from nothing. Its drag was therefore reduced: two of the four tail fins are thin and fixed, and only the other two carry the small wheels that slow its roll in flight. The motor is nearly the same as the AIM-9D’s and burns for about 5 seconds.',
+          ),
+        ],
+      },
+      {
+        h: t('Önden de gören başlık', 'A seeker that sees from the front'),
+        p: [
+          t(
+            'İlk füze MIM-72A yalnız uçağın sıcak egzozunu, yani arkasını görebiliyordu; yaklaşan uçağa atılamıyordu. MIM-72C’nin yeni başlığı uçağı her yönden görür. Yakınlık tapası ve savaş başlığı, iptal edilen Mauler için geliştirilen parçalardan uyarlandı. Füze 1976’dan 1981’e dek üretildi.',
+            'The first missile, the MIM-72A, could see only an aircraft’s hot exhaust, that is, its tail, and could not be fired at one coming towards it. The new seeker of the MIM-72C sees an aircraft from every side. Its proximity fuze and warhead were adapted from parts developed for the cancelled Mauler. The missile was built from 1976 to 1981.',
+          ),
+        ],
+      },
+      {
+        h: t('Nişancının işi', 'The gunner’s job'),
+        p: [
+          t(
+            'Araçta arama radarı yoktur. Uyarı ayrı bir radardan (AN/MPQ-49) gelir; nişancı rampayı o yöne çevirir, uçağı gözüyle bulur ve füzenin başlığı hedefi görünce ateş eder. Dört füze bitince alttaki yedekler elle takılır. 1984’te gece ve kötü hava için bir ısı görüşü eklendi. ABD ordusu aracı 1990’larda hizmetten çekti.',
+            'The vehicle has no search radar. The warning comes from a separate radar (AN/MPQ-49); the gunner turns the launcher in that direction, finds the aircraft by eye and fires once the missile’s seeker sees the target. When the four missiles are gone, the spares stored below are loaded by hand. A thermal sight for night and bad weather was added in 1984. The US Army retired the vehicle in the 1990s.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda araç bataryanın bir yuvasında, toprak setin içinde durur. Füzesinin başlığı jeti arkadan çok uzaktan, önden ancak 3–4 km’den görür; pervaneli uçağın izi daha zayıftır. Araç bir seferde tek füze atar ve sonucunu bekler; üstüne füze giden uçağa ikinci bir füze atılmaz. Flare füzeyi şaşırtabilir. Dört füze bitince yenilenmesi yaklaşık beş dakika sürer. Hava üssü başına en çok iki füzeli araç olabilir.',
+        'In the game the vehicle sits in a battery’s gun pit behind an earth berm. Its missile’s seeker sees a jet from far away behind it, but only from 3–4 km head-on; a propeller aircraft leaves a weaker trace. The vehicle fires one missile at a time and waits for the result, and no second missile is fired at an aircraft that already has one on its way. Flares can fool the missile. Once the four are gone, reloading takes about five minutes. There can be at most two missile vehicles per airbase.',
+      ),
+    ],
+  },
+  // Strela-10M: ausairpower.net (9K35; C. Kopp), İngilizce ve Almanca Vikipedi (9K35 Strela-10), weaponsystems.net, tank-afv.com
+  {
+    id: 'strela10',
+    name: t('9K35M Strela-10M', '9K35M Strela-10M'),
+    summary: t(
+      'MT-LB paletli taşıyıcısında dört ısı güdümlü füze taşıyan Sovyet hava savunma aracı: 1976’da hizmete giren Strela-10’un bu sürümü Doğu Alman ordusunda da kullanıldı.',
+      'A Soviet air-defence vehicle with four heat-seeking missiles on the MT-LB tracked carrier: this version of the Strela-10, which entered service in 1976, was also used by the East German army.',
+    ),
+    lead: t(
+      'Strela-10, tekerlekli BRDM-2 üstündeki Strela-1’in yerini alan, tank ve piyade birliklerini alçaktan gelen uçaklara karşı koruyan bir füze aracıdır. Çalışmalar 1969’da başladı. 1973–1974 denemelerinde füzenin isabeti ve aracın güvenilirliği yetersiz bulundu, hizmete giriş 1976’ya kaldı. MT-LB gövdesi öncekinden geniştir: yedek füzeler de araçta taşınır. Strela-10M sürümü, uçuş yolunu daha iyi denetleyen 9M37M füzesini atar.',
+      'The Strela-10 is a missile vehicle that replaced the Strela-1 on its wheeled BRDM-2, protecting tank and infantry units from low-flying aircraft. Work began in 1969. In the trials of 1973–1974 the missile’s accuracy and the vehicle’s reliability were found wanting, which delayed its entry into service until 1976. The MT-LB hull is roomier than its predecessor, so spare missiles travel in the vehicle too. The Strela-10M fires the 9M37M missile, which controls its flight path better.',
+    ),
+    facts: [
+      { k: KV.country, v: t('Sovyetler Birliği', 'Soviet Union') },
+      { k: KV.maker, v: t('KB Toçmaş', 'KB Tochmash') },
+      { k: KV.service, v: t('Strela-10: 1976; 9M37M füzesi: 1979', 'Strela-10: 1976; 9M37M missile: 1979') },
+      { k: KV.chassis, v: t('MT-LB (yüzer, paletli)', 'MT-LB (amphibious, tracked)') },
+      { k: KV.launcher, v: t('Dört füze kabı; 360° döner, −5° ile +80° arasında kalkar', 'Four missile containers; turns through 360°, elevates from −5° to +80°') },
+      { k: KV.missile, v: t('9M37M, 2,2 m, yaklaşık 40 kg', '9M37M, 2.2 m, about 40 kg') },
+      { k: KV.seeker, v: t('Isı güdümlü; yedek olarak gökle karşıtlığa bakan ikinci kanal', 'Heat-seeking, with a back-up channel that follows the target’s contrast against the sky') },
+      { k: KV.warhead, v: t('3–3,5 kg', '3–3.5 kg') },
+      { k: KV.zone, v: t('800–5.000 m uzaklık, 25–3.500 m yükseklik', '800–5,000 m range, 25–3,500 m altitude') },
+      { k: KV.engine, v: t('YaMZ-238, V8 dizel (240 bg)', 'YaMZ-238 V8 diesel (240 hp)') },
+      { k: KV.sight, v: t('Optik nişangâh ve yalnız uzaklığı ölçen 9S86 radarı', 'Optical sight and the 9S86 range-only radar') },
+      { k: KV.crew, v: t('3', '3') },
+    ],
+    sections: [
+      {
+        h: t('Kaptan atılan füze', 'A missile fired from its container'),
+        p: [
+          t(
+            'Füzeler oluklu kaplarda taşınır ve doğrudan bu kaplardan atılır. Kaplar ikişer ikişer iki kolun üstündedir; aralarındaki küçük radar hedefin uzaklığını ölçer ve füzenin yetişip yetişemeyeceğini gösterir. Kule saniyede 100° döner. Hedefin bulunmasından ateşe dek yaklaşık 8,5 saniye geçer. Yeniden doldurma yaklaşık 3 dakika sürer.',
+            'The missiles travel in ribbed containers and are fired straight from them. The containers sit in pairs on two arms, and the small radar between them measures the distance to the target and shows whether the missile can reach it. The turret turns at 100° a second. About 8.5 seconds pass from finding the target to firing. Reloading takes about 3 minutes.',
+          ),
+        ],
+      },
+      {
+        h: t('Doğu Alman ordusunda', 'In the East German army'),
+        p: [
+          t(
+            'Doğu Alman ordusu da bu aracı kullandı. Almanya birleşince 36 araç devralındı, ama birleşik Alman ordusunda hizmete girmedi.',
+            'The East German army used this vehicle as well. When Germany was reunited 36 vehicles were taken over, but they did not enter service with the united German army.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda araç Alman bataryasının bir yuvasında, toprak setin içinde durur. Füzesinin başlığı jeti arkadan uzaktan, önden ancak yaklaşık 3 km’den görür; pervaneli uçağın izi daha zayıftır. Araç bir seferde tek füze atar ve sonucunu bekler; üstüne füze giden uçağa ikinci bir füze atılmaz. 800 m’den yakındaki uçağa atamaz. Flare füzeyi şaşırtabilir. Dört füze bitince yenilenmesi yaklaşık üç dakika sürer. Hava üssü başına en çok iki füzeli araç olabilir.',
+        'In the game the vehicle sits in a German battery’s gun pit behind an earth berm. Its missile’s seeker sees a jet from far away behind it, but only from about 3 km head-on; a propeller aircraft leaves a weaker trace. The vehicle fires one missile at a time and waits for the result, and no second missile is fired at an aircraft that already has one on its way. It cannot fire at an aircraft closer than 800 m. Flares can fool the missile. Once the four are gone, reloading takes about three minutes. There can be at most two missile vehicles per airbase.',
       ),
     ],
   },

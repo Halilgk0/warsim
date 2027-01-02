@@ -483,8 +483,8 @@ const AA_CLASS: Record<AAClass, { name: Tx; about: Tx }> = {
 const AA_VEHICLES = {
   name: { tr: 'Uçaksavar araçları', en: 'Self-propelled anti-aircraft guns' },
   about: {
-    tr: 'Kamyonun, yarı paletlinin ya da tank şasisinin üstüne kurulan uçaksavarlar kolla birlikte yürür ve dakikalar içinde ateşe hazırdır. Oyunda bataryanın bir yuvasına yerleşir ve toprak setin içinde bekler; namlu kabinin ya da gövdenin üstünden ancak belli bir açının üstünde geçebilir.',
-    en: 'Anti-aircraft guns mounted on a lorry, a half-track or a tank chassis move with the column and are ready to fire within minutes. In the game they take a battery’s gun pit and wait behind an earth berm; the barrels can only clear the cab or hull above a certain angle.',
+    tr: 'Kamyonun, yarı paletlinin ya da tank şasisinin üstüne kurulan uçaksavarlar kolla birlikte yürür ve dakikalar içinde ateşe hazırdır. Oyunda bataryanın bir yuvasına yerleşir ve toprak setin içinde bekler; namlu kabinin ya da gövdenin üstünden ancak belli bir açının üstünde geçebilir. En güçlüleri radarla nişan alır ya da ısı güdümlü füze atar.',
+    en: 'Anti-aircraft guns mounted on a lorry, a half-track or a tank chassis move with the column and are ready to fire within minutes. In the game they take a battery’s gun pit and wait behind an earth berm; the barrels can only clear the cab or hull above a certain angle. The most powerful ones aim by radar or fire heat-seeking missiles.',
   },
 };
 const DRIVE: Record<string, Tx> = {
@@ -504,7 +504,7 @@ function deadDeg(w: AAWeaponDef): number {
 function vehicleFacts(w: AAWeaponDef, l: Lang): [string, string][] {
   const v = w.vehicle;
   if (!v) return [];
-  const armor = v.armor === 0 ? T(l, 'Yok; mürettebat açıkta', 'None; the crew stand in the open')
+  const armor = v.armor === 0 ? (w.missile ? T(l, 'Yok; nişancı rampanın kabininde', 'None; the gunner sits in the launcher’s cab') : T(l, 'Yok; mürettebat açıkta', 'None; the crew stand in the open'))
     : `${v.armorMm ? `${num(l, v.armorMm)} mm; ` : ''}${v.armor === 2 ? T(l, 'üstü kapalı taret', 'enclosed turret') : T(l, 'zırhlı gövde, üstü açık', 'armoured hull, open top')}`;
   return [
     [T(l, 'Yürüyen takım', 'Running gear'), tx(DRIVE[v.drive], l)],
@@ -522,7 +522,7 @@ function vehicleFacts(w: AAWeaponDef, l: Lang): [string, string][] {
 const NO_IMG = ` onerror="this.onerror=null;this.src='data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20width=%271200%27%20height=%27750%27/%3E'"`;
 
 /** Silahın türü (başlıkta): makineli ya da top. */
-const gunNoun = (g: GunEntry, l: Lang) => (g.w.vehicle ? T(l, 'uçaksavar aracı', 'self-propelled anti-aircraft gun') : g.w.bore < 20 ? T(l, 'uçaksavar makinelisi', 'anti-aircraft machine gun') : T(l, 'uçaksavar topu', 'anti-aircraft gun'));
+const gunNoun = (g: GunEntry, l: Lang) => (g.w.missile ? T(l, 'füzeli hava savunma aracı', 'air-defence missile vehicle') : g.w.vehicle ? T(l, 'uçaksavar aracı', 'self-propelled anti-aircraft gun') : g.w.bore < 20 ? T(l, 'uçaksavar makinelisi', 'anti-aircraft machine gun') : T(l, 'uçaksavar topu', 'anti-aircraft gun'));
 /** Sayfa başlığındaki ad: adında zaten uçaksavar geçen araçta (So-Ki deneme uçaksavar tankı) tür yinelenmez. */
 const gunTitled = (n: string, g: GunEntry, l: Lang) => (/uçaksavar|anti-aircraft/i.test(n) ? n : `${n} ${gunNoun(g, l)}`);
 const km1 = (l: Lang, m: number) => `${num(l, m / 1000, 1)}&nbsp;km`;
@@ -636,7 +636,12 @@ function gunPage(l: Lang, g: GunEntry, prev: GunEntry | undefined, next: GunEntr
   const title = T(l, `${gunTitled(n, g, l)}: tarihçe ve teknik veriler | WarSimBox`, `${gunTitled(n, g, l)}: history and specifications | WarSimBox`);
   const desc = snippet(tx(a.lead, l));
   const sec = T(l, 'sn', 's');
-  const stats: [string, string][] = [
+  const stats: [string, string][] = w.missile ? [
+    [T(l, 'Menzil', 'Range'), `${num(l, w.missile.min)}–${num(l, w.range)}&nbsp;m`],
+    [T(l, 'Etkili tavan', 'Effective ceiling'), km1(l, w.ceiling)],
+    [T(l, 'Rampada', 'On the launcher'), `${w.mag}&nbsp;${T(l, 'füze', 'missiles')}`],
+    [T(l, 'Yenileme', 'Reload'), `${num(l, Math.round(w.reload / 60))}&nbsp;${T(l, 'dk', 'min')}`],
+  ] : [
     [T(l, 'Menzil', 'Range'), km1(l, w.range)],
     [T(l, 'Etkili tavan', 'Effective ceiling'), km1(l, w.ceiling)],
     [T(l, 'Pratik atış', 'Practical rate'), `~${num(l, practicalPerMin(w))}&nbsp;${T(l, 'atış/dk', 'rds/min')}`],
@@ -652,7 +657,7 @@ function gunPage(l: Lang, g: GunEntry, prev: GunEntry | undefined, next: GunEntr
 <header class="hero">
   <div class="hero-img"><img src="${IMG}/gun-${w.id}-kart.webp" alt="${esc(T(l, `${n}, oyundaki modeli`, `${n}, the in-game model`))}" width="1200" height="750"${NO_IMG}></div>
   <div class="hero-text">
-    <div class="chips"><span>${w.year}</span><span>${esc(gunOrigin(w, l))}</span><span>${w.vehicle ? T(l, 'Uçaksavar aracı', 'Self-propelled AA gun') : tx(AA_CLASS[w.cls].name, l)}</span><span>${num(l, w.bore, 1)} mm</span></div>
+    <div class="chips"><span>${w.year}</span><span>${esc(gunOrigin(w, l))}</span><span>${w.missile ? T(l, 'Füzeli araç', 'Missile vehicle') : w.vehicle ? T(l, 'Uçaksavar aracı', 'Self-propelled AA gun') : tx(AA_CLASS[w.cls].name, l)}</span><span>${num(l, w.bore, 1)} mm</span></div>
     <h1>${esc(n)}</h1>
     <p class="lead">${esc(tx(a.lead, l))}</p>
   </div>
@@ -672,7 +677,9 @@ function gunPage(l: Lang, g: GunEntry, prev: GunEntry | undefined, next: GunEntr
       ${a.inGame.map((p) => `<p>${esc(tx(p, l))}</p>`).join('\n      ')}
       <p>${gunUnlock(w, l)}</p>
       <dl class="stats">${stats.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
-      <p class="small">${T(l,
+      <p class="small">${w.missile ? T(l,
+        `${kind}. Menzil yaklaşan ve yandan geçen uçak içindir: uzaklaşan uçağa füze ancak daha yakından yetişir. Yenileme eğitimli mürettebatla.`,
+        `${kind}. The range is for aircraft coming closer or passing by: one flying away can only be caught from nearer. The reload time is with a trained crew.`) : T(l,
         `${kind}. Bu değerler oyunun atış modelinden hesaplanır: mermi havada yavaşlar; pratik atış hızı şarjör ya da tarak değiştirme dahil, eğitimli mürettebatla.`,
         `${kind}. These figures come from the game’s ballistic model: shells slow down in the air, and the practical rate includes magazine or clip changes with a trained crew.`)}</p>
       <a class="play big" href="/" data-play="${l}">${T(l, 'Oyunda kur', 'Deploy it in WarSimBox')}</a>

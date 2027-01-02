@@ -61,7 +61,7 @@ export function aaChart(w: AAWeaponDef): string {
   const area = `M${x(near).toFixed(1)} ${y(0)} L${x(w.range).toFixed(1)} ${y(0)} A${px(w.range).toFixed(1)} ${px(w.range).toFixed(1)} 0 0 0 ${x(Math.sqrt(w.range * w.range - c * c)).toFixed(1)} ${y(c).toFixed(1)} L${x(0)} ${y(c).toFixed(1)}${inner} Z`;
   const tMax = w.missile ? 12 : flightTime(w, w.range);
   const marks = tMax >= 25 ? [5, 10, 20] : tMax >= 10 ? [2, 5, 10] : [1, 2, 4];
-  const arcs = marks.filter((t) => reach(w, t) < w.range * 0.97).map((t) => {
+  const arcs = marks.filter((t) => reach(w, t) < w.range * 0.97 && reach(w, t) > near * 1.25).map((t) => {
     const s = reach(w, t);
     const hTop = Math.min(s, c);
     const r = px(s).toFixed(1);
