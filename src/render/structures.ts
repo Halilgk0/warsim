@@ -606,6 +606,8 @@ const MUZZLE_DEVICE: Partial<Record<AAWeaponId, MuzzleDevice>> = {
   // (yassı halka ve delikli kovan)
   dshk: 'brake', kugelblitz: 'brake', aa57: 'brake', zsu57: 'brake', aa85: 'brake', aa100: 'brake', aa20j: 'brake', type94: 'brake',
   soki: 'brake',
+  // Gepard ve XM246: ağızdaki kafes (mermi hızı ölçeri) gazı dört yana verir (Todendorf atış fotoğrafı, 1987)
+  gepard: 'brake', xm246: 'brake',
 };
 
 export function muzzleDevice(w: AAWeaponId): MuzzleDevice {
