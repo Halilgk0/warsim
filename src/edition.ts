@@ -80,6 +80,11 @@ export const EARLY_FEATURES: { id: string; tr: string; en: string }[] = [
     tr: 'Araştırma ağacındaki jetler yeniden dizildi: art yakıcısı ya da havadan havaya füzesi olan her jet artık ikinci nesilde. Buccaneer S.2 ve F-104G, araştırılınca işaret fişeği ve radarı yanıltan şeritler atar.',
     en: 'The jets in the research trees have been rearranged: every jet with an afterburner or air-to-air missiles now belongs to the second generation. Once researched, the Buccaneer S.2 and the F-104G release flares and chaff.',
   },
+  {
+    id: 'fuzeli-araclar',
+    tr: 'Almanya ve ABD’ye ikişer yeni hava savunma aracı: radarıyla nişan alan 35 mm’lik Flakpanzer Gepard ve XM246, ısı güdümlü füze atan Strela-10M ve Imp. Chaparral. Araştırma ağacının sonundalar. Füzeli araçlar tek tek atar, dört füzesi bitince rampasını uzun sürede yeniler; hava üssü başına en çok iki tane alınır. Arama radarı olanlar gördükleri uçakları karargâha da bildirir.',
+    en: 'Two new air-defence vehicles each for Germany and the United States: the Flakpanzer Gepard and the XM246, whose 35 mm guns are laid by radar, and the Strela-10M and Imp. Chaparral, which fire heat-seeking missiles. They sit at the end of the research tree. A missile vehicle fires one missile at a time and takes long to reload once all four are gone; you can own at most two per airbase. The ones with a search radar also report the aircraft they see to headquarters.',
+  },
 ];
 
 /** Ana oyunun adresi (erken erişimden dönüş). */
