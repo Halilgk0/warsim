@@ -924,6 +924,16 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
         Lightning (yalnız top): MiG-21F-13 33–30 (16 koşu), MiG-19S 17–2; Il-28 kolunu üsten 41 km önde 16/16 düşürür (8 kayıp).
       - Boyanan destek çubuğu destek kalır: `painted` (ve `hunTint`) `stayRod`'un `userData.stay` etiketini taşır; takım katlanırken çubuk gövdedeki
         ucundan bacağa yeniden uzanır (2027-01-01'e dek MiG-21, Su-7B, Yak-23, Yak-28B, B-29 ve Tu-4'te bacağa yapışık dönüyordu).
+    - Japonya'nın ses üstü jetleri (2027-01-02, kullanıcının listesi): F-104J (`f104j`, model aynı adla; F-104G'nin geometrisi), T-2 (`t2`) ve F-1 (`f1`; ikisi
+      tek kurucudan, `models.ts` `>>> t2`). Ansiklopedide gizliler (`makale/japon-jet.ts`). Yalnız erken erişimde; 4K dokuları henüz yok.
+      - Araştırma: F-86F-40 → F-104J → T-2 → F-1 (`PATH_PARENT`), motorlar `jp_j79`, `jp_tf40`, füzeler `jp_aim9b`, `jp_aim9e`. Kanat ucu tankı düğümü
+        (`j_tiptank`) Almanya ve Japonya'da da görünür: F-104G/J'nin uç tankını açan tek düğüm odur, eskiden gizliydi ve tank hiç açılamıyordu.
+      - F-104J bomba taşımaz. F-1 yedi askılı (750/500 lb, J/LAU-3, uçlarda Sidewinder); gemisavar füzesi yok. Üçünde de flare ve chaff atıcısı
+        kaynaklarda yok: eklenmedi.
+      - Boya reçetesi ortak: `ozel_t2.py` (`doku.py` `f1` → `t2`). `DOKU_SUS=1`: T-2'nin Blue Impulse boyası (`boya-blueimpulse`, sıradışı).
+        Hinomarular gölgelendiricide: `jp54` (F-104J; yalnız gövdede beyaz kenar), `jp71` (T-2, F-1; kanatta da).
+      - Ölçüm: iniş 48/48; kalkış en ağır yükte 1.230–1.540 m; F-1 madene 5 × 750 lb, 76 roket ve pikeyle 4/4 yıkım. 4'e 4 (8 koşu, yalnız top; kayıp
+        bizim–onların): T-2–MiG-15 0–9, T-2–MiG-17F 0–3, F-104J–MiG-21F-13 8–2 (F-104G 11–2: ikisi de dalıp geçer, dönüş savaşında zayıf).
     - Kolun yoldaki tırmanışı ve devriye (2026-12-25, yeni jetler; ölçüm `tools/sim/devriye_jet`):
       - Lider en iyi tırmanma hızının biraz üstünde tırmanır (`perf.vy` + 0,06 Mach; `groupClimb`), gazı %95'te tutar ve kol dağılınca kısar;
         kanat adamı liderden dik tırmanmaz, önce hızlanır (`limitFollow`). Yavaş tiplerle giden jet onların temposunda tırmanır (`jetsOnly`).

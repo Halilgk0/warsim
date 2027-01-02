@@ -624,7 +624,7 @@ export const PATH_PARENT: Record<string, string> = {
   ac_yak23: 'ac_yak9p', ac_mig17: 'ac_mig15', ac_mig19pt: 'ac_mig17', ac_mig21: 'ac_mig19pt', ac_su7b: 'ac_su9', ac_yak28b: 'ac_il28',
   ac_hunterf6: 'ac_venomfb4', ac_venomfb4: 'ac_vampire', ac_javelin9: 'ac_meteor8', ac_scimitar: 'ac_attacker',
   ac_buccaneers2: 'ac_canberra', ac_lightningf6: 'ac_hunterf6',
-  ac_f104j: 'ac_f86f40', ac_t2: 'ac_f86f40', ac_f1: 'ac_t2',
+  ac_f104j: 'ac_f86f40', ac_t2: 'ac_f104j', ac_f1: 'ac_t2',
 };
 
 function nationPaths(list: TechNode[]): void {
