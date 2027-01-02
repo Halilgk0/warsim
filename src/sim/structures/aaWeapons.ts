@@ -860,7 +860,7 @@ export const AA_WEAPONS: Record<AAWeaponId, AAWeaponDef> = {
   // İkisinin topu aynı, 2 × Oerlikon KDA L/90: namlu başına 550 /dk, 550 g HEI (112 g patlayıcı), 1.175 m/sn. Mermi uçuş süresi NavWeaps'teki 35 mm
   // çizelgesinden: 1, 2, 3, 4 km'ye 0,96 / 2,18 / 3,80 / 6,06 sn (biçim katsayısı 0,14). Tapası çarpmalı, ıskalayan mermi yolun sonunda kendini
   // imha eder: yalnız doğrudan isabet. Nişan hatası ve hasar oyunun dengesine ayarlı.
-  // Gepard (de.wikipedia ve en.wikipedia; kullanıcının radar çizelgesi): Leopard 1 gövdesi, 3 kişi, 47,5 t, 7,76 × 3,28 m, arama radarı kalkıkken 4,22 m,
+  // Gepard (de.wikipedia ve en.wikipedia; kullanıcının radar çizelgesi): Leopard 1 gövdesi, 3 kişi, 47,5 t, 7,68 × 3,27 m, arama radarı kalkıkken 4,03 m (yatıkken 3,29),
   // 65 km/sa; gövde önü 70 mm. Taret 360° 4 sn'de (90°/sn), toplar 90° 2 sn'de (45°/sn), −10…+85°. Namlu başına 320 uçaksavar mermisi, hepsi 40
   // sn'den kısa sürede biter; deneyimli mürettebat ~15 dk'da yeniden doldurur. Arama radarı MPDR-12: 16 km, dakikada 60 dönüş, 15°'lik huzme, alçağı
   // da görür; izleme radarı 15 km. Atış mesafesi 3.500 m. Tavan: şartname en az 2.000 m, aynı topun çekili biçiminin (GDF) etkili menzili 4.000 m;
@@ -873,7 +873,7 @@ export const AA_WEAPONS: Record<AAWeaponId, AAWeaponDef> = {
     rate: 18.33, muzzleVel: 1175, damage: 21, dispersion: 0.004, kind: 'tracer', burstRadius: 0, caliber: 'cannon',
     installTime: 25, rank: 5.7, medium: true, cost: 21000, slew: 90, slewEl: 45, react: 5,
     fcs: { err: 0.01, lag: 0.06 }, burst: { n: 24, pause: 0.9 }, stock: { quiet: 20, ready: 0.25 }, search: { range: 16000, turn: 1, elev: 15 },
-    vehicle: { hull: 'Leopard 1', drive: 'palet', armor: 2, armorMm: 70, weight: 47.5, speed: 65, length: 7.76, width: 3.28, height: 4.22, built: 420 },
+    vehicle: { hull: 'Leopard 1', drive: 'palet', armor: 2, armorMm: 70, weight: 47.5, speed: 65, length: 7.68, width: 3.27, height: 4.03, built: 420 },
   },
   // XM246 (en.wikipedia "M247 Sergeant York", ru.wikipedia "XM246"; kullanıcının radar çizelgesi): General Dynamics'in DIVAD denemesi. M48A5 gövdesi, 3
   // kişi; yan yana iki KDA, 600 mermi (ru.wikipedia 2 × 640 yazar), etkili menzil 4.060 m. Phalanx'ın radarları: arama 40 km, 8°'lik huzme; izleme 15 km.
