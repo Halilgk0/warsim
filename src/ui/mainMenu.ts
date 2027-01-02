@@ -433,6 +433,11 @@ export class MainMenu {
     if (!this.game.tutorial.ask()) this.launch();
   }
 
+  /** Menünün önü boş mu: kendi penceresi (oyun biçimi, ülke seçimi, sandbox ayarları) kapalı, erken erişim kapısında değil. */
+  get calm(): boolean {
+    return !this.natOpen && !this.sbOpen && !this.modeOpen && !this.gated();
+  }
+
   /** Geri tuşu ve Esc: ana menünün üstündeki pencere (oyun biçimi, ülke seçimi, sandbox ayarları) kapanır. Kapandıysa true. */
   back(): boolean {
     if (!this.natOpen && !this.sbOpen && !this.modeOpen) return false;

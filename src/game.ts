@@ -63,6 +63,7 @@ import { IN_PLAY_APP } from './platform';
 import { EARLY, SHOP } from './edition';
 import { ApiError, OLD_SITE } from './net/api';
 import { AdBox } from './ui/ads';
+import { DiscordInvite } from './ui/invite';
 import { MainMenu } from './ui/mainMenu';
 import { PauseMenu } from './ui/pauseMenu';
 import { EndScreen } from './ui/endScreen';
@@ -271,6 +272,11 @@ export class Game {
   private fpsNow = 0;
   private fpsT = 0;
   private fpsN = 0;
+  /** Discord daveti (ui/invite.ts): ana menüde arada bir; hesabı Discord'a bağlı oyuncuya çıkmaz. */
+  readonly invite = new DiscordInvite(() => void this.profile.open(true));
+  /** Ana menünün önü bu andan beri boş (ms); bu açılışta başka bir bildirim ya da tanıtım çıktı (davet onun ardından gelmesin). */
+  private menuFree = performance.now();
+  private toldHere = false;
   /** Oturum denetlendi ya da biraz beklendi: menü bildirimleri bundan sonra (hesabın gördükleri sunucudan gelsin). */
   private noticesFrom = performance.now() + 4000;
   /** Yazılımla çizim uyarısı bu açılışta gösterilecek mi (harekâtta, pencere yokken; tarayıcı başına bir kez). */
@@ -1098,6 +1104,7 @@ export class Game {
     if (this.mode === 'play' && currentAccount()) this.stats.flush(this.world, this.playerTeam);
     const campaign = this.mode === 'play' && this.scenarioId === 'kampanya';
     this.showMainMenu();
+    this.menuFree = performance.now();
     if (campaign) this.ads.leftMatch();
   }
 
@@ -2708,6 +2715,10 @@ export class Game {
 
   /** Geri tuşu: bir şey kapandıysa ya da yok sayıldıysa true; ana menüde boştaysa false (sonraki basış çıkar). */
   private onBack(): boolean {
+    if (this.invite.isOpen) {
+      this.invite.later();
+      return true;
+    }
     // Tanıtım penceresi en üstte: kapatılabiliyorsa kapanır, yoksa geri tuşu yok sayılır (alttaki pencereler kapanmaz)
     if (this.ads.isOpen) {
       this.ads.tryClose();
@@ -2959,7 +2970,7 @@ export class Game {
 
   /** Ekranı kaplayan pencere: arkadaki oyun iki karede bir çizilir. Arkadaşlar paneli ve lobi kaplamaz (yanda; arkası akar). */
   private get coverOpen(): boolean {
-    return this.modals.isOpen || this.hangar.isOpen || this.pause.isOpen || this.news.isOpen || this.feedback.isOpen || this.login.isOpen || this.profile.isOpen || this.player.isOpen || this.ads.isOpen || this.customize.isOpen || this.shop.isOpen || this.questBox.isOpen || this.poll.isOpen || this.turtles.isOpen || this.nationSwitch.isOpen;
+    return this.modals.isOpen || this.hangar.isOpen || this.pause.isOpen || this.news.isOpen || this.feedback.isOpen || this.login.isOpen || this.profile.isOpen || this.player.isOpen || this.ads.isOpen || this.customize.isOpen || this.shop.isOpen || this.questBox.isOpen || this.poll.isOpen || this.turtles.isOpen || this.nationSwitch.isOpen || this.invite.isOpen;
   }
 
   private flatShown = false;
@@ -2978,10 +2989,25 @@ export class Game {
     } else clear();
   }
 
+  /**
+   * Discord daveti: ana menünün önü birkaç saniye boş kalınca. Aynı açılışta başka bir bildirim, giriş penceresi ya da tanıtım gören
+   * oyuncuya ikinci pencere çıkmaz.
+   */
+  private inviteFrame(): void {
+    const now = performance.now();
+    const free = (): boolean => this.mode === 'menu' && !this.coverOpen && !this.friends.isOpen && !this.lobby.isOpen && this.menu.calm
+      && !this.tutorial.busy && !this.supportDue && !this.cleanupDue && !this.giftDue && $('loading').classList.contains('hidden');
+    if (!free()) {
+      this.menuFree = now;
+      if (this.ads.isOpen || this.login.isOpen || this.modals.openKind === 'notice') this.toldHere = true;
+    } else if (!this.toldHere && now - this.menuFree > 3000 && this.invite.due(this.ads.played)) void this.invite.offer(free);
+  }
+
   /** Ana menünün karesi (çizim dışında): öğretici ve bekleyen bildirimler. */
   private menuFrame(): void {
     this.tutorial.update();
     if (performance.now() < this.noticesFrom) return;
+    this.inviteFrame();
     // Fazla kayıt uyarısı: e-posta penceresi ya da öğretici açıksa onlar kapanınca
     if (this.cleanupDue && !this.login.isOpen && !this.modals.isOpen && !this.tutorial.busy) this.showCleanup();
     // Destekçi bildirimi (abonelik bitti, kurucu destekçi): yükleme ekranı ve öteki pencereler kapanınca
