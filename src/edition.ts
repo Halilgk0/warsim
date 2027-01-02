@@ -67,8 +67,8 @@ export const EARLY_FEATURES: { id: string; tr: string; en: string }[] = [
   },
   {
     id: 'derin-maden',
-    tr: 'Derin maden ocağı (İnşa → Ekonomi): iki beton kuyu kulesi olan modern bir ocak. Maden ocağından daha derine iner; verimli damar bulma olasılığı daha yüksektir ve aynı damardan biraz daha fazla kazandırır. Kurması daha pahalıdır ve daha uzun sürer.',
-    en: 'Deep mine (Build → Economy): a modern mine with two concrete winding towers. It digs deeper than the ordinary mine, so it is more likely to find a rich vein, and it earns a little more from the same vein. It costs more and takes longer to build.',
+    tr: 'Derin maden ocağı: iki beton kuyu kulesi olan modern bir ocak. Damarı en az orta olur, verimli çıkma olasılığı daha yüksektir ve aynı damardan biraz daha fazla kazandırır. Önce Derin kuyu madenciliği araştırılır (Araştırma → Mühendislik); sonra İnşa → Ekonomi bölümünden sıfırdan kurulur ya da eldeki bir maden ocağı panelinden derin ocağa çevrilir.',
+    en: 'Deep mine: a modern mine with two concrete winding towers. Its vein is average at worst and more often a good one, and it earns a little more from the same vein. Research Deep-shaft mining first (Research → Engineering); then build one from scratch under Build → Economy, or turn a mine you already have into a deep mine from its panel.',
   },
   {
     id: 'jet-nesilleri',

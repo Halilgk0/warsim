@@ -173,8 +173,8 @@ export function marketBody(w: World, team: number, baseId: number | null, mineId
     ${head(L('Madenler', 'Mines'), mines.length ? `${nf.format(w.mineRate(team))} ${perMin()}` : '', `<button class="link" data-act="mk-build">${L('Maden kur ›', 'Build a mine ›')}</button>`)}
     ${mines.length ? `<div class="tr-mines">${cards}</div>${more > 0 ? `<p class="tw-none">${L(`ve ${more} ocak daha (burada en çok getiren üç ocak ve en son kurulan görünür)`, `and ${count(more, 'more mine')} (the three top earners and the newest are shown here)`)}</p>` : ''}${facts}`
       : `<p class="tw-none">${L(
-        'Henüz maden ocağı yok. İnşa<span class="kbd"> (B)</span> → Ekonomi → Maden ocağı. Damarın verimi kurmadan bilinmez: bazı yerler zengin, çoğu orta ya da zayıf. Derin maden ocağı pahalıdır ama verimli damarı daha sık bulur.',
-        'No mines yet. Build<span class="kbd"> (B)</span> → Economy → Mine. The yield is unknown until you build: a few spots are rich, most are average or poor. A deep mine costs more but finds rich veins more often.',
+        'Henüz maden ocağı yok. İnşa<span class="kbd"> (B)</span> → Ekonomi → Maden ocağı. Damarın verimi kurmadan bilinmez: bazı yerler zengin, çoğu orta ya da zayıf. Araştırılınca kurulabilen derin maden ocağının damarı en az orta olur.',
+        'No mines yet. Build<span class="kbd"> (B)</span> → Economy → Mine. The yield is unknown until you build: a few spots are rich, most are average or poor. Once researched, you can build deep mines: their vein is average at worst.',
       )}</p>`}
     <p class="tw-note">${L(
       'Her yeni ocak %30 daha pahalı. Hasarlı ocak daha az üretir; düşman ocakları da hedef olabilir. Karta dokununca o madene gidilir.',

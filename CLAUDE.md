@@ -270,8 +270,11 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       (`linkToRoads`). 240 dk ölçümünde maden 2 → 4, kazanç +%46, filo 15 → 18.
       Derin maden (2027-01-02): ilk üç ocak sıradan, dördüncüden sonrası derin (`DEEP_AFTER = 3`). Erken kurunca pahalı ocak savunmadan
       ve filodan yiyor: 240 dk × 12 tohumda taraf başına kazanç 337 bin; derin ocak ikinciden sonra −%19, üçüncüden sonra −%6,5;
-      dördüncüden sonra aynı (dört saatte dördüncü ocağa varmıyorlar). 480 dk × 10 tohumda kazanç −%1, filo, elenen ve düşürme aynı;
-      ilk derin ocak 270–480. dakikada.
+      dördüncüden sonra aynı (dört saatte dördüncü ocağa varmıyorlar). 480 dk × 10 tohumda kazanç −%1, filo, elenen ve düşürme aynı.
+      Araştırma ve çevirme gelince (aynı gün): `eco_deepmine` `TECH_PRIORITY`'de iki kademeli kompresörden sonra; araştırma bitene dek
+      sıradan ocak kurarlar, bitince üç ocağı olan bot sıradan ocaklarını tek tek çevirir (`Invest` `deepen`), sonrakileri derin kurar. 240 dk ×
+      12 tohumda eski kuralla birebir aynı (dört saatte bu araştırmaya varmıyorlar; daha öne alınca 48 botun 9'u 223. dakikada bitiriyor,
+      filo −%3). Araştırması ve parası hazır bot 3 ocağını 4–24. dakikalarda çevirdi.
     - Fabrikası yıkılan bot (2026-12-11, oyuncu bildirimleri #76/#81: "fabrikalarını bombaladım, iki saat sonra bile yenisini kuramadılar";
       `commander.ts` `rebuildFactory`): son fabrikası yıkılan bot parayı yenisine ayırır (`reserve`); o arada konut, üretim, yatırım ve
       savunma harcaması yok, yalnız hava üssü onarılır; devriye ve akınlar sürer. Yenisi üssün fabrika yerine kurulur (`placeBaseFactory`,
@@ -535,11 +538,19 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       üçgen; tabela yazısı `lettering` (harfler `GLYPH`'te). Deneme `tools/sim/dukkan`.
     - Derin maden ocağı (2027-01-02, kullanıcı isteği; tür `deepmine`, yalnız erken erişimde): daha derine iner, verimli damara daha sık
       rastlar, aynı damardan biraz daha çok kazandırır. 18.000 kr (sıradan 11.000), inşaat 240 sn (150), sağlık 1.200 (900), taban
-      160×124 m; araştırma istemez. Verim `economy.ts` `deepRichness`: yüzeydeki damarla ondan bağımsız derin damarın iyisi (aynı yerde
-      sıradan ocaktan kötü çıkmaz), gelir ×1,2 (`DEEP_MINE_GAIN`). Üç haritada 6.000'er uygun yerde zengin damar %8 → %16, verimli ve üstü
-      %36 → %60; ortalama gelir 436 → 694 kr/dk, geri ödeme ikisinde de ~25 dk. Her ocak sonrakini %30 pahalılaştırır, iki tür birlikte
-      sayılır. Madenle ilgili her kural `structure.ts` `isMine` ile sorulur (`kind === 'mine'` yazma). Harekât sıradan ocakla başlar.
-      Botlar: yukarıda "Bot ekonomisi". Deneme `tools/sim/derin_maden` (damar, kural, kayıt, itfaiye).
+      160×124 m. Verim `economy.ts` `deepRichness`: yüzeydeki damarla ondan bağımsız derin damarın iyisi (aynı yerde sıradan ocaktan kötü
+      çıkmaz), en az orta (`DEEP_MIN` 0,5; kullanıcı: "orta seviye damardan başlamalı"; eski kayıttaki zayıf derin ocak yüklenince çıkar),
+      gelir ×1,2 (`DEEP_MINE_GAIN`). Üç haritada 6.000'er uygun yerde orta %40, verimli %44, zengin %16 (sıradan ocakta %30 zayıf ve altı,
+      %34 / %28 / %8); ortalama gelir 436 → 730 kr/dk, geri ödeme ikisinde de ~25 dk. Her ocak sonrakini %30 pahalılaştırır, iki tür
+      birlikte sayılır. Madenle ilgili her kural `structure.ts` `isMine` ile sorulur (`kind === 'mine'` yazma). Harekât sıradan ocakla başlar.
+      - Araştırma ister (kullanıcı): `eco_deepmine` "Derin kuyu madenciliği", 20 dk, 9.400 kr, önkoşulsuz; her ülkenin Mühendislik
+        panosunun 3. aşamasında, "Maden" sırasında. Kilitli inşa kartı ve ocağın paneli doğrudan o araştırmayı açar (`modals.openTech`).
+      - Sıfırdan kurulur ya da çalışan ocak panelinden çevrilir (kullanıcı: "ya sıfırdan kuruyoruz ya da … seviye atlatıyoruz"):
+        `world.startDeepen`, bedel iki ocağın fiyat farkı (7.000 kr, öteki her ocak için +%30), 3 dk (`DEEPEN_TIME`), ocak o sırada çalışır.
+        Bitince aynı yapı derin ocak olur (`Structure.turnInto`: kimlik, kazanç ve can oranı kalır; görünüm, halka ve etiket yenilenir).
+        Yeri `deepenPlace`: yanındaki yoldan ve bitişik yapıdan en çok 12 m öteye kayar; yine sığmazsa nedeni yazılır. Yoldan kaymadan
+        büyüyünce binalar yolun üstüne oturuyordu.
+      Botlar: yukarıda "Bot ekonomisi". Deneme `tools/sim/derin_maden` (damar, kural, cevir, itfaiye).
     - Para kalemleri: `world.pay` / `earn` kalem alır (`economy.ts` `MoneyCat`), toplamlar `Team.flow`'da; belediye
       ekranı (`ui/town.ts`) bunları gösterir. Belediye ekranında personel dökümü de var (uçuşta, bakımda, itfaiyede, boşta, yerine gelen). Yeni ödeme ya da gelir eklerken kalemini ver.
     - `airDefense.ts`: silahlar gerçek sistemlerdir (kaynaklar dosyanın başında). Silah kimlikleri (`mg`, `aa88`…) kayıtlara yazılır, değişmez.
@@ -859,6 +870,8 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
         bombadan önce araya giriyordu). `jet_yer` 6 koşu, taarruz: MiG-19S %23 → %100, F-104G %85 → %100; pike: bombalar MiG-19S'te 219 → 47 m,
         F-104G'de 491 → 44 m. Ses altı jetler ve pervaneliler aynı kaldı.
       - Araştırma panosunda (3. aşama) halef, yeri boşsa öncülünün satırında durur (`research.ts` `own`): çizgisi başka kartın ardından geçmesin.
+        Yine de araya kart giriyorsa çizgi kartların arasındaki boşluktan döner (`linkPath`, 2027-01-02: Su-9 → Su-7B, MiG-17F'nin ardından geçip
+        ona bağlıymış gibi görünüyordu). A-4B F9F-2'den, Su-7B Su-9'dan açılır (kullanıcı: ikinci nesil pervaneliye değil ilk nesil jete bağlı).
         Pano ülkenin ilk ses üstü uçağından üç yıl önce başlar (2027-01-01; 1965'te başlayan İngiltere'de boş açılıyordu).
       - Başarım eğrisi (`specs.ts` `perfCurve`) 16 km'de biter, orada hâlâ tırmanan uçakta tavanına dek sürer: öncesinde hepsinin tavanı
         ekranda 16.000 m görünüyordu (MiG-21, Su-7B, F8U-2, MiG-19; 2027-01-01).
