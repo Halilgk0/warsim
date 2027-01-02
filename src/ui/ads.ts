@@ -127,6 +127,11 @@ export class AdBox {
     return !!this.el;
   }
 
+  /** Bu cihazda harekâtta geçen gerçek süre (sn; Discord daveti yeni oyuncuya çıkmasın). */
+  get played(): number {
+    return this.state.total;
+  }
+
   /**
    * Bu oyuncuya reklam gösterilir mi (seviye, yeni oyuncu). Erken erişim sunucusunda hiç yok (2026-12-11 kullanıcı kararı; oraya
    * yalnız 3. seviye girer, ona zaten gösterilmez, ama seviye okunamasa da çıkmasın).

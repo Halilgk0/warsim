@@ -141,7 +141,8 @@ export class ProfileBox {
     document.addEventListener('visibilitychange', () => { if (this.dc && !document.hidden) void this.pollDiscord(); });
   }
 
-  async open(): Promise<void> {
+  /** link: Discord'a bağlama koduyla açılır (Discord davetinde "Zaten oradayım"). */
+  async open(link = false): Promise<void> {
     this.isOpen = true;
     // Önceki hesabın bilgileri, yenisi gelene kadar bile görünmesin
     this.profile = null;
@@ -162,7 +163,9 @@ export class ProfileBox {
     } catch (e) {
       this.error = (e as Error).message;
     }
-    if (this.isOpen) this.render();
+    if (!this.isOpen) return;
+    this.render();
+    if (link && this.profile?.discord === null) void this.linkDiscord(false);
   }
 
   close(): void {
