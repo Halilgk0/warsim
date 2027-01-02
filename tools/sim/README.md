@@ -42,6 +42,8 @@ Determinizm denemeleri (çok oyunculu kilit adım: aynı tohum ve komutlarla her
 | `fuze_teshis` | `[uçak] [rakip] [koşu] [saniye] [yük]`: füzeli avcının dalaşta nerede vakit geçirdiği (evre, uzaklık, hedefin kuyruğuna göre konum) |
 | `devriye_jet` | `[uçak] [koşu] [km] [düşman\|-] [iz] [irtifa=m] [yuk=kimlik]`: devriyeye çıkan dörtlü jet kolunun tırmanışı, dağınıklığı, yakıtı; düşman verilirse karşılaşmanın sonucu |
 | `onleme_jet` | `[önleyici] [hedef] [koşu] [km] [iz\|-] [top] [kos]`: dört önleyici üsse gelen dört bombardımana kalkar; kaç km kala düştükleri, ilk atış, kayıp |
+| `akin_savunma` | `[koşu] [uçaklar] [takımlar]`: sekiz uçaklık alçak, pike ve yüksek akınlar dört yuvalı bataryaya; eski en iyi toplar, +2 radarlı 35 mm, +2 füzeli araç, hepsi (ABD ve Almanya): düşen uçak, batarya kaybı |
+| `bot_fuzeli` | `[dakika] [bot] [tohum] [yok\|var\|abd] [başlangıç dk] [jet]`: ilk tarafa radarlı ve füzeli araçlar verilen bot harekâtı ile verilmeyeni: gelen, yerden düşürülen, yıkılan yapı, elenen |
 | `bot_fuze` | `[dakika] [tohum] [bot] [isabet]`: füzeli yeni jetlerle dolu botlar: kalkan kolların füzesi, atılan, isabet eden, füzeyle düşürme |
 | `jet_bombaci` | `[koşu] [jet] [bombardıman] [adet]`: 4 jetin eskortsuz bombardıman koluna saldırısı |
 | `harita_alcak` | `[harita] [uçak] [görev] [koşu] [alçak 1\|0] [km]`: iki rastgele kara noktası arasında kol; kendi kazası (sütun), hedefe varan. `AYRINTI=1` kaza anları, `TAKIP=<koşu>` liderin yarım dakikalık izi |

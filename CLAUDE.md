@@ -635,6 +635,26 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
         Hangar uzun namlulu aracı biraz geriden ve yukarıdan çerçeveler (namlu uçları sığsın). Kurulum adımları: glb ve `dokular.mjs` → `arac_olu.py` ve `arac_ates.py` → `arac_veri.mjs` → silah
         tablosu ve ansiklopedi (`makale/hava-savunmasi-arac.ts`, `liste.ts`) → `uretim/gorseller.mjs`, `ansiklopedi/gorseller.mjs`,
         `uretim/kartlar.mjs` (`gun-<araç>`).
+    - **Radarlı 35 mm'likler ve füzeli araçlar** (2027-01-02, kullanıcının listesi ve resimleri; "modellerinden ziyade davranışları oyun içindeki
+      verileri daha önemli"; yalnız erken erişimde): ABD XM246 (`xm246`) ve Imp. Chaparral (`chaparral`, MIM-72C), Almanya Gepard (`gepard`) ve Strela-10M
+      (`strela10`, 9M37M). Ağacın sonunda, ikinci nesil jetlerle açılır. Kaynaklar `aaWeapons.ts`'te tanımlarının üstünde; belgesiz olan (radarlı topların
+      tepki süresi, Chaparral'ın dönüş hızı ve yenileme süresi, XM246'nın ağırlığı ve taret hızı) orada "tahmin" diye yazar.
+      - Silah tablosunun yeni alanları: `stock` (namludaki cephane bitince uzun yenileme, sessizlikte azar azar doldurma; `quiet`, `ready`), `burst` (kısa
+        diziler), `fcs` (hesaplayıcının nişan hatası `err` ve gecikmesi `lag`), `search` (arama radarı: gördüğünü karargâha bildirir, `AASite.scan`),
+        `slewEl` (ayrı yükseliş hızı), `react` (hedefi bulduktan atışa; karargâh zaten biliyorsa dörtte üçü), `missile` (`id`, `min` en kısa atış, `rail`).
+        Kalan cephane kayda yazılır (`aa.ammo`).
+      - Füzeli araç (`kind: 'missile'`, `airDefense.ts` `launch`, `claimed`, `missileReaches`): her seferinde tek füze atar, sonucunu bekler, sonra
+        sonrakini; üstünde füze olan uçağa ikinci araç atmaz, başkasını seçer; dördü bitince rampa yenilenir (Chaparral 300 sn, Strela 180 sn). Yalnız ısı
+        güdümlü; füzenin verisi uçaklarınkiyle aynı tabloda ve gerçek. **Denge yalnız sayı, fiyat ve yenileme süresiyle** kurulur, füzenin verisiyle değil.
+      - Sınır: taraf başına sağlam hava üssü × 2 (`MISSILE_VEHICLES_PER_BASE`; takılı + depodaki + banttaki, `world.missileVehicles`, yalnız siparişte;
+        sandbox'ta yok). Yalnız fabrikadan gelir, bataryanın hazır seçeneklerinde yoktur. Botlar bu dört aracı kullanmaz.
+      - Fiyat: Gepard 21.000, XM246 23.000, füzeliler 26.000 (ikisi denk çıktı; 20–22.000'de eski topların 2,4 katı verimliydiler).
+      - Ölçüm (`akin_savunma`, dört yuvalı batarya, düşen uçak / 8; eski en iyiler → +2 radarlı top → +2 füzeli → hepsi): ABD A-4B 1,0 → 2,5 → 1,5 → 4,3, F-84G 0,8 →
+        1,8 → 3,5 → 3,5, Il-2 1,8 → 2,5 → 5,3 → 5,8; Almanya A-4B 1,3 → 2,0 → 4,8 → 6,3, F-84G 0,3 → 3,5 → 4,0 → 5,5. 6,5 km'deki B-17 ve 8 km'deki Canberra 0: yüksek
+        ağır topların işi. Bot harekâtında (`bot_fuzeli`) araçlı taraf 2–10 kat uçak düşürüyor, yıkılan yapısı çoğunlukla azalıyor.
+      - Çizim: kit parçaları `g.spin` (`sp<i>`, dönen arama anteni) ve `g.store` (`ms<i>`, rampadaki füze; rampayla kalkar, atılınca kaybolur, sırası `TIPS`);
+        oyunda ve hangarda `structures.ts` `poseStores`. Füzeler `storeModels.ts` `SAM_MISSILES`. Blender dosyası gelene dek kodla kurulan model çizilir.
+      - Ansiklopedide füzeli aracın kendi satırları vardır (`sayfalar.ts`; atış hızı, mermi yavaşlaması gibi top satırları yazılmaz).
     - **Ülke ağaçları** (2026-12-23, dal `arac`, yerelde; kullanıcı: "hava savunma ağaçları ülkelere göre ayrılmalı"): ülke seçen taraf
       yalnız kendi ülkesinin toplarını ve araçlarını araştırır, üretir ve takar (`aaWeapons.ts` `AA_NATION_GUNS`; Bofors ABD,
       İngiltere ve Japonya'da, Oerlikon İngiltere ve ABD'de, M2 İngiltere'de de; İngiltere'de 5, Japonya'da 6 top, ikisinde 6'şar araç). Başlangıç topu
@@ -925,7 +945,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       - Boyanan destek çubuğu destek kalır: `painted` (ve `hunTint`) `stayRod`'un `userData.stay` etiketini taşır; takım katlanırken çubuk gövdedeki
         ucundan bacağa yeniden uzanır (2027-01-01'e dek MiG-21, Su-7B, Yak-23, Yak-28B, B-29 ve Tu-4'te bacağa yapışık dönüyordu).
     - Japonya'nın ses üstü jetleri (2027-01-02, kullanıcının listesi): F-104J (`f104j`, model aynı adla; F-104G'nin geometrisi), T-2 (`t2`) ve F-1 (`f1`; ikisi
-      tek kurucudan, `models.ts` `>>> t2`). Ansiklopedide gizliler (`makale/japon-jet.ts`). Yalnız erken erişimde; 4K dokuları henüz yok.
+      tek kurucudan, `models.ts` `>>> t2`). Ansiklopedide gizliler (`makale/japon-jet.ts`). Yalnız erken erişimde.
       - Araştırma: F-86F-40 → F-104J → T-2 → F-1 (`PATH_PARENT`), motorlar `jp_j79`, `jp_tf40`, füzeler `jp_aim9b`, `jp_aim9e`. Kanat ucu tankı düğümü
         (`j_tiptank`) Almanya ve Japonya'da da görünür: F-104G/J'nin uç tankını açan tek düğüm odur, eskiden gizliydi ve tank hiç açılamıyordu.
       - F-104J bomba taşımaz. F-1 yedi askılı (750/500 lb, J/LAU-3, uçlarda Sidewinder); gemisavar füzesi yok. Üçünde de flare ve chaff atıcısı
@@ -1508,7 +1528,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       atış duruşunda (el kitabı: her yöne ancak böyle döner), Type 99 88 mm (`aa88j`) kalkansız geç tip, topla dönen basamakları ve
       yuvarlak beton platformuyla (Krupp'un deniz topu 8,8 cm SK C/30'un kopyası; Flak 36'nın değil). Boya: Japon ordusu haki-kahvesi
       0x83724E, yalnız ikincil kaynaktan (topların kendi rengi belgesiz; Pekin'deki topun yeşili ve kırmızısı müze boyası).
-      İngiltere ve Japonya'nın araçları 2026-12-25'te (yukarıda "Araçlı uçaksavarlar"). Type 87 ve Gepard sonra, 2. nesil uçaklarla.
+      İngiltere ve Japonya'nın araçları 2026-12-25'te (yukarıda "Araçlı uçaksavarlar"). Gepard 2027-01-02'de ("Radarlı 35 mm'likler ve füzeli araçlar"); Type 87 sonra.
   - Diğerleri: `terrain.ts`, `scenery.ts` (yakın ağaç, kaya, çiftlik), `palette.ts`.
   - **Harita süsleri** (2026-11-13, `decor.ts`): haritanın dekor şehirleri, sokakları, şehirleri bağlayan yollar ve yol boyu
     köyler kaldırıldı (yalnız çizimden: `CITIES` arazinin düzlüklerini ve başlangıç yeri kuralını biçimlendirmeye devam
@@ -2166,6 +2186,14 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
   - Yayın sırası: migration 0027 (canlı, push'tan önce) → oyun (iki site) → Discord servisi (`yayinla.mjs`: simgeler, servis, komut) → `kur.mjs kur` (sık
     sorulanlar). `LEGAL_VERSION` yayın gününe çekilir (gizlilik, KVKK ve hesap silme metinleri Discord'u anlatır). Denemeler: `oda/profil_dene.mjs <kök>`
     (oyunun yerel sunucusu + servis + sahte Discord), `oda/yerel_dene.mjs` (ses odaları).
+- **Discord daveti** (2027-01-02, kullanıcı isteği; `src/ui/invite.ts`, `.dcv`): ana menüde arada bir açılan pencere: sunucuya gelmek için dört neden ve
+  davet bağlantısı. Hesabı Discord'a bağlı oyuncuya hiç çıkmaz (açmadan önce `GET /api/discord`; yanıt gelmezse o açılışta çıkmaz). "Zaten oradayım"
+  misafirde bir daha çıkarmaz, hesabı açık oyuncuda Profil'i bağlama koduyla açar (`profile.open(true)`).
+  - Kurallar: bu cihazda en az 30 dk oynanmış (`ads.played`), menünün önü 3 sn boş (`game.ts` `inviteFrame`, `menu.calm`), aynı açılışta başka
+    bildirim, giriş penceresi ya da tanıtım çıkmamış (`toldHere`). "Şimdi değil"den sonra 7, 14, sonra 30 gün; katılınca 30 gün (`warsim.davet`).
+  - Metindeki her neden sunucuda gerçekten olanı anlatır: kanallar ya da komutlar değişirse metni de güncelle.
+  - Resim iki dosya (`public/davet`): zemin yavaşça kayar, üstünde beş ülkenin avcıları. Kaynağı ve denemesi (`dene.cjs <G> <Y> <tr|en> [port]`, sahte
+    `/api`; `IS=cik,yeni,bagli,profil,hata,geri,katil,disi,misafir`) `release/yedek/davet_2027-01-02`.
 - **Erken erişim sunucusu** (2026-12-03, `src/edition.ts`; erken.warsimbox.com): aynı oyunun ayrı derlemesi (`npm run build:erken`,
   `vite --mode erken`, `.env.erken`, çıktı `dist-erken/`) ve ayrı Worker'ı (`wrangler.erken.jsonc`, `EDITION=erken`, aynı D1). Hesaplar
   ve oturumlar ortak; kayıtlar `saves_erken` (migration 0015), yalnız 3. seviye (`need_tier`); skorda yalnız oynama süresi sayılır
