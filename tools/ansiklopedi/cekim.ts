@@ -12,14 +12,15 @@ import { buildAircraftModel } from '../../src/render/models';
 import { buildAAGun, showcasePose } from '../../src/render/structures';
 import { SPECS } from '../../src/sim/aircraft/specs';
 import type { AAWeaponId } from '../../src/sim/structures/aaWeapons';
+import { measured, poseEl } from '../uretim/kadraj';
 
 export type View = '34' | 'yan' | 'og' | 'kart';
 
 const SIZE: Record<View, [number, number]> = { '34': [1200, 750], yan: [1600, 600], og: [1200, 630], kart: [1200, 750] };
 
 /** Dolu piksellere göre kadraj: önce geniş çizer, saydam olmayan alanı ölçer, kamerayı ona göre daraltıp yeniden çizer. */
-function pixelFrame(r: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.PerspectiveCamera, margin: number): void {
-  r.render(scene, cam);
+function pixelFrame(r: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.PerspectiveCamera, margin: number, gun?: AAWeaponId): void {
+  measured(r, gun, () => r.render(scene, cam));
   const gl = r.getContext();
   const w = gl.drawingBufferWidth;
   const h = gl.drawingBufferHeight;
@@ -93,7 +94,7 @@ export function shotGun(id: AAWeaponId, view: 'kart' | 'og'): string {
   scene.add(sun);
   const g = buildAAGun(id);
   // Araçta taret görünen yana (sağ yanı kameraya bakar) döner
-  showcasePose(g, id, 0.6, -0.5);
+  showcasePose(g, id, poseEl(id), -0.5);
   g.rotation.y = 1.0;
   scene.add(g);
   g.updateMatrixWorld(true);
@@ -104,7 +105,7 @@ export function shotGun(id: AAWeaponId, view: 'kart' | 'og'): string {
   cam.position.set(c.x, c.y + rad * 0.6, c.z + rad * 3);
   cam.lookAt(c);
   // Saydam zeminde ölç; paylaşım görselinde gök sonra eklenir ve top biraz daha küçük durur
-  pixelFrame(r, scene, cam, view === 'og' ? 1.3 : 1.08);
+  pixelFrame(r, scene, cam, view === 'og' ? 1.3 : 1.08, id);
   if (view === 'og') scene.background = sky(w, h);
   r.render(scene, cam);
   const url = r.domElement.toDataURL(view === 'og' ? 'image/jpeg' : 'image/webp', view === 'og' ? 0.88 : 0.9);

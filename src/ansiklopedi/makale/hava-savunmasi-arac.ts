@@ -1170,6 +1170,15 @@ export const VEHICLE_ARTICLES: GunArticle[] = [
         ],
       },
       {
+        h: t('Topların yeri', 'Where the guns sit'),
+        p: [
+          t(
+            'Toplar kulenin içinde değil, iki yanındadır. Her birinin 320 mermisi, kulenin gövdenin içinde kalan alt bölümündeki kendi deposunda durur; depoyu mürettebattan contalı kapaklar ayırır. Zırhlı hedefler için ayrılan 20 mermi topun dış yanındaki zırhsız kutudadır, nişancı bir düğmeyle birinden ötekine geçer. Alışkın bir mürettebat aracı yaklaşık 15 dakikada doldurur, acemilerin işi bir saati bulur.',
+            'The guns are not inside the turret but on its two sides. The 320 rounds of each sit in a magazine of its own in the lower part of the turret, down inside the hull, and sealed covers separate it from the crew. The 20 rounds kept for armoured targets are in an unarmoured box on the outer side of the gun, and the gunner changes from one kind to the other with a switch. A practised crew reloads the vehicle in about 15 minutes; beginners may need an hour.',
+          ),
+        ],
+      },
+      {
         h: t('Kısa diziler', 'Short bursts'),
         p: [
           t(
@@ -1182,8 +1191,8 @@ export const VEHICLE_ARTICLES: GunArticle[] = [
         h: t('Sonraki yıllar', 'Later years'),
         p: [
           t(
-            'Hollanda’nın araçlarında başka radarlar vardı; Belçika Alman sürümünü aldı. Almanya’nın araçlarının bir bölümü yeni hesaplayıcı ve mermilerle 1A2 düzeyine çıkarıldı. Alman ordusu kalan araçları 2012’de hizmetten çekti; elden çıkarılanların bir bölümü başka ordulara geçti.',
-            'The Dutch vehicles had different radars, while Belgium bought the German version. Part of the German fleet was brought up to the 1A2 standard with a new computer and new ammunition. The German Army retired its remaining vehicles in 2012; some of those it gave up went to other armies.',
+            'Hollanda’nın araçlarında başka radarlar vardı; Belçika Alman sürümünü aldı. Almanya’nın 420 aracından 225’i lazer uzaklık ölçerle yapıldı, 1985’ten sonra takılanlarla bu sayı 382’yi buldu. Araçların bir bölümü yeni hesaplayıcı ve mermilerle 1A2 düzeyine çıkarıldı. Alman ordusu kalan araçları 2012’de hizmetten çekti; elden çıkarılanların bir bölümü başka ordulara geçti.',
+            'The Dutch vehicles had different radars, while Belgium bought the German version. Of Germany’s 420 vehicles 225 were built with a laser rangefinder, and with those fitted from 1985 on the number reached 382. Part of the fleet was brought up to the 1A2 standard with a new computer and new ammunition. The German Army retired its remaining vehicles in 2012; some of those it gave up went to other armies.',
           ),
         ],
       },
@@ -1228,8 +1237,17 @@ export const VEHICLE_ARTICLES: GunArticle[] = [
         h: t('Gemiden tanka', 'From ship to tank'),
         p: [
           t(
-            'Şirket, ABD savaş gemilerini yakından koruyan Phalanx sistemini de yapıyordu; aracın radarları ve ateş idaresi ondan uyarlandı. Kulenin tepesindeki silindir arama radarını, önündeki büyük yuvarlak kaplama izleme radarını taşır. Nişangâhların sarsıntıdan etkilenmemesi için o yıllarda denenen XM1 tankının düzeni kullanıldı.',
-            'The company also built Phalanx, the system that protects US warships at close range, and the vehicle’s radars and fire control were adapted from it. The cylinder on top of the turret holds the search radar, and the large round cover at the front holds the tracking radar. To keep the sights steady, it used equipment developed for the XM1 tank, which was being tested in those years.',
+            'Şirket, savaş gemilerini yakından koruyan Phalanx sistemini de yapıyordu; aracın radarları ve hesaplayıcısı ondan uyarlandı. Arama radarı, kulenin arkasındaki boynun üstünde duran mantar biçimli kılıfın içinde döner; sağ öndeki büyük küre izleme radarını örter. Sol öndeki pencereli kutuda dengeli nişangâh vardır: radar kullanılamazsa nişancı hedefi onunla izler, uzaklığı lazerle ölçer. Nişangâhı sarsıntıdan koruyan düzen o yıllarda denenen XM1 tankından alındı.',
+            'The company also built Phalanx, the system that protects warships at close range, and the vehicle’s radars and computer were adapted from it. The search radar turns inside the mushroom-shaped cover on the neck at the back of the turret; the large ball at the right front covers the tracking radar. The box with the window at the left front holds the stabilised sight: if the radar cannot be used, the gunner follows the target with it and measures the range with a laser. The equipment that keeps the sight steady came from the XM1 tank, which was being tested in those years.',
+          ),
+        ],
+      },
+      {
+        h: t('Ortada iki top', 'Two guns in the middle'),
+        p: [
+          t(
+            'Aynı topu kullanan Gepard onları kulenin iki yanına koyar; XM246’da ikisi kulenin ortasında, tek beşikte ve birbirine yakındır. Birlikte dakikada 1.100 mermi atarlar; 600 mermi aralıksız ateşte yarım dakikadan biraz fazla yeter. Mermilerin tapası çarpmalıdır, hedefi vurmaları gerekir. Ford’un aracı ise daha yavaş atan iki 40 mm topla, uçağın yakınından geçerken patlayan mermiler kullanıyordu.',
+            'The Gepard, which uses the same gun, carries them on the sides of its turret; on the XM246 the two sit close together in the middle, in a single cradle. Together they fire 1,100 rounds a minute, and the 600 rounds last a little over half a minute of continuous fire. The shells have contact fuzes and must hit the target. Ford’s vehicle had two slower-firing 40 mm guns with shells that burst when they passed close to an aircraft.',
           ),
         ],
       },

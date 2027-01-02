@@ -160,6 +160,8 @@ export class Hangar {
   private flash: ShowroomFlash | null = null;
   /** Vitrindeki topun ateş ritmi. */
   private shot = { cooldown: 1, rounds: 0, recoilT: 1e9, reloading: false };
+  /** Vitrinde namlunun çıktığı en dik açı (rad). */
+  private showTop = 1.25;
   /** Rampadan ayrılan füze: doğrultusu, hızı, yaşı ve son alevin anı (sn). */
   private missile: { mesh: THREE.Mesh; dir: THREE.Vector3; v: number; t: number; lit: number } | null = null;
   /** Yapı malzemesi sis tanımlarını ister (arch.ts atmoSky); bu kadar yakında sis görünmez. */
@@ -463,9 +465,15 @@ export class Hangar {
     (u.yaw as THREE.Object3D).rotation.y = w.vehicle ? SHOW_YAW : 0;
     // Çerçeve: topun boyuna göre; namlu ucuna ateş işareti
     // Çerçeve namlu en dik açıdayken ölçülür: top yukarı bakınca da sığsın
-    (u.pitch as THREE.Object3D).rotation.x = -1.25;
-    gun.updateMatrixWorld(true);
-    const size = new THREE.Box3().setFromObject(gun).getSize(new THREE.Vector3());
+    // Çok uzun namlulu araçta (Gepard, XM246, ZSU-57-2) uçlar yine de sahnenin üstünden taşardı: onlarda namlu daha az kalkar
+    const size = new THREE.Vector3();
+    for (const top of [1.25, 0.85]) {
+      this.showTop = top;
+      (u.pitch as THREE.Object3D).rotation.x = -top;
+      gun.updateMatrixWorld(true);
+      new THREE.Box3().setFromObject(gun).getSize(size);
+      if (!w.vehicle || size.y < 5.8) break;
+    }
     (u.pitch as THREE.Object3D).rotation.x = -0.6;
     // Yerdeki uzun kollar (90 mm) çerçeveyi büyütüp topu küçültmesin: yükseklik ölçü, kollar taşabilir
     // Araç uzun ve alçak: bütün boyu sığsın; uzun namlusu dik kalkan araçta (M19A1) namlu uçları da
@@ -497,7 +505,7 @@ export class Hangar {
     sc.far = rad * 8;
     sc.updateProjectionMatrix();
     this.sun.shadow.normalBias = rad * 0.004;
-    this.setView(rad * 1.2, rad * 0.82, rad * 1.42, 0, size.y * (w.vehicle ? 0.36 : 0.26), 0);
+    this.setView(rad * 1.2, rad * 0.82, rad * 1.42, 0, size.y * (this.showTop < 1 ? 0.4 : w.vehicle ? 0.36 : 0.26), 0);
     this.shot = { cooldown: 0.8, rounds: w.mag, recoilT: 1e9, reloading: false };
     this.details.innerHTML = aaDetails(w, r);
     this.details.scrollTop = 0;
@@ -512,7 +520,7 @@ export class Hangar {
     const pitch = u.pitch as THREE.Object3D;
     // Araçta namlu ölü bölgenin altına inmez (kabinin ve gövdenin üstünden)
     const lo = w.vehicle ? vehicleFloor(w.id, SHOW_YAW) + 0.08 : -1;
-    pitch.rotation.x = -Math.max(lo, 0.8 + Math.sin(now / 3200) * 0.45);
+    pitch.rotation.x = -Math.max(lo, (this.showTop + 0.35) / 2 + (Math.sin(now / 3200) * (this.showTop - 0.35)) / 2);
     const s = this.shot;
     s.cooldown -= dt;
     s.recoilT += dt;

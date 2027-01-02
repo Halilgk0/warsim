@@ -509,7 +509,9 @@ function vehicleFacts(w: AAWeaponDef, l: Lang): [string, string][] {
   return [
     [T(l, 'Yürüyen takım', 'Running gear'), tx(DRIVE[v.drive], l)],
     [T(l, 'Zırh', 'Armour'), armor],
-    [T(l, 'Muharebe ağırlığı', 'Combat weight'), `${num(l, v.weight, 1)} t`],
+    [T(l, 'Muharebe ağırlığı', 'Combat weight'), v.weightOf
+      ? T(l, `Belgesiz (${v.weightOf} tankı: ${num(l, v.weight, 1)} t)`, `Undocumented (${v.weightOf} tank: ${num(l, v.weight, 1)} t)`)
+      : `${num(l, v.weight, 1)} t`],
     [T(l, 'Yol hızı', 'Road speed'), `${num(l, v.speed)} km/${T(l, 'sa', 'h')}`],
     [T(l, 'Boyutlar', 'Dimensions'), `${num(l, v.length, 2)} × ${num(l, v.width, 2)} × ${num(l, v.height, 2)} m`],
   ];

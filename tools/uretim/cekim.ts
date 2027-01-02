@@ -11,6 +11,7 @@ import { mulberry32 } from '../../src/core/math';
 import { SPECS } from '../../src/sim/aircraft/specs';
 import { TECH } from '../../src/sim/tech';
 import { AA_WEAPON_ORDER, type AAWeaponId } from '../../src/sim/structures/airDefense';
+import { measured, poseEl } from './kadraj';
 
 const W = 480;
 const H = 256;
@@ -42,9 +43,9 @@ function lit(): THREE.Scene {
 /** Yakın kadraj (yalnız uçaklar): sağdaki burun sabit kalır, kuyruk soldan taşabilir; yükseklik hiç kesilmez. */
 interface NoseZoom { zoom: number }
 
-function framedShot(sc: THREE.Scene, cam: THREE.PerspectiveCamera, margin = 1.05, nose?: NoseZoom): string {
+function framedShot(sc: THREE.Scene, cam: THREE.PerspectiveCamera, margin = 1.05, nose?: NoseZoom, aaGun?: AAWeaponId): string {
   const r = canvas();
-  r.render(sc, cam);
+  measured(r, aaGun, () => r.render(sc, cam));
   const gl = r.getContext();
   const w = gl.drawingBufferWidth;
   const h = gl.drawingBufferHeight;
@@ -100,7 +101,7 @@ function gun(id: AAWeaponId): string {
   const scene = lit();
   scene.fog = new THREE.Fog(0xffffff, 1e6, 2e6);
   const g = buildAAGun(id);
-  showcasePose(g, id, 0.6, -0.5);
+  showcasePose(g, id, poseEl(id), -0.5);
   g.rotation.y = 1.0;
   scene.add(g);
   g.updateMatrixWorld(true);
@@ -110,7 +111,7 @@ function gun(id: AAWeaponId): string {
   const cam = new THREE.PerspectiveCamera(30, W / H, 0.5, 2000);
   cam.position.set(c.x, c.y + r * 0.6, c.z + r * 3);
   cam.lookAt(c);
-  return framedShot(scene, cam);
+  return framedShot(scene, cam, 1.05, undefined, id);
 }
 
 /** Maden ocağı görsellerinin sayısı (hazine penceresi: render/thumbs.ts mineThumb aynı sayıyı kullanır). */

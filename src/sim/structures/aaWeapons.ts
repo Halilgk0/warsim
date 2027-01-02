@@ -47,8 +47,9 @@ export interface AAVehicleInfo {
   armor: 0 | 1 | 2;
   /** En kalın zırh (mm; zırhsızsa yok). */
   armorMm?: number;
-  /** Savaş ağırlığı (t), yol hızı (km/sa), boyutlar (m). */
+  /** Savaş ağırlığı (t), yol hızı (km/sa), boyutlar (m). `weightOf`: ağırlık belgesizse sayının ait olduğu araç (ansiklopedi bunu söyler). */
   weight: number;
+  weightOf?: string;
   speed: number;
   length: number;
   width: number;
@@ -878,7 +879,8 @@ export const AA_WEAPONS: Record<AAWeaponId, AAWeaponDef> = {
   // XM246 (en.wikipedia "M247 Sergeant York", ru.wikipedia "XM246"; kullanıcının radar çizelgesi): General Dynamics'in DIVAD denemesi. M48A5 gövdesi, 3
   // kişi; yan yana iki KDA, 600 mermi (ru.wikipedia 2 × 640 yazar), etkili menzil 4.060 m. Phalanx'ın radarları: arama 40 km, 8°'lik huzme; izleme 15 km.
   // 48 km/sa. 2 ilk örnek Haziran 1980'de; atış yarışında 19 hedef düşürdü ama 7 Mayıs 1981'de sözleşmeyi XM247 aldı. Ağırlığı (60 kısa ton sınırının
-  // altı), taretin hızı, doldurma ve tepki süresi belgesiz: tahmin. Gövde zırhı M48A5'in (önde 120 mm).
+  // altı), taretin hızı, doldurma ve tepki süresi belgesiz: tahmin. Gövde zırhı M48A5'in (afvdatabase: önde 110 mm). Yükseklik arama radarının
+  // tepesine dek (4,01 m), kullanıcının görsellerinden ölçüldü; kule tavanı 2,91 m.
   xm246: {
     id: 'xm246', name: 'XM246', short: '2×35 mm', requires: 'av_xm246', range: 4000, ceiling: 3000, cls: 'orta', barrels: 2, radar: true,
     desc: L('M48 tankının gövdesinde iki 35 mm Oerlikon topu ve gemilerdeki Phalanx’ın radarları. Arama radarı 40 km’ye dek görür ve gördüğünü karargâha bildirir. 1980’de yapılan iki ilk örnek atış yarışını kazandı, ama ordu rakibini seçti.',
@@ -887,7 +889,7 @@ export const AA_WEAPONS: Record<AAWeaponId, AAWeaponDef> = {
     rate: 18.33, muzzleVel: 1175, damage: 21, dispersion: 0.004, kind: 'tracer', burstRadius: 0, caliber: 'cannon',
     installTime: 25, rank: 5.8, medium: true, cost: 23000, slew: 80, slewEl: 60, react: 5,
     fcs: { err: 0.01, lag: 0.06 }, burst: { n: 24, pause: 0.9 }, stock: { quiet: 20, ready: 0.25 }, search: { range: 40000, turn: 1, elev: 8 },
-    vehicle: { hull: 'M48A5 Patton', drive: 'palet', armor: 2, armorMm: 120, weight: 49, speed: 48, length: 6.87, width: 3.63, height: 3.6, built: 2 },
+    vehicle: { hull: 'M48A5 Patton', drive: 'palet', armor: 2, armorMm: 110, weight: 49, weightOf: 'M48A5', speed: 48, length: 6.87, width: 3.63, height: 4.01, built: 2 },
   },
   // Geliştirilmiş Chaparral (afvdatabase M730; weaponsystems.net M48 Chaparral; designation-systems.net MIM-72; FAS; en.wikipedia; kullanıcının füze
   // çizelgesi): son biçimi, M730A2 taşıyıcı (1986, ~500'ü M730A1'den çevrildi; zırhsız) ve ısı görüşlü M54A2 istasyonu: 5 kişi, 13,3 t,
