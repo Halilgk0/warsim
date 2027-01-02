@@ -1265,18 +1265,18 @@ export const VEHICLE_ARTICLES: GunArticle[] = [
     facts: [
       { k: KV.country, v: t('ABD', 'United States') },
       { k: KV.maker, v: t('Ford Aeronutronic (füze), FMC (taşıyıcı)', 'Ford Aeronutronic (missile), FMC (carrier)') },
-      { k: KV.service, v: t('Mayıs 1969; MIM-72C füzesi Kasım 1978', 'May 1969; MIM-72C missile November 1978') },
-      { k: KV.chassis, v: t('M730 (M113 ailesinden paletli taşıyıcı)', 'M730 (tracked carrier of the M113 family)') },
-      { k: KV.launcher, v: t('M54: dört füze, 360° döner, −9° ile +90° arasında kalkar', 'M54: four missiles, turns through 360°, elevates from −9° to +90°') },
+      { k: KV.service, v: t('Mayıs 1969; MIM-72C füzesi Kasım 1978; M730A2 1986', 'May 1969; MIM-72C missile November 1978; M730A2 1986') },
+      { k: KV.chassis, v: t('M730A2 (M113 ailesinden paletli taşıyıcı)', 'M730A2 (tracked carrier of the M113 family)') },
+      { k: KV.launcher, v: t('M54A2: dört füze, 360° döner, −9° ile +90° arasında kalkar', 'M54A2: four missiles, turns through 360°, elevates from −9° to +90°') },
       { k: KV.missile, v: t('MIM-72C, 2,9 m, 86 kg', 'MIM-72C, 2.9 m, 86 kg') },
       { k: KV.seeker, v: t('Isı güdümlü; hedefi her yönden görür', 'Heat-seeking; sees the target from every side') },
       { k: KV.warhead, v: t('M250, parça tesirli, yaklaşık 12 kg', 'M250 blast-fragmentation, about 12 kg') },
       { k: KV.zone, v: t('500–6.000 m uzaklık, 15–3.000 m yükseklik', '500–6,000 m range, 15–3,000 m altitude') },
       { k: KV.ammo, v: t('4 rampada, 8 yedek', '4 on the launcher, 8 spare') },
-      { k: KV.engine, v: t('General Motors 6V53T, V6 dizel (202 bg)', 'General Motors 6V53T V6 diesel (202 hp)') },
-      { k: KV.sight, v: t('Yansıtmalı nişangâh; araçta radar yok', 'Reflector sight; no radar on the vehicle') },
+      { k: KV.engine, v: t('General Motors 6V53T, turbolu V6 dizel (275 bg)', 'General Motors 6V53T, turbocharged V6 diesel (275 hp)') },
+      { k: KV.sight, v: t('Yansıtmalı nişangâh ve ısı görüşü; araçta radar yok', 'Reflector sight and thermal sight; no radar on the vehicle') },
       { k: KV.crew, v: t('5', '5') },
-      { k: KV.built, v: t('Yaklaşık 800', 'About 800') },
+      { k: KV.built, v: t('Yaklaşık 800; 500 kadarı M730A2’ye çevrildi', 'About 800, of which about 500 were converted to M730A2') },
     ],
     sections: [
       {
@@ -1301,8 +1301,8 @@ export const VEHICLE_ARTICLES: GunArticle[] = [
         h: t('Nişancının işi', 'The gunner’s job'),
         p: [
           t(
-            'Araçta arama radarı yoktur. Uyarı ayrı bir radardan (AN/MPQ-49) gelir; nişancı rampayı o yöne çevirir, uçağı gözüyle bulur ve füzenin başlığı hedefi görünce ateş eder. Dört füze bitince alttaki yedekler elle takılır. 1984’te gece ve kötü hava için bir ısı görüşü eklendi. ABD ordusu aracı 1990’larda hizmetten çekti.',
-            'The vehicle has no search radar. The warning comes from a separate radar (AN/MPQ-49); the gunner turns the launcher in that direction, finds the aircraft by eye and fires once the missile’s seeker sees the target. When the four missiles are gone, the spares stored below are loaded by hand. A thermal sight for night and bad weather was added in 1984. The US Army retired the vehicle in the 1990s.',
+            'Araçta arama radarı yoktur. Uyarı ayrı bir radardan (AN/MPQ-49) gelir; nişancı rampayı o yöne çevirir, uçağı gözüyle bulur ve füzenin başlığı hedefi görünce ateş eder. Dört füze bitince alttaki yedekler elle takılır. 1984’te gece ve kötü hava için bir ısı görüşü eklendi. Ağırlaşan rampa yüzünden taşıyıcıya da 1986’da turbolu, daha güçlü bir motor takıldı ve burnundaki vinç kaldırıldı; oyundaki model bu son sürümdür (M730A2). ABD ordusu aracı 1990’larda hizmetten çekti.',
+            'The vehicle has no search radar. The warning comes from a separate radar (AN/MPQ-49); the gunner turns the launcher in that direction, finds the aircraft by eye and fires once the missile’s seeker sees the target. When the four missiles are gone, the spares stored below are loaded by hand. A thermal sight for night and bad weather was added in 1984. Because the launcher had grown heavier, the carrier was given a stronger turbocharged engine in 1986 and lost the winch on its nose; the model in the game is this last version (M730A2). The US Army retired the vehicle in the 1990s.',
           ),
         ],
       },

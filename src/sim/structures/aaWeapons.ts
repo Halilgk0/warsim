@@ -890,18 +890,19 @@ export const AA_WEAPONS: Record<AAWeaponId, AAWeaponDef> = {
     vehicle: { hull: 'M48A5 Patton', drive: 'palet', armor: 2, armorMm: 120, weight: 49, speed: 48, length: 6.87, width: 3.63, height: 3.6, built: 2 },
   },
   // Geliştirilmiş Chaparral (afvdatabase M730; weaponsystems.net M48 Chaparral; designation-systems.net MIM-72; FAS; en.wikipedia; kullanıcının füze
-  // çizelgesi): M730 taşıyıcı (zırhsız), 5 kişi, 12,8 t, 6,06 × 2,69 × 2,68 m, 61 km/sa. Kundakta nişancı ve dört füze, sekizi yedekte; her yöne döner,
-  // −9…+90°; füze başlığı kilitlenince tek tek atılır. Radarı yok. 15–3.000 m yükseklik, 0,5–6 km. ~800 araç. MIM-72C Kasım 1978'de
+  // çizelgesi): son biçimi, M730A2 taşıyıcı (1986, ~500'ü M730A1'den çevrildi; zırhsız) ve ısı görüşlü M54A2 istasyonu: 5 kişi, 13,3 t,
+  // 6,09 × 2,69 × 2,89 m, 275 bg, 60 km/sa. Kundakta nişancı ve dört füze, sekizi yedekte; her yöne döner,
+  // −9…+90°; füze başlığı kilitlenince tek tek atılır. Radarı yok. 15–3.000 m yükseklik, 0,5–6 km. Bütün sürümler ~800 araç. MIM-72C Kasım 1978'de
   // birliklerde. Dönüş hızı ve tepki süresi belgesiz: tahmin; dört füzenin yenilenmesi ~5 dk (kullananların anlattığı).
   chaparral: {
     id: 'chaparral', name: 'Imp. Chaparral', short: 'MIM-72C', requires: 'av_chaparral', range: 6000, ceiling: 3000, cls: 'fuze',
     desc: L('Paletli taşıyıcının üstünde, içinde nişancının oturduğu dönen kundak ve dört MIM-72C: Sidewinder’ın yerden atılan biçimi. Isı güdümlü füzesi jeti arkadan çok uzaktan, önden ancak yakından görür. Füzeleri tek tek atar; dördü bitince beş dakika yenilenir.',
       'A turning mount with the gunner inside and four MIM-72Cs, the ground-launched form of the Sidewinder, on a tracked carrier. The heat-seeking missile sees a jet from far away behind it, but only from close up head-on. It fires one missile at a time; once all four are gone, reloading takes five minutes.'),
-    origin: 'ABD', year: 1978, bore: 127, shellKg: 86.3, mag: 4, reload: 300, crew: 5,
+    origin: 'ABD', year: 1986, bore: 127, shellKg: 86.3, mag: 4, reload: 300, crew: 5,
     rate: 0.1, muzzleVel: 720, damage: 60, dispersion: 0, kind: 'missile', burstRadius: 0, caliber: 'cannon',
     installTime: 25, rank: 8, medium: false, cost: 26000, slew: 60, slewEl: 45, react: 8,
     stock: { quiet: 40, ready: 1 }, missile: { id: 'mim72c', min: 500, rail: 2.9 },
-    vehicle: { hull: 'M730', drive: 'palet', armor: 0, weight: 12.8, speed: 61, length: 6.06, width: 2.69, height: 2.68, built: 800 },
+    vehicle: { hull: 'M730A2', drive: 'palet', armor: 0, weight: 13.3, speed: 60, length: 6.09, width: 2.69, height: 2.89, built: 500 },
   },
   // Strela-10M (9K35M; ausairpower.net; weaponsystems.net SA-13; tank-afv.com; en.wikipedia; kullanıcının füze ve radar çizelgesi): MT-LB gövdesi, 3 kişi
   // zırhın içinde (7 mm), 12,3 t, 6,45 × 2,85 m, atışa kalkıkken 3,8 m, 61,5 km/sa. Kule 100°/sn döner, rampa 50°/sn kalkar, −5…+80°. Tepki süresi
