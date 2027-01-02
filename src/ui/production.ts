@@ -297,11 +297,16 @@ export function pitBody(game: Game, s: Structure, slot: number): string {
         ${cell('pit-state', 'prd-prog', m.install > 0 ? `${bar((1 - m.install / Math.max(m.installTotal, 1)) * 100, 'var(--warn)', true)}<small>${L(`takılıyor, ${fmtDur(m.install)}`, `fitting, ${fmtDur(m.install)}`)}</small>` : ready())}
       </div>`
     : `<p class="muted">${L('Bu yuva boş.', 'This pit is empty.')}</p>`;
+  // Sökülen araç depoya eksik mühimmatıyla döner; hepsi eksikse ilk dolacak olanın kalan süresi
+  const loading = (id: AAWeaponId): string => {
+    const left = w.instant(s.team, 'supply') ? 0 : w.gunLoadLeft(s.team, id);
+    return left > 0 ? L(`Mühimmatı yenileniyor, ${fmtDur(left)}`, `Reloading, ${fmtDur(left)}`) : '';
+  };
   const owned = AA_WEAPON_ORDER.filter((id) => (stock[id] ?? 0) > 0 && id !== m?.weapon);
   const rows = owned.map((id: AAWeaponId) => {
     const g = AA_WEAPONS[id];
     return `<div class="prd-row">${cell(`pit-${id}-img`, 'prd-thumb', thumbImg('gun', id))}
-      <div class="prd-info"><b>${esc(g.name)}</b>${stats(g)}</div>
+      <div class="prd-info"><b>${esc(g.name)}</b>${g.stock ? cell(`pit-${id}-load`, 'muted small', loading(id)) : ''}${stats(g)}</div>
       ${cell(`pit-${id}-n`, 'prd-n', counter(L('Depoda', 'In stock'), stock[id] ?? 0))}
       <div class="prd-act"><button class="mini primary" data-act="pit-put" data-id="${id}">${L('Tak', 'Fit')} · ${jobDur(w.instant(s.team, 'build'), g.installTime)}</button></div>
     </div>`;

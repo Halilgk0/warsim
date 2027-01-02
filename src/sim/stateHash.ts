@@ -290,6 +290,11 @@ function teams(w: World): void {
       code(k);
       int(v ?? 0);
     }
+    for (const e of t.gunLoading) {
+      code(e.gun);
+      num(e.full);
+      int(e.empty ? 1 : 0);
+    }
     int(t.intel.contacts.size);
     for (const c of t.intel.contacts.values()) {
       int(c.id);

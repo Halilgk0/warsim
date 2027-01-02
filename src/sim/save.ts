@@ -45,6 +45,8 @@ interface TeamSave {
   flightCounter: number;
   /** Depodaki toplar (eski kayıtlarda yok). */
   gunStock?: Partial<Record<AAWeaponId, number>>;
+  /** Depoda mühimmatı eksik araçlar (2027-01-02); yoksa hepsi dolu. */
+  gunLoading?: { gun: AAWeaponId; full: number; empty: boolean }[];
   /** Eski kayıtlarda `defense` hattı yok. */
   research: { done: string[]; slots: Record<'tech' | 'vehicle', SlotSave> & Partial<Record<Slot, SlotSave>>; points: number; totalPoints: number };
   people: number;
@@ -174,7 +176,7 @@ export function serializeWorld(w: World, scenarioId: string): SaveData {
   // Havadaki uçakların mürettebatı eve dönmüş sayılır
   const teams: TeamSave[] = w.teams.map((t) => ({
     name: t.name, color: t.color, ai: t.ai, ...(t.shield ? { shield: true } : {}), ...(t.awayAt !== undefined ? { awayAt: t.awayAt } : {}),
-    flightCounter: t.flightCounter, gunStock: { ...t.gunStock },
+    flightCounter: t.flightCounter, gunStock: { ...t.gunStock }, ...(t.gunLoading.length ? { gunLoading: t.gunLoading.map((e) => ({ ...e })) } : {}),
     research: {
       done: [...t.research.done],
       slots: {
@@ -321,6 +323,7 @@ function restore(w: World, d: SaveData): World {
     t.personnel.reserved = 0;
     t.money = ts.money + refund;
     t.gunStock = ts.gunStock ? { ...ts.gunStock } : {};
+    t.gunLoading = ts.gunLoading ? ts.gunLoading.map((e) => ({ ...e })) : [];
     t.ledger.push(...ts.ledger);
     t.earned = ts.earned;
     t.spent = ts.spent;

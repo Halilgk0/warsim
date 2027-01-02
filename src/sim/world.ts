@@ -1,6 +1,6 @@
 import { type Quaternion, Vector3 } from 'three';
 import { QUEUE_MAX } from './structures/factory';
-import { AA_WEAPONS, MISSILE_VEHICLES_PER_BASE, type AAWeaponId } from './structures/airDefense';
+import { AASite, AA_WEAPONS, MISSILE_VEHICLES_PER_BASE, type AAWeaponId } from './structures/airDefense';
 import { aaInNation, aaStarter } from './structures/aaWeapons';
 import { Aircraft, type AircraftOptions } from './aircraft/aircraft';
 import { CONVERGENCE, SPECS, SPEC_LIST, type AircraftSpec, type Caliber, type GunSpec, type Loadout, type RocketDef } from './aircraft/specs';
@@ -122,6 +122,8 @@ export interface Team {
   repairAcc: number;
   /** Üretilmiş, bataryaya takılmamış uçaksavar topları. */
   gunStock: Partial<Record<AAWeaponId, number>>;
+  /** Depodaki, mühimmatı eksik araçlar: dolacağı an (world.time) ve boşalmış mıydı. Listede olmayan doludur. */
+  gunLoading: { gun: AAWeaponId; full: number; empty: boolean }[];
   /** Hava üssü kalmadıysa elenmeye kadar kalan süre (s); null = üssü var. */
   lastStand: number | null;
   /** Gelir ölçümü: bu saniyenin geliri, son 60 saniyelik kovalar ve deftere yazılmamış maden geliri. */
@@ -491,7 +493,7 @@ export class World implements SimCtx {
       id: this.teams.length, name, color, research: new Research(initialTech), intel: new TeamIntel(), flightCounter: 0, ai,
       personnel: { people: 0, reserved: 0, capacity: 0, recruit: 0, staff: 0 },
       money: 0, ledger: [], earned: 0, spent: 0, reserve: 0, eliminated: false, repairAcc: 0, lastStand: null, incomeAcc: 0, incomeHist: [], mineAcc: 0, houseAcc: 0, shopAcc: 0,
-      kills: 0, peakFleet: 0, typeStats: {}, gunStock: {}, flow: {},
+      kills: 0, peakFleet: 0, typeStats: {}, gunStock: {}, gunLoading: [], flow: {},
     };
     this.teams.push(t);
     this.bindTeam(t);
@@ -861,11 +863,41 @@ export class World implements SimCtx {
     const aa = s.aa;
     const stock = this.teams[s.team].gunStock;
     if (!aa || !s.active || (stock[gun] ?? 0) <= 0 || slot < 0 || slot >= aa.maxMounts) return false;
-    if (aa.mountAt(slot)?.weapon === gun) return false;
+    const out = aa.mountAt(slot);
+    if (out?.weapon === gun) return false;
+    // Mühimmatı sınırlı araç depoya eksiğiyle döner ve orada dolar: söküp takmak rampayı doldurmaz
+    const t = this.teams[s.team];
+    const short = out ? AASite.refillTime(out) : 0;
+    const empty = !!out?.empty;
+    const load = this.nextLoad(s.team, gun);
+    t.gunLoading = t.gunLoading.filter((e) => e !== load && e.full > this.time);
     stock[gun] = (stock[gun] ?? 0) - 1;
     const old = aa.placeGun(slot, gun);
-    if (old) stock[old] = (stock[old] ?? 0) + 1;
+    if (load) AASite.setLoad(aa.mountAt(slot)!, load.full - this.time, load.empty);
+    if (old) {
+      stock[old] = (stock[old] ?? 0) + 1;
+      if (short > 0) t.gunLoading.push({ gun: old, full: this.time + short, empty });
+    }
     return true;
+  }
+
+  /** Depodan takılacak araç: dolu bir tane varsa null (dolu takılır), yoksa en çok dolmuş olanın kaydı. */
+  private nextLoad(team: number, gun: AAWeaponId): Team['gunLoading'][number] | null {
+    const t = this.teams[team];
+    let n = 0;
+    let best: Team['gunLoading'][number] | null = null;
+    for (const e of t.gunLoading) {
+      if (e.gun !== gun || e.full <= this.time) continue;
+      n++;
+      if (!best || e.full < best.full) best = e;
+    }
+    return n < (t.gunStock[gun] ?? 0) ? null : best;
+  }
+
+  /** Depodan takılacak aracın mühimmatının dolmasına kalan süre (sn; dolu bir tane varsa ve sınırsız mühimmatlı topta 0). */
+  gunLoadLeft(team: number, gun: AAWeaponId): number {
+    const e = this.nextLoad(team, gun);
+    return e ? e.full - this.time : 0;
   }
 
   /** Fabrika kuyruğundan çıkar: başlamamış sipariş tam, başlamış olan kalan kısmı kadar iade edilir. */
@@ -992,6 +1024,14 @@ export class World implements SimCtx {
     const stock = this.teams[team].gunStock;
     if ((stock[gun] ?? 0) <= 0) return false;
     stock[gun] = (stock[gun] ?? 0) - 1;
+    // Mühimmatı en eksik olan satılır
+    const t = this.teams[team];
+    t.gunLoading = t.gunLoading.filter((e) => e.full > this.time);
+    let dry = -1;
+    t.gunLoading.forEach((e, i) => {
+      if (e.gun === gun && (dry < 0 || e.full > t.gunLoading[dry].full)) dry = i;
+    });
+    if (dry >= 0) t.gunLoading.splice(dry, 1);
     const w = AA_WEAPONS[gun];
     this.earn(team, gunRefund(w.cost), `${L('Satış', 'Sale')}: ${w.short}`, 'refund');
     return true;

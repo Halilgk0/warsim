@@ -379,6 +379,21 @@ export class AASite {
     return (Math.max(0, w.mag * w.stock.ready - m.rounds - m.fill) * w.reload) / (w.mag * this.crew * this.crewMul);
   }
 
+  /** Aracın eksik mühimmatının dolma süresi (sn, acemi mürettebatla; mühimmatı sınırsız topta 0). */
+  static refillTime(m: AAMount): number {
+    const w = AA_WEAPONS[m.weapon];
+    return w.stock ? (Math.max(0, w.mag - m.rounds - m.fill) * w.reload) / w.mag : 0;
+  }
+
+  /** Depodan eksik gelen araç: dolmasına bu kadar süre var (world.ts installGun). */
+  static setLoad(m: AAMount, left: number, empty: boolean): void {
+    const w = AA_WEAPONS[m.weapon];
+    const have = Math.max(0, w.mag - (left * w.mag) / w.reload);
+    m.rounds = Math.floor(have);
+    m.fill = have - m.rounds;
+    m.empty = empty || m.rounds <= 0;
+  }
+
   private finishJob(): string {
     const job = this.job!;
     this.job = null;

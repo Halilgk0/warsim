@@ -649,6 +649,8 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       - Füzeli araç (`kind: 'missile'`, `airDefense.ts` `launch`, `claimed`, `missileReaches`): her seferinde tek füze atar, sonucunu bekler, sonra
         sonrakini; üstünde füze olan uçağa ikinci araç atmaz, başkasını seçer; dördü bitince rampa yenilenir (Chaparral 300 sn, Strela 180 sn). Yalnız ısı
         güdümlü; füzenin verisi uçaklarınkiyle aynı tabloda ve gerçek. **Denge yalnız sayı, fiyat ve yenileme süresiyle** kurulur, füzenin verisiyle değil.
+      - Söküp takmak rampayı doldurmaz: mühimmatı sınırlı araç depoya eksiğiyle döner, orada da aynı sürede dolar (`Team.gunLoading`, kayıtta;
+        `world.installGun`, `gunLoadLeft`, yuva penceresinde kalan süre). Fabrikadan çıkan dolu gelir. Kural denemesi `tools/sim/arac_muhimmat`.
       - Sınır: taraf başına sağlam hava üssü × 2 (`MISSILE_VEHICLES_PER_BASE`; takılı + depodaki + banttaki, `world.missileVehicles`, yalnız siparişte;
         sandbox'ta yok). Yalnız fabrikadan gelir, bataryanın hazır seçeneklerinde yoktur. Botlar bu dört aracı kullanmaz.
       - Fiyat: Gepard 21.000, XM246 23.000, füzeliler 26.000 (ikisi denk çıktı; 20–22.000'de eski topların 2,4 katı verimliydiler).

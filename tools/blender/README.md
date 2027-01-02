@@ -148,6 +148,9 @@ node tools/blender/arac_veri.mjs <çıktıların üst klasörü> <kimlik>       
 node tools/uretim/gorseller.mjs gun-<kimlik>, node tools/ansiklopedi/gorseller.mjs gun-<kimlik>, node tools/uretim/kartlar.mjs gun-<kimlik>
 ```
 
+- Hareketli parçalar (2027-01-02, `toplar_kit.py`): taban `base`, dönen `yaw`, yükselen `pitch`, geri tepen `recoil` yanında `g.spin(P)` ekseni
+  `P`'de sürekli dönen bir parça verir (`sp<i>`: arama radarı), `g.store()` rampadaki bir füze (`ms<i>`: rampayla kalkar, atılınca kaybolur). Füzelerin
+  sırası `TIPS` ile aynı olmalı: oyun ilk `ms0`'ı atar. Oyundaki karşılıkları `gunSkins.ts` (`spins`, `stores`) ve `structures.ts` `poseStores`.
 - `orta_normal.py` (2026-12-25): seyreltme (COLLAPSE) keskin kenar işaretlerini düşürüyor, orta ve uzak görünüş bütünüyle yumuşak
   gölgeleniyordu: yüzeyin %30–80'i 45°'den çok sapıyordu, telefonda her zaman görülen görünüş budur. Betik bu ağların normallerini
   yüzlerin yönünden yeniden hesaplar. `orta_aktar.mjs` yalnız `-orta` ve `-lod` ağlarını değiştirir, yakın ağın verisi aynı kalır
