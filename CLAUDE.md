@@ -1662,6 +1662,14 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
   - Yayın sırası: migration 0027 (canlı, push'tan önce) → oyun (iki site) → Discord servisi (`yayinla.mjs`: simgeler, servis, komut) → `kur.mjs kur` (sık
     sorulanlar). `LEGAL_VERSION` yayın gününe çekilir (gizlilik, KVKK ve hesap silme metinleri Discord'u anlatır). Denemeler: `oda/profil_dene.mjs <kök>`
     (oyunun yerel sunucusu + servis + sahte Discord), `oda/yerel_dene.mjs` (ses odaları).
+- **Discord daveti** (2027-01-02, kullanıcı isteği; `src/ui/invite.ts`, `.dcv`): ana menüde arada bir açılan pencere: sunucuya gelmek için dört neden ve
+  davet bağlantısı. Hesabı Discord'a bağlı oyuncuya hiç çıkmaz (açmadan önce `GET /api/discord`; yanıt gelmezse o açılışta çıkmaz). "Zaten oradayım"
+  misafirde bir daha çıkarmaz, hesabı açık oyuncuda Profil'i bağlama koduyla açar (`profile.open(true)`).
+  - Kurallar: bu cihazda en az 30 dk oynanmış (`ads.played`), menünün önü 3 sn boş (`game.ts` `inviteFrame`, `menu.calm`), aynı açılışta başka
+    bildirim, giriş penceresi ya da tanıtım çıkmamış (`toldHere`). "Şimdi değil"den sonra 7, 14, sonra 30 gün; katılınca 30 gün (`warsim.davet`).
+  - Metindeki her neden sunucuda gerçekten olanı anlatır: kanallar ya da komutlar değişirse metni de güncelle.
+  - Resim iki dosya (`public/davet`): zemin yavaşça kayar, üstünde beş ülkenin avcıları. Kaynağı ve denemesi (`dene.cjs <G> <Y> <tr|en> [port]`, sahte
+    `/api`; `IS=cik,yeni,bagli,profil,hata,geri,katil,disi,misafir`) `release/yedek/davet_2027-01-02`.
 - **Erken erişim sunucusu** (2026-12-03, `src/edition.ts`; erken.warsimbox.com): aynı oyunun ayrı derlemesi (`npm run build:erken`,
   `vite --mode erken`, `.env.erken`, çıktı `dist-erken/`) ve ayrı Worker'ı (`wrangler.erken.jsonc`, `EDITION=erken`, aynı D1). Hesaplar
   ve oturumlar ortak; kayıtlar `saves_erken` (migration 0015), yalnız 3. seviye (`need_tier`); skorda yalnız oynama süresi sayılır
