@@ -111,6 +111,19 @@ export class Modals {
     this.render();
   }
 
+  /** Araştırma panosu bu düğüm seçili açılır (kilitli yapı, derin ocak). Açıksa kapatmaz. */
+  openTech(id: string): void {
+    const t = TECH_BY_ID[id];
+    if (!t) return;
+    this.sel = t.id;
+    this.tab = t.kind === 'aircraft' ? 'arac' : t.kind === 'mod' ? 'mod' : 'hd';
+    if (t.kind === 'aircraft' || t.kind === 'mod') this.stage = stageOf(t);
+    this.kind = 'research';
+    this.isOpen = true;
+    this.el.classList.remove('hidden');
+    this.render();
+  }
+
   /** Hazine: genel (mineId null) ya da tek bir madenin hazinesi. Açıksa kapatmaz, görünümü değiştirir. */
   openTreasury(mineId: number | null): void {
     this.treasuryMine = mineId;

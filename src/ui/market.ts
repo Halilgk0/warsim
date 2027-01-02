@@ -65,7 +65,7 @@ function mineCard(w: World, s: Structure, tag: string, sel: boolean): string {
     <img src="${mineThumb(s)}" alt="">
     <span class="tr-m-main">
       <b>${esc(s.name)}</b>
-      <span class="tr-m-row">${vein(s)}${tag ? `<em>${tag}</em>` : ''}</span>
+      <span class="tr-m-row">${vein(s)}${s.deepen ? `<em>${L('derinleşiyor', 'deepening')} ${pct(1 - s.deepen.left / s.deepen.total)}</em>` : tag ? `<em>${tag}</em>` : ''}</span>
       <span class="tr-m-row"><strong>${s.active ? `${nf.format(w.mineOutput(s) * 60)} ${perMin()}` : `${L('inşaat', 'building')} ${pct(s.build)}`}</strong><span class="tw-soft">${L('kazanç', 'earned')} ${nf.format(s.earned)} kr</span></span>
       ${bar(hp, hpColor(hp), true)}
     </span>

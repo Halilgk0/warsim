@@ -95,8 +95,9 @@ export const STRUCTURE_DEFS: Record<StructureKind, StructureDef> = {
   // Derin maden ocağı (2027-01-02, kullanıcı isteği): beton kuyu kuleleri. Damarı economy.ts deepRichness, kazancı DEEP_MINE_GAIN
   deepmine: {
     kind: 'deepmine', category: 'economy', name: L('Derin maden ocağı', 'Deep mine'), buildTime: 240, hp: 1200, radius: 70, halfW: 80, halfL: 62, maxRelief: 140,
-    desc: L('Beton kuleli, modern ve derin kuyu. Derindeki damarlara da indiği için verimli damar bulma olasılığı maden ocağından yüksektir; aynı damardan da biraz daha fazla kazandırır. Verim kurmadan bilinmez; hasar görürse üretim düşer.',
-      'A modern deep shaft with concrete winding towers. It also reaches the veins far below, so it finds a good one more often than an ordinary mine, and it earns a little more from the same vein. The yield is unknown until you build; damage cuts output.'),
+    requires: 'eco_deepmine',
+    desc: L('Beton kuleli, modern ve derin kuyu. Derindeki damarlara da indiği için damarı en kötü yerde bile orta olur, verimli çıkma olasılığı da maden ocağından yüksektir; aynı damardan biraz daha fazla kazandırır. Hasar görürse üretim düşer.',
+      'A modern deep shaft with concrete winding towers. It also reaches the veins far below, so its vein is average even in the worst spot and good more often than in an ordinary mine, and it earns a little more from the same vein. Damage cuts output.'),
   },
   // ---------------------------------------------------------------- şehir
   // Belediye binası: kasabanın merkezi. Önünden ana cadde çıkar (roads.ts TOWN_ROAD); evler yollara dizilir. Gelir
@@ -200,6 +201,26 @@ export function footprintsOverlap(a: Structure, b: Structure): boolean {
   return true;
 }
 
+/** İki tabanın iç içe geçtiği en az uzunluk (m; ayrıysa 0): ayıran eksenlerdeki en küçük örtüşme. */
+export function footprintOverlap(a: Structure, b: Structure, aDef: StructureDef = a.def): number {
+  const dx = b.pos.x - a.pos.x;
+  const dz = b.pos.z - a.pos.z;
+  const reach = (h: number, d: StructureDef, nx: number, nz: number) => {
+    const fx = dm.sin(h);
+    const fz = -dm.cos(h);
+    return d.halfL * Math.abs(fx * nx + fz * nz) + d.halfW * Math.abs(fx * nz - fz * nx);
+  };
+  let least = Infinity;
+  for (const s of [a, b]) {
+    const fx = dm.sin(s.heading);
+    const fz = -dm.cos(s.heading);
+    for (const [nx, nz] of [[fx, fz], [-fz, fx]]) {
+      least = Math.min(least, reach(a.heading, aDef, nx, nz) + reach(b.heading, b.def, nx, nz) - Math.abs(dx * nx + dz * nz));
+    }
+  }
+  return Math.max(0, least);
+}
+
 /** Sıradaki yapının alacağı kimlik (yerleştirme önizlemesi kurulacak binanın aynı tipini gösterir: model tohumu kimlikten). */
 export function peekStructureId(): number {
   return peekSimId('structure');
@@ -208,7 +229,8 @@ export function peekStructureId(): number {
 export class Structure {
   readonly id: number;
   hp: number;
-  readonly maxHp: number;
+  /** Yalnız turnInto değiştirir. */
+  maxHp: number;
   /** İnşaat ilerlemesi 0..1. */
   build: number;
   airbase: Airbase | null = null;
@@ -223,6 +245,8 @@ export class Structure {
   /** Maden: damar verimi (kurulunca belirlenir) ve toplam kazanç. */
   richness = 0;
   earned = 0;
+  /** Maden ocağı derin ocağa çevriliyor (world.startDeepen): kalan ve toplam süre. */
+  deepen: { left: number; total: number } | null = null;
   /** Onarım açık mı (tam onarılınca kapanır) ve son isabet zamanı (onarım ondan sonra bir süre bekler). */
   repairing = false;
   lastHit = -Infinity;
@@ -232,7 +256,8 @@ export class Structure {
 
   constructor(
     readonly team: number,
-    readonly kind: StructureKind,
+    /** Yalnız turnInto değiştirir (maden ocağı derin ocak olunca). */
+    public kind: StructureKind,
     public name: string,
     readonly pos: Vector3,
     /** Yön (radyan, pusula). Pist ve bina dizilimi için. Şehir binası taşınınca değişir (world.moveStructure). */
@@ -258,6 +283,14 @@ export class Structure {
 
   get def(): StructureDef {
     return STRUCTURE_DEFS[this.kind];
+  }
+
+  /** Aynı yapı başka türe döner (maden ocağı → derin ocak): kimlik, yer ve bağlar kalır, can yeni azami cana orantılanır. */
+  turnInto(kind: StructureKind): void {
+    const max = STRUCTURE_DEFS[kind].hp;
+    this.hp = (this.hp * max) / this.maxHp;
+    this.maxHp = max;
+    this.kind = kind;
   }
 
   get active(): boolean {

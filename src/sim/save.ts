@@ -12,7 +12,7 @@ import { reserveAirframeIds, type Airframe, type BaseUpgrade } from './structure
 import { AA_WEAPONS, type AASensorId, type AAWeaponId } from './structures/airDefense';
 import type { GunItem } from './structures/factory';
 import { Commander, type CommanderOptions, type CommanderState } from './commander';
-import type { LedgerEntry, MarketOffer, MoneyCat } from './economy';
+import { DEEP_MIN, deepFloor, type LedgerEntry, type MarketOffer, type MoneyCat } from './economy';
 import { foundTown, maintHousing } from './campaign';
 import type { MissionReport } from './missionResult';
 import { SLOT_ORDER, TECH_BY_ID, type Slot } from './tech';
@@ -84,6 +84,8 @@ interface StructureSave {
   attachedTo: number | null;
   richness: number;
   earned: number;
+  /** Maden ocağı derin ocağa çevriliyor (2027-01-02). */
+  deepen?: { left: number; total: number };
   airbase?: {
     inventory: Airframe[];
     upgrades: BaseUpgrade[];
@@ -191,7 +193,7 @@ export function serializeWorld(w: World, scenarioId: string): SaveData {
     const o: StructureSave = {
       id: s.id, team: s.team, kind: s.kind, name: s.name, pos: [s.pos.x, s.pos.y, s.pos.z], heading: s.heading,
       build: s.build, hp: s.hp, maxHp: s.maxHp, attachedTo: s.attachedTo, richness: s.richness, earned: s.earned,
-      repairing: s.repairing, lastHit: Number.isFinite(s.lastHit) ? s.lastHit : undefined,
+      repairing: s.repairing, lastHit: Number.isFinite(s.lastHit) ? s.lastHit : undefined, deepen: s.deepen ? { ...s.deepen } : undefined,
     };
     const ab = s.airbase;
     if (ab) {
@@ -344,7 +346,9 @@ function restore(w: World, d: SaveData): World {
     const savedMax = o.maxHp ?? LEGACY_MAX_HP[o.kind] ?? def.hp;
     s.hp = Math.min(s.maxHp, (o.hp * s.maxHp) / savedMax);
     s.attachedTo = o.attachedTo;
-    s.richness = o.richness;
+    // Derin ocağın damarı en az orta: kuraldan önce (2 Ocak 2027) zayıf damara kurulmuş derin ocak tabana çıkar
+    s.richness = o.kind === 'deepmine' && o.richness < DEEP_MIN ? deepFloor(o.richness) : o.richness;
+    s.deepen = o.deepen ? { ...o.deepen } : null;
     s.earned = o.earned;
     s.repairing = o.repairing ?? false;
     s.lastHit = o.lastHit ?? -Infinity;

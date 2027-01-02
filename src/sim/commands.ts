@@ -61,6 +61,7 @@ export type Command =
   | { op: 'baseUpgrade'; base: number; key: BaseUpgrade }
   | { op: 'aaJob'; id: number; key: string }
   | { op: 'fireUpgrade'; id: number }
+  | { op: 'deepenMine'; id: number }
   | { op: 'installGun'; id: number; slot: number; gun: AAWeaponId }
   /** Üssün alarm kolu: verilen alanlar değişir. */
   | { op: 'alert'; base: number; enabled?: boolean; spec?: string; count?: number }
@@ -430,6 +431,8 @@ function exec(w: World, team: number, c: Command): CommandResult {
       need(s.fire);
       return result(w.startFireUpgrade(s));
     }
+    case 'deepenMine':
+      return result(w.startDeepen(ownStructure(w, team, c.id)));
     case 'installGun': {
       const s = ownStructure(w, team, c.id);
       need(s.aa && int(c.slot, 0, 63) && key(AA_WEAPONS, c.gun));

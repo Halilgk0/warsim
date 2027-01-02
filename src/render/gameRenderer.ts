@@ -469,7 +469,8 @@ export class GameRenderer {
   /** Takım halkaları: her yapıda, görünüm ertelense de. */
   private structRings = new StructureRings();
   /** Görülmüş yapılar: yeni kurulan yapı komşularının arazisini değiştirmiş olabilir (yalnız onlarda yeniden oturtma). */
-  private knownStructs = new Set<number>();
+  /** Eşlenen yapılar ve türleri (maden ocağı derin ocağa dönünce tür değişir). */
+  private knownStructs = new Map<number, StructureKind>();
   /** Dünya bağlandıktan sonraki ilk eşleme: görüşteki yapıların hepsi bütçesiz kurulur (yükleme ekranı açık). */
   private bulkViews = true;
   /**
@@ -959,7 +960,7 @@ export class GameRenderer {
     for (const v of this.structViews.values()) v.dispose();
     this.structViews.clear();
     this.structRings.clear();
-    this.knownStructs = new Set(world.structures.map((s) => s.id));
+    this.knownStructs = new Map(world.structures.map((s) => [s.id, s.kind]));
     this.bulkViews = true;
     for (const m of this.fireViews.values()) this.scene.remove(m);
     this.fireViews.clear();
@@ -1608,7 +1609,7 @@ export class GameRenderer {
   /** Yapı tabanlarını süs katmanına bildir (ağaç, ev, tarla temizlenir). */
   private updateClearings(w: World): void {
     let key = `${w.roadVersion}:`;
-    for (const s of w.structures) key += `${s.id}:${Math.round(s.pos.x)}:${Math.round(s.pos.z)},`;
+    for (const s of w.structures) key += `${s.id}:${Math.round(s.pos.x)}:${Math.round(s.pos.z)}${s.kind === 'deepmine' ? 'd' : ''},`;
     if (key === this.clearKey) return;
     this.clearKey = key;
     // Yıkıntı da açıklıkta kalır: yıkılan yapının üstünde bir anda orman bitmesin (2026-12-17)
@@ -1742,11 +1743,24 @@ export class GameRenderer {
     const missing: Structure[] = [];
     const winter = winterOn();
     for (const s of w.structures) {
-      if (!this.knownStructs.has(s.id)) {
-        this.knownStructs.add(s.id);
-        this.regroundNear(s);
-      }
+      const was = this.knownStructs.get(s.id);
       let v = this.structViews.get(s.id);
+      if (was !== s.kind) {
+        this.knownStructs.set(s.id, s.kind);
+        this.regroundNear(s);
+        if (was) {
+          // Tür değişti (maden ocağı derin ocak oldu): yeni modeli, yeni adı
+          if (v) {
+            this.structGroup.remove(v.group);
+            v.dispose();
+            this.structViews.delete(s.id);
+            v = undefined;
+          }
+          const lbl = this.structLabels.get(s.id);
+          if (lbl) lbl.textContent = s.name;
+          this.labelSize.delete(s.id);
+        }
+      }
       if (v && v.placeKey !== placeKeyOf(s)) {
         // Taşındı ya da döndürüldü: görünüm yeni yerinde yeniden kurulur, yeni yerin komşuları oturtulur
         this.structGroup.remove(v.group);
@@ -1783,7 +1797,7 @@ export class GameRenderer {
     // Yıkılıp kaldırılan yapı (oyuncunun yıkımı, world.demolishStructure): görünümü, halkası ve etiketi gider
     if (this.knownStructs.size > w.structures.length) {
       const alive = new Set(w.structures.map((s) => s.id));
-      for (const id of this.knownStructs) {
+      for (const id of this.knownStructs.keys()) {
         if (alive.has(id)) continue;
         this.knownStructs.delete(id);
         const v = this.structViews.get(id);

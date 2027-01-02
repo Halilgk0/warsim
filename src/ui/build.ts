@@ -202,7 +202,7 @@ export class BuildBar {
     else if (k === 'road') g.beginRoad();
     else if (this.lockedBy(k)) {
       this.close();
-      g.modals.open('research', 'hd');
+      g.modals.openTech(this.lockedBy(k)!);
       return;
     } else g.beginBuild(k);
     this.render();
@@ -267,7 +267,7 @@ export class BuildBar {
       case 'radar': return L('erken ihbar', 'early warning');
       case 'factory': return L('uçak ve top üretir', 'builds planes, guns');
       case 'mine': return econ ? L('verim yere göre', 'yield varies') : L('gelir getirmez', 'no income');
-      case 'deepmine': return econ ? L('daha verimli damar', 'richer veins') : L('gelir getirmez', 'no income');
+      case 'deepmine': return econ ? L('damar en az orta', 'average vein or better') : L('gelir getirmez', 'no income');
       case 'townhall': return L('ana cadde açar', 'opens a main street');
       case 'road': return w.roads.some((r) => r.team === this.game.playerTeam) ? L('evler için', 'for homes') : L('önce belediye', 'town hall first');
       case 'firestation': return this.staffed() ? L('yakını onarır', 'repairs nearby') : L(`${FIRE_STAFF[1]} boşta kişi ister`, `needs ${FIRE_STAFF[1]} free people`);

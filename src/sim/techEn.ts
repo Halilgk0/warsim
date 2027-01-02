@@ -222,6 +222,8 @@ export const TECH_EN: Record<string, [string, string, string]> = {
     'Ground observers and telephone lines: aircraft seen around your structures are reported from farther away and more precisely.', 'Observer range +50%'],
   radio: ['Radio network',
     'Enemy aircraft that are seen are shared with every flight.', 'Contact sharing'],
+  eco_deepmine: ['Deep-shaft mining',
+    'Concrete winding towers, powerful electric hoists and ventilation take a mine much deeper. Deep mines can be built, and a working mine can be turned into one from its panel.', 'Deep mines'],
   radar_ew1: ['Early-warning radar I',
     'Radar stations can be built: 80 km range. Blind at low altitude (below ≈350 m) and cannot see behind hills.', 'Radar station'],
   gci: ['Ground-controlled interception',

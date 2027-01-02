@@ -20,7 +20,7 @@ import type { NationId } from './nations';
 import { AA_NATION_GUNS, AA_STARTER, AA_WEAPONS, AA_WEAPON_ORDER, aaStarter, type AAClass, type AAWeaponId } from './structures/aaWeapons';
 
 export type TechKind = 'mod' | 'aircraft' | 'aa' | 'radar';
-export type ModCategory = 'motor' | 'govde' | 'silah' | 'nisan' | 'menzil';
+export type ModCategory = 'motor' | 'govde' | 'silah' | 'nisan' | 'menzil' | 'maden';
 export type AircraftLine = 'hafif' | 'enerji' | 'agir' | 'taarruz' | 'pike' | 'bombardiman';
 export type AAGroup = 'silah' | 'nisan' | 'tahkimat';
 export type Era = 1 | 2 | 3 | 4;
@@ -74,9 +74,10 @@ export const CAT_NAMES: Record<ModCategory, string> = {
   silah: L('Silah', 'Weapons'),
   nisan: L('Nişan ve elektronik', 'Sights and electronics'),
   menzil: L('Yakıt ve menzil', 'Fuel and range'),
+  maden: L('Maden', 'Mining'),
 };
 
-export const CAT_ICONS: Record<ModCategory, string> = { motor: '⚙', govde: '⛨', silah: '✦', nisan: '◎', menzil: '⛽' };
+export const CAT_ICONS: Record<ModCategory, string> = { motor: '⚙', govde: '⛨', silah: '✦', nisan: '◎', menzil: '⛽', maden: '⛏' };
 
 export const LINE_NAMES: Record<AircraftLine, string> = {
   hafif: L('Avcı · dönüş', 'Fighter · turn'),
@@ -375,7 +376,7 @@ export const TECH: TechNode[] = [
   ...fresh([ac('b66b', 'bombardiman', 7, 400, ['j_axial', 'j_swept'])]),
   ac('tu14', 'bombardiman', 6, 340, ['ac_il28']),
   // ABD'nin Kore'den ses üstüne giden uçakları (2026-12-25). Yol: donanma F8F → F9F-2 → F8U-2, hava kuvvetleri F-84G → F-84F ve F-86F → F-100D,
-  // taarruz AD-4 → A-4B (PATH_PARENT). Füze ve art yakıcı düğümleri nationTech.ts'te (j2_*)
+  // taarruz F9F-2 → A-4B (PATH_PARENT; pervaneli AD-4'e değil ilk nesil jete bağlı, kullanıcı 2027-01-02). Füze ve art yakıcı düğümleri nationTech.ts'te (j2_*)
   ...fresh([
     ac('f9f2', 'hafif', 5, 250, ['j_centrifugal']),
     ac('f84f', 'agir', 6, 320, ['j_axial', 'j_swept']),
@@ -395,7 +396,7 @@ export const TECH: TechNode[] = [
     // Doğu Almanya'nın MiG-19S'i (1959): MiG-15bis'in ardından
     ac('mig19ddr', 'enerji', 7, 420, ['j_swept', 'de_rd9']),
   ]),
-  // Sovyetler Birliği'nin 1950'ler jetleri (2026-12-30): MiG-15bis → MiG-17F → MiG-19PT → MiG-21F-13, Yak-9P → Yak-23, Il-10 → Su-7B (PATH_PARENT);
+  // Sovyetler Birliği'nin 1950'ler jetleri (2026-12-30): MiG-15bis → MiG-17F → MiG-19PT → MiG-21F-13, Yak-9P → Yak-23, Su-9 → Su-7B (PATH_PARENT; kullanıcı 2027-01-02, önce Il-10'dandı);
   // motor ve füze düğümleri nationTech.ts'te (su_*)
   ...fresh([
     ac('yak23', 'hafif', 5, 250, ['j_centrifugal']),
@@ -562,6 +563,12 @@ export const TECH: TechNode[] = [
   { id: 'hd_fort3', name: 'Mevzi tahkimatı III (flak kalesi)', kind: 'aa', era: 3, group: 'tahkimat', tier: 4, time: 160, requires: ['hd_fort2', 'hd_88', 'hd_camo'],
     desc: 'Beton flak kalesi: mevziler seviye 4’e yükseltilebilir, bataryaya gelen bomba ve roket hasarı toplam %30 azalır.', effect: 'Seviye 4 yükseltmesi' },
 
+  // ================================================================ Maden
+  // Derin maden ocağının araştırması (2027-01-02, kullanıcı: "bir araştırma gerekli"): modeli ikinci nesil jetlerin döneminden olduğu için
+  // o dönemin sayfasında, önkoşulsuz. Ocağı kurmak da (STRUCTURE_DEFS.deepmine.requires) ocağı derinleştirmek de (world.deepenBlock) bunu ister
+  mod('eco_deepmine', 'Derin kuyu madenciliği', 4, 'maden', 240, [],
+    'Beton kuyu kulesi, güçlü elektrikli vinç ve havalandırmayla ocak çok daha derine iner. Derin maden ocağı kurulur; çalışan bir maden ocağı da panelinden derin ocağa çevrilir.', 'Derin maden ocağı'),
+
   // ================================================================ Radar ve komuta
   { id: 'observer', name: 'Hava gözetleme ağı', kind: 'radar', era: 1, tier: 1, time: 60, requires: [],
     desc: 'Yer gözcüleri ve telefon hattı: yapılarınızın çevresinde görülen uçaklar daha uzaktan ve kesin bildirilir.', effect: 'Gözcü menzili +%50' },
@@ -604,11 +611,11 @@ export const PATH_PARENT: Record<string, string> = {
   ac_b25j: 'ac_sbd3', ac_b17g: 'ac_b25j', ac_b29: 'ac_b17g',
   ac_b66b: 'ac_b57b',
   // Panther araya girince F-86F'nin öncülü değişmesin; donanma ve hava kuvvetleri kendi soyunda ilerler (2026-12-25)
-  ac_f9f2: 'ac_f8f', ac_f86f: 'ac_f84g', ac_f84f: 'ac_f84g', ac_f100d: 'ac_f86f', ac_a4b: 'ac_ad4', ac_f8u2: 'ac_f9f2',
+  ac_f9f2: 'ac_f8f', ac_f86f: 'ac_f84g', ac_f84f: 'ac_f84g', ac_f100d: 'ac_f86f', ac_a4b: 'ac_f9f2', ac_f8u2: 'ac_f9f2',
   ac_f104a: 'ac_f100d',
   // Batı Almanya'nın yolu Doğu'nun MiG-15'inden ayrı ilerler
   ac_cl13: 'ac_f84fde', ac_f104g: 'ac_cl13', ac_g91r3: 'ac_f84fde', ac_mig19ddr: 'ac_mig15ddr',
-  ac_yak23: 'ac_yak9p', ac_mig17: 'ac_mig15', ac_mig19pt: 'ac_mig17', ac_mig21: 'ac_mig19pt', ac_su7b: 'ac_il10', ac_yak28b: 'ac_il28',
+  ac_yak23: 'ac_yak9p', ac_mig17: 'ac_mig15', ac_mig19pt: 'ac_mig17', ac_mig21: 'ac_mig19pt', ac_su7b: 'ac_su9', ac_yak28b: 'ac_il28',
   ac_hunterf6: 'ac_venomfb4', ac_venomfb4: 'ac_vampire', ac_javelin9: 'ac_meteor8', ac_scimitar: 'ac_attacker',
   ac_buccaneers2: 'ac_canberra', ac_lightningf6: 'ac_hunterf6',
 };

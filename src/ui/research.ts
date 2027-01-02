@@ -434,7 +434,7 @@ function actionRow(r: Research, t: TechNode, st: NodeState, w: World, specId?: s
 // ------------------------------------------------------------------ mühendislik
 
 function modTable(r: Research, sel: string | null, stage: ResearchStage): string {
-  const cats: ModCategory[] = ['motor', 'govde', 'silah', 'nisan', 'menzil'];
+  const cats: ModCategory[] = ['motor', 'govde', 'silah', 'nisan', 'menzil', 'maden'];
   const eras: Era[] = stage === 1 ? [1, 2] : stage === 2 ? [3] : [4];
   const head = `<div class="mt-h"></div>${eras.map((e) => `<div class="mt-h">${esc(ERA_NAMES[e])}</div>`).join('')}`;
   const rows = cats.map((c) => {

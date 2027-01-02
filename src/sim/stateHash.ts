@@ -151,6 +151,7 @@ function structure(s: Structure): void {
   bool(s.repairing);
   num(s.richness);
   num(s.earned);
+  if (s.deepen) num(s.deepen.left);
   vec(s.pos);
   num(s.heading);
   const ab = s.airbase;

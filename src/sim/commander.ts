@@ -154,7 +154,7 @@ function nationDefense(nation: NationId): { list: string[]; medium?: string; hea
 const TECH_PRIORITY = [
   'hd_20', 'observer', 'radio', 'self_sealing', 'm_vp_prop', 'n_reflector', 'hd_fort1', 'pilot_armor', 'w_mg8', 'm_v12',
   'a_metal', 'hd_rangefinder', 'radar_ew1', 'w_20mm', 'drop_tanks', 'm_100oct', 'hd_37', 'hd_20q', 'bombsight2', 'n_recon', 'm_radial1', 'gci',
-  'w_turret', 'n_divesight', 'a_diveflap', 'hd_fort2', 'hd_40', 'a_tub', 'rockets', 'n_rocketsight', 'm_wep', 'm_2stage', 'hd_88', 'w_hispano',
+  'w_turret', 'n_divesight', 'a_diveflap', 'hd_fort2', 'hd_40', 'a_tub', 'rockets', 'n_rocketsight', 'm_wep', 'm_2stage', 'eco_deepmine', 'hd_88', 'w_hispano',
   'hd_ammo', 'hd_crew', 'm_radial2', 'n_gyro', 'p_gsuit', 'radar_ew2', 'w_heavybomb', 'a_bubble', 'a_laminar', 'w_power_turret', 'hd_predictor',
   'hd_camo', 'f_bigtank', 'm_turbo', 'w_30mm', 'hd_gunradar', 'f_internal', 'hd_vt', 'hd_128', 'hd_fort3', 'j_centrifugal', 'j_axial', 'j_eject', 'j_swept', 'j_nene',
   'j_tiptank', 'j_37mm', 'j_radarsight', 'j_hydraulic',
@@ -319,11 +319,14 @@ type RaidStage = 'outer' | 'base';
 const OUTER_RAIDS = 2;
 const OUTER_TIME = 1500;
 
-/** Botun bu kadar ocağı olunca sıradakiler derin maden (2027-01-02). */
+/**
+ * Botun bu kadar ocağı olunca derin maden (2027-01-02): araştırdıysa önce sıradan ocaklarını birer birer derinleştirir, sonrakileri derin
+ * kurar; araştırana dek sıradan ocak kurmayı sürdürür.
+ */
 const DEEP_AFTER = 3;
 
 /** Yatırım fonunun sıradaki hedefi. */
-type Invest = { kind: 'mine' | 'deepmine' | 'airbase'; cost: number } | { kind: 'factory'; cost: number; base: Airbase };
+type Invest = { kind: 'mine' | 'deepmine' | 'airbase'; cost: number } | { kind: 'deepen'; cost: number; mine: Structure } | { kind: 'factory'; cost: number; base: Airbase };
 
 /** Askeri fonun sıradaki alımı. */
 type Need =
@@ -687,7 +690,8 @@ export class Commander {
     const mineHurt = mines.some((m) => m.hp < m.maxHp * 0.6);
     const mineOk = mines.length < this.minesWanted(world, bases.length) && !mines.some((m) => m.build < 1) && !mineHurt;
     // İlk üçü sıradan ocak (ucuz ve çabuk), sonrakiler derin maden: her yeni ocak %30 pahalandığı için az sayıda verimli ocak daha iyi
-    const pit = mines.length < DEEP_AFTER ? 'mine' : 'deepmine';
+    const deep = mines.length >= DEEP_AFTER && world.teams[this.team].research.has(STRUCTURE_DEFS.deepmine.requires);
+    const pit = deep ? 'deepmine' : 'mine';
     const mine: Invest = { kind: pit, cost: world.structureCost(this.team, pit) };
     // İlk 3 maden üsten önce (2026-11-13; 4 botları fazla güçlendirdi): üs birikimi beklerken madenler 240 dakika 2'de kalıyordu; bir maden kendini
     // birkaç dakikada öder. Üs yeri art arda bulunamazsa sıra bir süre madene ve fabrikaya geçer
@@ -695,6 +699,11 @@ export class Commander {
     const baseOk = world.time >= this.baseBlockedUntil;
     if (baseOk && bases.length < this.basesWanted(world) && !bases.some((b) => b.build < 1)) {
       return { kind: 'airbase', cost: world.structureCost(this.team, 'airbase') };
+    }
+    // Derinleştirme yeni ocaktan ucuz ve çabuk döner; biri bitmeden ötekine geçilmez
+    if (deep && !mineHurt && !mines.some((m) => m.deepen)) {
+      const old = mines.find((m) => m.kind === 'mine' && m.active && !world.deepenRoom(m));
+      if (old) return { kind: 'deepen', cost: world.deepenCost(this.team), mine: old };
     }
     if (mineOk) return mine;
     if (world.time >= 5400 && !own.some((s) => s.kind === 'factory' && s.build < 1)) {
@@ -1027,7 +1036,8 @@ export class Commander {
       const r = 4000 + rnd() * 14000;
       const spot = world.findSpot(this.team, inv.kind, base.s.pos.x + dm.cos(a) * r, base.s.pos.z + dm.sin(a) * r, 0, 2400, this.homeSeed++);
       placed = !!spot && !!world.placeStructure(this.team, inv.kind, spot.x, spot.z, 0);
-    } else if (inv.kind === 'factory') placed = !!world.placeBaseFactory(inv.base);
+    } else if (inv.kind === 'deepen') placed = world.startDeepen(inv.mine);
+    else if (inv.kind === 'factory') placed = !!world.placeBaseFactory(inv.base);
     else {
       // Yeni üs hedef ülkeye doğru, ana üssün 20–35 km ötesine: baskın yolu kısalır, tek üse bağlı kalınmaz
       const foe = this.pickFoe(world);

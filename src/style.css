@@ -98,6 +98,7 @@ button:disabled { opacity: 0.4; cursor: default; }
 button:disabled:hover { background: var(--chip); }
 button.primary:disabled:hover { background: var(--accent); }
 button.wide { width: 100%; margin-top: calc(10px * var(--ui)); }
+button.wide > .cost { margin-left: calc(8px * var(--ui)); white-space: nowrap; }
 .muted.ruin-why { margin-top: calc(10px * var(--ui)); }
 button.icon { width: calc(30px * var(--ui)); height: calc(30px * var(--ui)); padding: 0; font-size: calc(16px * var(--ui)); flex: none; }
 select, input[type='range'] { font-family: inherit; }

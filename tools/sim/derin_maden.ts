@@ -1,12 +1,14 @@
-// Çalıştırma: node tools/sim/calistir.mjs derin_maden [damar|kural|itfaiye]   (bölüm yazılmazsa hepsi)
-// Derin maden ocağı (2027-01-02): damar dağılımı (sıradan ocakla aynı noktalarda, üç harita), fiyat ve gelir kuralları, kayıt, itfaiye onarımı.
+// Çalıştırma: node tools/sim/calistir.mjs derin_maden [damar|kural|cevir|itfaiye]   (bölüm yazılmazsa hepsi)
+// Derin maden ocağı (2027-01-02): damar dağılımı (sıradan ocakla aynı noktalarda, üç harita), fiyat ve gelir kuralları, araştırma, maden
+// ocağını derin ocağa çevirme, kayıt, itfaiye onarımı.
 import { World } from '../../src/sim/world';
 import { setupCampaign } from '../../src/sim/campaign';
-import { DEEP_MINE_GAIN, MINE_RATE, STRUCTURE_COST, mineRichness, richnessTier } from '../../src/sim/economy';
+import { DEEPEN_TIME, DEEP_MINE_GAIN, DEEP_MIN, MINE_RATE, STRUCTURE_COST, mineRichness, richnessTier } from '../../src/sim/economy';
 import { STRUCTURE_DEFS, isMine } from '../../src/sim/structures/structure';
 import { fireCrewFor, roadLinked, stationReaches } from '../../src/sim/structures/fireStation';
 import { deserializeWorld, serializeWorld } from '../../src/sim/save';
 import { stateHash } from '../../src/sim/stateHash';
+import { runCommand as issue } from '../../src/sim/commands';
 import { applyTerrainEdits, captureTerrainEdits, footprintStats, loadMap } from '../../src/sim/terrain';
 import { MAP_SIZE } from '../../src/sim/mapData';
 
@@ -36,6 +38,7 @@ if (!bolum || bolum === 'damar') {
       console.log(`  ${k.padEnd(9)}${say[k].map((q) => ((q / n) * 100).toFixed(1).padStart(6)).join('')}   ortalama verim ${(top[k] / n).toFixed(2)}, gelir ${gelir.toFixed(0)} kr/dk, geri ödeme ${(STRUCTURE_COST[k] / gelir).toFixed(0)} dk`);
     }
     check(`${map}: derin ocak zengin damara daha sık rastlar`, say.deepmine[4] > say.mine[4] * 1.5 && top.deepmine > top.mine);
+    check(`${map}: derin ocakta damar en az orta`, say.deepmine[0] + say.deepmine[1] === 0);
   }
 }
 
@@ -47,7 +50,13 @@ if (!bolum || bolum === 'kural') {
   const yer = (kx: number, kz: number) => w.findSpot(0, 'deepmine', us.pos.x + kx, us.pos.z + kz, 300, 8000, 0, 0, true)!;
   check('başlangıçta bir sıradan ocak', w.structures.filter((s) => s.team === 0 && isMine(s.kind)).length === 1 && !w.structures.some((s) => s.kind === 'deepmine'));
   check('fiyat iki tür birlikte artar', w.structureCost(0, 'mine') === 14300 && w.structureCost(0, 'deepmine') === 23400, [w.structureCost(0, 'mine'), w.structureCost(0, 'deepmine')]);
-  const p = yer(-6200, -5200), once = w.teams[0].money;
+  w.teams[0].research.done.add('eco_deepmine');
+  const p = yer(-6200, -5200);
+  w.teams[0].research.done.delete('eco_deepmine');
+  const izin = w.checkPlacement(0, 'deepmine', p.x, p.z, 0.4);
+  check('araştırılmadan kurulmaz', !izin.ok && !w.placeStructure(0, 'deepmine', p.x, p.z, 0.4) && w.placeStructure(1, 'deepmine', p.x, p.z, 0.4) === null, izin.reason);
+  w.teams[0].research.done.add('eco_deepmine');
+  const once = w.teams[0].money;
   const d = w.placeStructure(0, 'deepmine', p.x, p.z, 0.4)!;
   check('kuruldu, bedeli alındı', !!d && Math.round(once - w.teams[0].money) === 23400);
   check('inşaatta gelir yok', w.mineRate(0) < w.mineOutput(d) * 60 + w.mineRate(0) && !d.active);
@@ -72,10 +81,85 @@ if (!bolum || bolum === 'kural') {
   check('kayıt: iki açılış birebir aynı sürer', h === stateHash(C) && be.build >= 1);
 }
 
+if (!bolum || bolum === 'cevir') {
+  const w = new World(21);
+  setupCampaign(w, { enemies: 1, playerName: 'Deneme' });
+  const T = w.teams[0];
+  T.money = 1e6;
+  const m = w.structures.find((s) => s.team === 0 && s.kind === 'mine')!;
+  const kimlik = m.id, ad = m.name, eskiVerim = m.richness, eskiGelir = w.mineOutput(m);
+  check('araştırılmadan çevrilmez', !!w.deepenBlock(m) && !issue(w, 0, { op: 'deepenMine', id: m.id }).ok && !m.deepen, w.deepenBlock(m));
+  T.research.done.add('eco_deepmine');
+  check('ilk ocağın bedeli iki fiyatın farkı', w.deepenCost(0) === STRUCTURE_COST.deepmine - STRUCTURE_COST.mine, w.deepenCost(0));
+  T.money = 6000;
+  check('parasız başlamaz', !!w.deepenBlock(m) && !w.startDeepen(m), w.deepenBlock(m));
+  T.money = 1e6;
+  check('düşmanın ocağı çevrilmez', !issue(w, 1, { op: 'deepenMine', id: m.id }).ok);
+  m.hp = m.maxHp * 0.5;
+  const yarim = w.mineOutput(m);
+  m.hp = m.maxHp;
+  const once = T.money;
+  check('başladı, bedeli alındı', issue(w, 0, { op: 'deepenMine', id: m.id }).ok && !!m.deepen && Math.round(once - T.money) === 7000, Math.round(once - T.money));
+  check('ikinci kez başlamaz', !!w.deepenBlock(m) && !issue(w, 0, { op: 'deepenMine', id: m.id }).ok);
+  const kazanc = m.earned;
+  sur(w, 90);
+  check('ocak o sırada çalışır', Math.abs((m.earned - kazanc) / 90 - eskiGelir) < eskiGelir * 0.02 && m.kind === 'mine', `${((m.earned - kazanc) / 1.5).toFixed(0)} kr/dk`);
+  // Kayıt: yarım iş sürer, iki açılış birebir aynı
+  const kayit = JSON.stringify(serializeWorld(w, 'campaign')), arazi = captureTerrainEdits();
+  const ac = (): [World, number] => {
+    applyTerrainEdits(arazi);
+    const q = deserializeWorld(JSON.parse(kayit));
+    sur(q, 120);
+    return [q, stateHash(q)];
+  };
+  const [B, h1] = ac();
+  const [, h2] = ac();
+  const b = B.structures.find((s) => s.id === kimlik)!;
+  check('kayıttan açılınca iş biter', b.kind === 'deepmine' && !b.deepen && h1 === h2, `${b.name}, verim ${eskiVerim.toFixed(2)} → ${b.richness.toFixed(2)}`);
+  applyTerrainEdits(arazi);
+  m.hp = m.maxHp * 0.5;
+  sur(w, DEEPEN_TIME - 90 + 1);
+  check('süresinde derin ocak oldu', m.kind === 'deepmine' && m.id === kimlik && !m.deepen && m.name !== ad, `${ad} → ${m.name}`);
+  check('can oranı kalır', m.maxHp === STRUCTURE_DEFS.deepmine.hp && Math.abs(m.hp / m.maxHp - 0.5) < 0.02, `${Math.round(m.hp)} / ${m.maxHp}`);
+  check('damar en az orta, eskisinden kötü değil', m.richness >= DEEP_MIN && m.richness >= eskiVerim && m.richness >= mineRichness('deepmine', m.pos.x, m.pos.z) - 0.01);
+  check('aynı hasarda gelir arttı', w.mineOutput(m) >= yarim * DEEP_MINE_GAIN * 0.999, `${(yarim * 60).toFixed(0)} → ${(w.mineOutput(m) * 60).toFixed(0)} kr/dk`);
+  // Yanındaki yapılar: bitişik kurulmuş batarya ve ocak engel olmaz, iç içe duran olur
+  const W2 = new World(22);
+  setupCampaign(W2, { enemies: 1, playerName: 'Deneme' });
+  W2.teams[0].money = 1e7;
+  W2.teams[0].research.done.add('eco_deepmine');
+  const n = W2.structures.find((s) => s.team === 0 && s.kind === 'mine')!;
+  const yan: string[] = [];
+  for (const kind of ['aa', 'mine'] as const) {
+    let q = null;
+    for (let r = 120; r < 260 && !q; r += 1) for (let k = 0; k < 24 && !q; k++) {
+      const c = (k / 24) * Math.PI * 2;
+      q = W2.placeStructure(0, kind, n.pos.x + Math.cos(c) * r, n.pos.z + Math.sin(c) * r, n.heading);
+      if (q) yan.push(`${kind} ${r} m`);
+    }
+    sur(W2, 1);
+  }
+  check('en yakına kurulmuş batarya ve ocak engel değil', yan.length === 2 && !W2.deepenBlock(n), `${yan.join(', ')}; ${W2.deepenBlock(n) ?? 'sığar'}`);
+  const d = W2.structures.find((s) => s.kind === 'aa' && s.team === 0 && Math.hypot(s.pos.x - n.pos.x, s.pos.z - n.pos.z) < 300)!;
+  d.pos.x = n.pos.x + 90;
+  d.pos.z = n.pos.z;
+  check('iç içe duran yapı engeller', !!W2.deepenRoom(n), W2.deepenRoom(n));
+  // Kuraldan önceki kayıt: zayıf damarlı derin ocak tabana çıkar, yeniden açınca değişmez
+  const eski = JSON.parse(kayit);
+  const o = eski.structures.find((s: { id: number }) => s.id === kimlik);
+  Object.assign(o, { kind: 'deepmine', richness: 0.2, deepen: undefined, maxHp: 1200, hp: 1200 });
+  applyTerrainEdits(arazi);
+  const E = deserializeWorld(eski);
+  const e1 = E.structures.find((s) => s.id === kimlik)!.richness;
+  const e2 = deserializeWorld(JSON.parse(JSON.stringify(serializeWorld(E, 'campaign')))).structures.find((s) => s.id === kimlik)!.richness;
+  check('eski kayıttaki zayıf derin ocak ortaya çıkar', e1 >= DEEP_MIN && e1 < 0.9 && e1 === e2, `0.20 → ${e1.toFixed(2)}`);
+}
+
 if (!bolum || bolum === 'itfaiye') {
   const w = new World(11);
   setupCampaign(w, { enemies: 1, playerName: 'Deneme' });
   w.teams[0].money = 1e6;
+  w.teams[0].research.done.add('eco_deepmine');
   w.personnelEnabled = false;
   let lot = w.findLot(0, 'firestation');
   for (let k = 0; k < 8 && !lot && w.growRoads(0); k++) lot = w.findLot(0, 'firestation');

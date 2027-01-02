@@ -215,6 +215,12 @@ export const MINE_RATE = 550 / 60;
 /** Derin maden ocağı aynı damardan bu kadar fazlasını çıkarır (2027-01-02; "biraz daha fazla"). */
 export const DEEP_MINE_GAIN = 1.2;
 
+/** Derin ocağın damarı en kötü yerde bile "orta" (2027-01-02, kullanıcı: "orta seviye damardan başlamalı"). */
+export const DEEP_MIN = 0.5;
+
+/** Maden ocağını derin ocağa çevirmenin süresi (s); ocak o sırada çalışmayı sürdürür. */
+export const DEEPEN_TIME = 180;
+
 type Fbm = ReturnType<typeof makeFbm>;
 const fbmOre = makeFbm(31337, 4);
 const fbmOre2 = makeFbm(27182, 3);
@@ -230,12 +236,17 @@ export function oreRichness(x: number, z: number): number {
   return veinAt(fbmOre, fbmOre2, x, z);
 }
 
+/** Derinde 0,9'un ("verimli") altındaki damar 0,5–0,9 arasına sıkışır: en kötüsü orta, sıraları değişmez, hiçbiri azalmaz. */
+export function deepFloor(r: number): number {
+  return Math.max(DEEP_MIN, r >= 0.9 ? r : 0.45 + r / 2);
+}
+
 /**
- * Derin maden ocağının verimi: yüzeydeki damar ile derindekinden hangisi iyiyse. Aynı yerde sıradan ocaktan kötü çıkmaz. Üç haritada
- * 6.000'er uygun yerde (200 km): zengin damar %8 → %16, verimli ve üstü %36 → %60, ortalama verim 0,79 → 1,05.
+ * Derin maden ocağının verimi: yüzeydeki damar ile derindekinden hangisi iyiyse, en az orta. Aynı yerde sıradan ocaktan kötü çıkmaz.
+ * Üç haritada 6.000'er uygun yerde (200 km): zengin damar %8 → %16, verimli ve üstü %36 → %60, ortalama verim 0,79 → 1,11.
  */
 export function deepRichness(x: number, z: number): number {
-  return Math.max(oreRichness(x, z), veinAt(fbmDeep, fbmDeep2, x, z));
+  return deepFloor(Math.max(oreRichness(x, z), veinAt(fbmDeep, fbmDeep2, x, z)));
 }
 
 /** Kurulan yapının damarı (maden değilse 0). */

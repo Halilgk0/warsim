@@ -12,7 +12,7 @@ import { SPECS } from '../sim/aircraft/specs';
 import { TECH_BY_ID, type Research } from '../sim/tech';
 import { PALETTE } from '../render/palette';
 import { aircraftThumb } from '../render/thumbs';
-import { BASE_UPGRADE_COST, SHOP_CAP, STRUCTURE_COST, fmtMoney, richnessName, richnessTier } from '../sim/economy';
+import { BASE_UPGRADE_COST, DEEP_MINE_GAIN, DEEPEN_TIME, SHOP_CAP, STRUCTURE_COST, deepFloor, fmtMoney, richnessName, richnessTier } from '../sim/economy';
 import { skillName } from './hud';
 import { settings, saveSettings } from './settings';
 import { $, bar, esc, fmtDur, hpColor, hpPct, jobDur, nf, pct } from './dom';
@@ -227,6 +227,29 @@ export class LeftPanel {
 
   // ------------------------------------------------------------------ maden
 
+  /** Maden ocağını derin ocağa çevirme (2027-01-02): araştırılmadıysa araştırma düğmesi, sürüyorsa ilerleme. */
+  private deepen(s: Structure): string {
+    const w = this.game.world;
+    if (s.kind !== 'mine' || !s.active) return '';
+    if (s.deepen) {
+      return `<div class="frow"><span>⚒ ${L('Derin ocağa çevriliyor', 'Being turned into a deep mine')}</span><small>${fmtDur(s.deepen.left)}</small></div>${bar((1 - s.deepen.left / s.deepen.total) * 100, 'var(--warn)')}`;
+    }
+    const need = STRUCTURE_DEFS.deepmine.requires;
+    if (need && !w.teams[s.team].research.has(need)) {
+      return `<button class="wide" data-act="tech-open" data-id="${need}">${L('Derin ocak: önce araştır ›', 'Deep mine: research first ›')}</button>
+        <p class="note">${L('Araştırılınca bu ocak derin maden ocağına çevrilebilir.', 'Once researched, this mine can be turned into a deep mine.')}</p>`;
+    }
+    const block = w.deepenBlock(s);
+    const time = jobDur(w.instant(s.team, 'build'), DEEPEN_TIME);
+    // Söz verilebilen en az üretim: damar en az deepFloor, hasar oranı aynı kalır
+    const least = (w.mineOutput(s) / s.richness) * deepFloor(s.richness) * DEEP_MINE_GAIN * 60;
+    return `<button class="wide primary" data-act="deepen" ${block ? 'disabled' : ''}>${L('Derin ocağa çevir', 'Turn into a deep mine')}${this.cost(w.deepenCost(s.team))}</button>
+      <p class="note">${block ? `<b class="bad">${esc(block)}.</b> ` : ''}${w.economyEnabled ? L(
+        `Süre ${time}; ocak o sırada çalışır. Damar en az orta olur, derinde daha zengini çıkabilir: dakikada en az ${fmtMoney(least)}.`,
+        `Takes ${time}; the mine keeps working. The vein will be average at worst and may turn out richer: at least ${fmtMoney(least)} a minute.`)
+        : L(`Süre ${time}. Bina büyür ve daha dayanıklı olur.`, `Takes ${time}. A bigger, tougher building.`)}</p>`;
+  }
+
   private mine(s: Structure): string {
     const w = this.game.world;
     const out = w.mineOutput(s) * 60;
@@ -243,6 +266,7 @@ export class LeftPanel {
         <span>${L('Toplam kazanç', 'Total earned')}</span><span>${fmtMoney(s.earned)}</span>
         <span>${L('Geri ödeme', 'Payback')}</span><span>${s.active && out > 0 ? `≈ ${fmtDur((STRUCTURE_COST[s.kind] / out) * 60)}` : '—'}</span>` : ''}
       </div>
+      ${this.deepen(s)}
       ${w.economyEnabled ? `<p class="note">${L(
         'Damarın verimi yerden yere çok değişir ve haritada görünmez; kurmadan bilinmez. Düşman madenleri de bombalanabilir: yıkılan ocak ganimet getirir.',
         'Yield varies a lot from place to place and is not shown on the map; you only find out by building. Enemy mines can be bombed too: a destroyed mine brings loot.',
@@ -357,6 +381,7 @@ export class LeftPanel {
       if (s.factory && s.active) sub += s.factory.queue.length ? ` · ${L('üretimde', 'building')} ${esc(SPECS[s.factory.queue[0].specId].abbr)}` : ` · ${L('boşta', 'idle')}`;
       if (s.radar && s.active) sub += ` · ${L(`${s.radar.lastCount} temas`, count(s.radar.lastCount, 'contact'))}`;
       if (isMine(s.kind) && s.active) sub += ` · ${lower(richnessName(s.richness))}${w.economyEnabled ? ` · ${fmtMoney(w.mineOutput(s) * 60)}/${L('dk', 'min')}` : ''}`;
+      if (s.deepen) sub += ` · <i>${L('derinleşiyor', 'deepening')}</i>`;
       return `<button class="row-btn" data-act="sel-struct" data-id="${s.id}"><span>${KIND_ICON[s.kind]} ${esc(s.name)}</span><small>${sub}</small></button>`;
     }).join('');
 
@@ -699,6 +724,12 @@ export class LeftPanel {
           this.lastKey = '';
         }
         break;
+      case 'deepen':
+        if (s) g.issue({ op: 'deepenMine', id: s.id });
+        break;
+      case 'tech-open':
+        g.modals.openTech(b.dataset.id!);
+        return;
       case 'fire-up':
         if (s?.fire) g.issue({ op: 'fireUpgrade', id: s.id });
         break;

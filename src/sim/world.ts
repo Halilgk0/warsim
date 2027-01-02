@@ -20,7 +20,7 @@ import { MISSION_NAMES, TASK_NAMES, TASK_SPLIT, defaultLoadout, fightsAir, fille
 import { calledOff, updateStanding, type HistoryEntry, type StandingOrder } from './standing';
 import type { FormationType } from './ai/formation';
 import type { BeltId } from './aircraft/ammo';
-import { KEEP_KINDS, MOVABLE_KINDS, ROAD_KINDS, Structure, STRUCTURE_DEFS, flattenStructure, footprintsOverlap, isMine, type StructureKind } from './structures/structure';
+import { KEEP_KINDS, MOVABLE_KINDS, ROAD_KINDS, Structure, STRUCTURE_DEFS, flattenStructure, footprintOverlap, footprintsOverlap, isMine, type StructureKind } from './structures/structure';
 import {
   GRID, LOT_LINE, ROAD_MAX, ROAD_MIN, ROAD_REACH, ROAD_SLOPE, ROAD_VERGE, TOWN_ROAD, lotAt, nearestRoad, projectOnRoad, roadComponents, roadHitsRect, type Road,
 } from './roads';
@@ -34,7 +34,7 @@ import { SantaSky, santaHit, stepSanta } from './santa';
 import type { MaintGift } from './campaign';
 import {
   APARTMENT_HOMES, BASE_UPGRADE_COST, DEEP_MINE_GAIN, HOUSE_INCOME, KILL_REWARD, MAINT_CREW, MARKET_ON, MINE_RATE, PARK_BONUS, PARK_RANGE, ROAD_COST, SELLERS, SELL_RATE, SHOPS, SHOP_CAP, START_MONEY, STRUCTURE_COST, STRUCTURE_REWARD, aircraftPrice, disposeRefund, fmtMoney, gunRefund,
-  mineRichness, researchCost, type LedgerEntry, type MarketOffer, type MoneyCat,
+  DEEPEN_TIME, deepRichness, mineRichness, researchCost, richnessName, type LedgerEntry, type MarketOffer, type MoneyCat,
   passiveIncomeName,
 } from './economy';
 import { footprintStats, groundLevel, lineOfSight, resetTerrainEdits, terrainHeight } from './terrain';
@@ -1068,6 +1068,66 @@ export class World implements SimCtx {
     const cost = FIRE_UPGRADE_COST[f.level + 1];
     if (!this.canAfford(s.team, cost)) return `${L('Para yetmiyor', 'Not enough money')} (${fmtMoney(cost)})`;
     return null;
+  }
+
+  /**
+   * Maden ocağını derin ocağa çevirmenin bedeli (2027-01-02): iki ocağın fiyat farkı; kuruluş fiyatı gibi, öteki ocakların her biri için
+   * %30 artar.
+   */
+  deepenCost(team: number): number {
+    if (!this.economyEnabled) return 0;
+    const others = this.structures.filter((s) => s.team === team && isMine(s.kind) && !s.destroyed).length - 1;
+    return Math.round(((STRUCTURE_COST.deepmine - STRUCTURE_COST.mine) * (1 + 0.3 * Math.max(0, others))) / 50) * 50;
+  }
+
+  /**
+   * Maden ocağı derin ocağa çevrilebilir mi (2027-01-02, kullanıcı: "ya sıfırdan kuruyoruz ya da olan bir maden ocağını seviye
+   * atlatıyoruz"). Olmuyorsa nedeni döner. Derin ocak daha geniş (160 × 124 m): bitişik kurulmuş yapıyla kenarları biraz örtüşebilir
+   * (yan yana kurulan iki ocakta olduğu gibi), daha çok örtüşürse çevrilmez.
+   */
+  deepenBlock(s: Structure): string | null {
+    const def = STRUCTURE_DEFS.deepmine;
+    if (s.kind !== 'mine' || !s.active) return L('Ocak hazır değil', 'The mine is not ready');
+    if (s.deepen) return L('Çalışma sürüyor', 'Work is under way');
+    if (def.requires && !this.teams[s.team].research.has(def.requires)) return `${L('Araştırma gerekli', 'Research required')}: ${TECH_BY_ID[def.requires].name}`;
+    const room = this.deepenRoom(s);
+    if (room) return room;
+    const cost = this.deepenCost(s.team);
+    if (!this.canAfford(s.team, cost)) return `${L('Para yetmiyor', 'Not enough money')} (${fmtMoney(cost)})`;
+    return null;
+  }
+
+  /** Derin ocak bu ocağın yerine sığar mı; sığmıyorsa nedeni. */
+  deepenRoom(s: Structure): string | null {
+    const def = STRUCTURE_DEFS.deepmine;
+    const wide = `${Math.round(def.halfW * 2)} × ${Math.round(def.halfL * 2)} m`;
+    for (const o of this.structures) {
+      if (o === s || o.destroyed) continue;
+      if (footprintOverlap(s, o, def) > (o.def.category === 'city' ? 12 : 24)) return L(`${o.name} çok yakın: derin ocak ${wide} yer ister`, `${o.name} is too close: a deep mine needs ${wide}`);
+    }
+    const stats = footprintStats(s.pos.x, s.pos.z, def.halfW, def.halfL, s.heading, BUILD_WET);
+    return stats.max - stats.min > def.maxRelief ? L('Çevresi çok engebeli', 'The ground around it is too uneven') : null;
+  }
+
+  /** Derinleştirmeyi başlat: bedeli peşin, ocak o sırada çalışmayı sürdürür. */
+  startDeepen(s: Structure): boolean {
+    if (this.deepenBlock(s)) return false;
+    if (!this.pay(s.team, this.deepenCost(s.team), `${s.name}: ${L('derin ocağa çevirme', 'conversion to a deep mine')}`, 'build')) return false;
+    s.deepen = { left: DEEPEN_TIME, total: DEEPEN_TIME };
+    this.log(L(`${s.name}: derin ocağa çevriliyor (${DEEPEN_TIME} sn)`, `${s.name}: being turned into a deep mine (${DEEPEN_TIME} s)`), s.team, 'build');
+    return true;
+  }
+
+  /** Derinleştirme bitti: aynı yapı derin ocak olur. Damarı o yerde kurulacak derin ocağınki, eskisinden kötü çıkmaz. */
+  private finishDeepen(s: Structure): void {
+    const old = s.name;
+    s.deepen = null;
+    s.richness = Math.max(s.richness, deepRichness(s.pos.x, s.pos.z));
+    s.turnInto('deepmine');
+    s.name = this.structureName(s.team, 'deepmine');
+    flattenStructure(s.kind, s.pos.x, s.pos.z, s.heading, s.pos.y);
+    this.clearRuinsUnder(s);
+    this.log(L(`${old} derin ocak oldu: ${s.name}, damar ${lower(richnessName(s.richness))}`, `${old} is now a deep mine: ${s.name}, vein ${lower(richnessName(s.richness))}`), s.team, 'build');
   }
 
   startFireUpgrade(s: Structure): boolean {
@@ -2856,6 +2916,10 @@ export class World implements SimCtx {
         if (s.build >= 1) this.log(L(`${s.name} tamamlandı`, `${s.name} completed`), s.team, 'build');
       }
       return;
+    }
+    if (s.deepen && s.active) {
+      s.deepen.left -= this.instant(s.team, 'build') ? s.deepen.left : dt;
+      if (s.deepen.left <= 0) this.finishDeepen(s);
     }
     if (isMine(s.kind) && s.active && this.economyEnabled) {
       const inc = this.mineOutput(s) * dt;

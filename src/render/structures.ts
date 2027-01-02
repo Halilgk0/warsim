@@ -1748,7 +1748,7 @@ export class StructureRings {
     this.group.visible = show;
     if (!show) return;
     let key = list.length;
-    for (const s of list) key = (Math.imul(Math.imul(Math.imul(key, 31) + s.id, 31) + Math.round(s.pos.x * 4), 31) + Math.round(s.pos.z * 4)) >>> 0;
+    for (const s of list) key = (Math.imul(Math.imul(Math.imul(key, 31) + s.id + (s.kind === 'deepmine' ? 7 : 0), 31) + Math.round(s.pos.x * 4), 31) + Math.round(s.pos.z * 4)) >>> 0;
     if (key === this.key) return;
     this.key = key;
     const m = new THREE.Matrix4();
