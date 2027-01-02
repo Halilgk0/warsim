@@ -137,6 +137,8 @@ async function start(): Promise<void> {
     if (import.meta.env.DEV && new URLSearchParams(location.search).has('ates')) void import('./dev/ates').then((m) => m.startRange(game));
     // Jet denemesi (dev/jetler.ts): ?jetler
     if (import.meta.env.DEV && new URLSearchParams(location.search).has('jetler')) void import('./dev/jetler').then((m) => m.startJets(game));
+    // Hava savunma denemesi (dev/savunma.ts): ?savunma, ?savunma=de
+    if (import.meta.env.DEV && new URLSearchParams(location.search).has('savunma')) void import('./dev/savunma').then((m) => m.startDefence(game));
     if (import.meta.env.DEV && new URLSearchParams(location.search).has('magaza')) {
       // Geliştirmede mağazayı doğrudan aç (anahtar seçim sayfası: tools/uretim/anahtar/)
       const wait = setInterval(() => {

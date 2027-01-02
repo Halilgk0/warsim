@@ -658,8 +658,16 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
         1,8 → 3,5 → 3,5, Il-2 1,8 → 2,5 → 5,3 → 5,8; Almanya A-4B 1,3 → 2,0 → 4,8 → 6,3, F-84G 0,3 → 3,5 → 4,0 → 5,5. 6,5 km'deki B-17 ve 8 km'deki Canberra 0: yüksek
         ağır topların işi. Bot harekâtında (`bot_fuzeli`) araçlı taraf 2–10 kat uçak düşürüyor, yıkılan yapısı çoğunlukla azalıyor.
       - Çizim: kit parçaları `g.spin` (`sp<i>`, dönen arama anteni) ve `g.store` (`ms<i>`, rampadaki füze; rampayla kalkar, atılınca kaybolur, sırası `TIPS`);
-        oyunda ve hangarda `structures.ts` `poseStores`. Füzeler `storeModels.ts` `SAM_MISSILES`. Blender dosyası gelene dek kodla kurulan model çizilir.
+        oyunda ve hangarda `structures.ts` `poseStores`. Füzeler `storeModels.ts` `SAM_MISSILES`. En düşük kalitede kodla kurulan sade model (`aaVehicleCode.ts`).
+      - Modeller (kullanıcının resimleri ve belgeli ölçüler; numara, yazı yok; yakın 118–154 bin, orta ~25 bin, uzak 3,5–5 bin üçgen): Chaparral M730A2 + M54A2 (1986, tablo ve
+        makale de bu sürümün; gövde `toplar/_m730.py`, FS 34079): −9°, önde −7,7 … −8,1°. XM246 (M48A5 gövdesi `_m48.py`, FS 34079): her yönde −5°; taret dönerken değmesin diye
+        motor güvertesi taretin altında 1–8 cm alçak. Gepard B2 (`_leopard1.py`, RAL 6014): −10°, arka çaprazlarda −8,8 … −9,1°. Strela-10M (alıcılı 9A35M, `_mtlb.py`, iki yanında
+        DDR arması): her yönde −5°; SSCB'ye verilirse yalnız boyası ve arması değişir. Telefon benzetiminde eski en iyi araçlarla aynı kare süresi.
+      - Uzun namlular: hangarda namlusu kalkınca 5,8 m'yi aşan araç daha az kalkar (`hangar.ts` `showTop`); üretim ve ansiklopedi resminde `tools/uretim/kadraj.ts` (XM246 ve Gepard: az
+        yükseliş, kamçı anten kadrajda sayılmaz). Ağırlığı belgesiz araçta `AAVehicleInfo.weightOf` taşıyıcının adıdır (XM246: M48A5), ansiklopedi öyle olduğunu yazar.
       - Ansiklopedide füzeli aracın kendi satırları vardır (`sayfalar.ts`; atış hızı, mermi yavaşlaması gibi top satırları yazılmaz).
+      - Deneme sayfası (yalnız geliştirmede): `?savunma`, Almanya `?savunma=de` (`dev/savunma.ts`): fabrikanın yanındaki bataryaya araçlar takılır, "Akın gönder"
+        düşmanı saldırtır; araç, uçak ve füze kamerası, ağır çekim, mühimmat doldurma. Eski araçlarla karşılaştırma listede.
     - **Ülke ağaçları** (2026-12-23, dal `arac`, yerelde; kullanıcı: "hava savunma ağaçları ülkelere göre ayrılmalı"): ülke seçen taraf
       yalnız kendi ülkesinin toplarını ve araçlarını araştırır, üretir ve takar (`aaWeapons.ts` `AA_NATION_GUNS`; Bofors ABD,
       İngiltere ve Japonya'da, Oerlikon İngiltere ve ABD'de, M2 İngiltere'de de; İngiltere'de 5, Japonya'da 6 top, ikisinde 6'şar araç). Başlangıç topu
