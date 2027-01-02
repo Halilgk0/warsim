@@ -101,14 +101,27 @@ export class DiscordInvite {
         if (await discordStatus()) return this.rest(LONG);
         this.unlinked = acc.key;
       }
-      const imgs = ['zemin', 'kol'].map((n) => Object.assign(new Image(), { src: `${import.meta.env.BASE_URL}davet/${n}.webp` }));
-      await Promise.all(imgs.map((i) => i.decode()));
+      const imgs = await this.images();
       if (free() && currentAccount()?.key === acc?.key) this.show(imgs);
     } catch {
       this.done = true;
     } finally {
       this.asking = false;
     }
+  }
+
+  /** Yalnız geliştirmede: adreste ?davet varsa kurallara bakmadan açılır (görünüşünü denemek için). */
+  async preview(): Promise<void> {
+    if (!import.meta.env.DEV || this.done || this.asking || !new URLSearchParams(location.search).has('davet')) return;
+    this.asking = true;
+    this.show(await this.images());
+    this.asking = false;
+  }
+
+  private async images(): Promise<HTMLImageElement[]> {
+    const imgs = ['zemin', 'kol'].map((n) => Object.assign(new Image(), { src: `${import.meta.env.BASE_URL}davet/${n}.webp` }));
+    await Promise.all(imgs.map((i) => i.decode()));
+    return imgs;
   }
 
   /** "Şimdi değil", Esc, geri tuşu ya da boşluğa dokunuş. */
