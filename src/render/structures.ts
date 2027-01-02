@@ -383,6 +383,8 @@ const GUN_PAINT: Record<AAWeaponId, number> = (() => {
     gazmm: sov, btr152a: sov, btr152d: sov, btrzd: sov, zsu57: sov, zsu234: sov,
     lightaa1: 0x685f42, staghound: 0x57533b, crusaderaa1: 0x73694f, crusaderaa2: 0x73694f, skink: 0x564f32, falcon: 0x484a35,
     type94: 0x586040, soki: 0x7b5b41, subi2: jod, m16j: jod, m19a1j: jod, m42j: jod,
+    // Bundeswehr'in gri zeytini (RAL 6014), ABD ordusunun orman yeşili, Doğu Alman ordusunun koruma yeşili (2027-01-02)
+    gepard: 0x55513f, xm246: 0x4b5238, chaparral: 0x4b5238, strela10: 0x4a5636,
   };
 })();
 /** Halka nişangâh (uçaksavar "araba tekerleği" nişangâhı): dikme üstünde ileriye bakan halka. */

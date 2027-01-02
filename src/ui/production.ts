@@ -6,7 +6,7 @@
 import type { Game } from '../game';
 import type { Structure } from '../sim/structures/structure';
 import { SPEC_LIST, type AircraftSpec } from '../sim/aircraft/specs';
-import { AA_WEAPONS, AA_WEAPON_ORDER, type AAWeaponDef, type AAWeaponId, gunBuildTime, practicalPerMin } from '../sim/structures/airDefense';
+import { AA_WEAPONS, AA_WEAPON_ORDER, MISSILE_VEHICLES_PER_BASE, type AAWeaponDef, type AAWeaponId, gunBuildTime, practicalPerMin } from '../sim/structures/airDefense';
 import { aircraftNode, techVisible } from '../sim/tech';
 import { inNation } from '../sim/nations';
 import { MAINT_CREW, aircraftPrice, disposeRefund, fmtMoney, gunRefund } from '../sim/economy';
@@ -49,12 +49,12 @@ export const qtyOf = (id: string): number => qty.get(id) ?? 1;
  * ya da boşta personel yetmiyorsa kapalı görünür ama dokunuşu alır: dokununca nedeni uyarı olarak çıkar (telefonda
  * title görünmez; modals.ts). `crew`: boştaki kişi (top için ya da kural kapalıyken sınırsız).
  */
-function buildControls(id: string, act: string, price: number, money: number, econ: boolean, room: number, crew = Infinity): string {
+function buildControls(id: string, act: string, price: number, money: number, econ: boolean, room: number, crew = Infinity, limit?: { left: number; why: string }): string {
   const n = qtyOf(id);
   const total = price * n;
   const people = Number.isFinite(crew) ? n * MAINT_CREW : 0;
-  const can = room >= n && (!econ || money >= total) && crew >= people;
-  const why = room < n ? L('Bantta yer yok', 'The line is full')
+  const can = room >= n && (!econ || money >= total) && crew >= people && (!limit || limit.left >= n);
+  const why = limit && limit.left < n ? limit.why : room < n ? L('Bantta yer yok', 'The line is full')
     : econ && money < total ? L('Para yetmiyor', 'Not enough money')
     : L(`Bakım personeli yetmiyor: ${people} kişi gerekli, ${crew} boşta (ev kur)`, `Not enough ground crew: ${people} needed, ${crew} free (build houses)`);
   const tip = people ? L(`Her uçak ${MAINT_CREW} bakım personeli ister`, `Each aircraft needs ${MAINT_CREW} ground crew`) : '';
@@ -160,6 +160,18 @@ function aircraftRow(game: Game, s: Structure, sp: AircraftSpec): string {
   </div>`;
 }
 
+/** Silahın özellik simgeleri: menzil, tavan ve pratik atış; füzeli araçta atışa hazır füze. */
+function gunIcons(g: AAWeaponDef): string {
+  const min = Math.round(g.reload / 60);
+  return info(ICON.range, `${nf1.format(g.range / 1000)} km`, L('Menzil', 'Range'))
+    + info(ICON.ceiling, `${nf1.format(g.ceiling / 1000)} km`, L('Etkili tavan', 'Effective ceiling'))
+    + (g.missile
+      ? info(ICON.rate, L(`${g.mag} füze`, `${g.mag} missiles`), L(`Atışa hazır füze; bitince hepsi ~${min} dakikada yenilenir`, `Missiles ready to fire; once gone, all are replaced in ~${min} minutes`))
+      : info(ICON.rate, `~${nf.format(practicalPerMin(g))}/${L('dk', 'min')}`, g.stock
+        ? L(`Dizi hâlinde atış; araçta ${g.mag} mermi var, hepsi ~${min} dakikada yenilenir`, `Fires in bursts; ${g.mag} rounds on board, all replaced in ~${min} minutes`)
+        : L('Pratik atış', 'Practical rate of fire')));
+}
+
 function gunRow(game: Game, s: Structure, g: AAWeaponDef): string {
   const w = game.world;
   const team = w.teams[s.team];
@@ -167,9 +179,7 @@ function gunRow(game: Game, s: Structure, g: AAWeaponDef): string {
   const open = team.research.has(g.requires ?? undefined);
   const key = `gun-${g.id}`;
   const icons = [
-    info(ICON.range, `${nf1.format(g.range / 1000)} km`, L('Menzil', 'Range')),
-    info(ICON.ceiling, `${nf1.format(g.ceiling / 1000)} km`, L('Etkili tavan', 'Effective ceiling')),
-    info(ICON.rate, `~${nf.format(practicalPerMin(g))}/${L('dk', 'min')}`, L('Pratik atış', 'Practical rate of fire')),
+    gunIcons(g),
     info(ICON.time, jobDur(w.instant(s.team, 'produce'), gunBuildTime(g)), L('Üretim süresi', 'Build time')),
     open ? `<button class="link prd-more" data-act="aa-info" data-w="${g.id}">${L('İncele', 'Inspect')}</button>` : '',
   ].join('');
@@ -182,14 +192,20 @@ function gunRow(game: Game, s: Structure, g: AAWeaponDef): string {
   let inPits = 0;
   for (const x of w.structures) if (x.team === s.team && x.aa && !x.destroyed) inPits += x.aa.mounts.filter((m) => m.weapon === g.id).length;
   const stock = team.gunStock[g.id] ?? 0;
+  // Füzeli araç sınırı (world.missileVehicles): iki türü de birlikte sayılır
+  const cap = g.missile ? w.missileVehicles(s.team) : null;
+  const limit = cap && Number.isFinite(cap.max) ? {
+    left: Math.max(0, cap.max - cap.n),
+    why: L(`Hava üssü başına en çok ${MISSILE_VEHICLES_PER_BASE} füzeli araç: ${cap.n}/${cap.max} dolu. Yeni üs sınırı yükseltir.`, `At most ${MISSILE_VEHICLES_PER_BASE} missile vehicles per airbase: ${cap.n} of ${cap.max} in use. A new airbase raises the limit.`),
+  } : undefined;
   const queued = f.gunQueue.filter((q) => q.gun === g.id).length;
   const first = f.gunQueue[0]?.gun === g.id ? f.gunQueue[0] : null;
   const factor = 0.4 + 0.6 * (s.hp / s.maxHp);
   return `<div class="${rowClass(!!first && s.active)}" data-rowkey="${key}">${head}
-    ${cell(`${key}-svc`, 'prd-n', counter(L('Serviste', 'In service'), inPits, L(`depoda ${stock}`, `${stock} in stock`)))}
+    ${cell(`${key}-svc`, 'prd-n', counter(L('Serviste', 'In service'), inPits, `${L(`depoda ${stock}`, `${stock} in stock`)}${limit ? ` · ${L('sınır', 'limit')} ${cap!.n}/${cap!.max}` : ''}`))}
     ${cell(`${key}-q`, 'prd-n', lineCell(queued, 'fab-del-gun', g.id))}
     ${cell(`${key}-bar`, 'prd-prog', progressCell(first?.progress ?? 0, first ? ((1 - first.progress) * gunBuildTime(g)) / factor : 0, !first && queued > 0))}
-    <div class="prd-acts">${cell(`${key}-act`, 'prd-act', buildControls(g.id, 'fab-add-gun', g.cost, team.money, w.economyEnabled, QUEUE_MAX - f.gunQueue.length))}
+    <div class="prd-acts">${cell(`${key}-act`, 'prd-act', buildControls(g.id, 'fab-add-gun', g.cost, team.money, w.economyEnabled, QUEUE_MAX - f.gunQueue.length, Infinity, limit))}
     ${cell(`${key}-sell`, 'prd-act prd-sellrow', sellControls(g.id, stock, w.economyEnabled ? gunRefund(g.cost) : 0, 'gun', w.economyEnabled
       ? L('Depodaki topları satar: her biri için üretim bedelinin üçte biri döner (bataryaya takılı olanlar satılmaz)', 'Sells guns from stock: a third of the build cost comes back for each (guns fitted to batteries are not sold)')
       : L('Depodaki topları elden çıkarır (bataryaya takılı olanlar kalır)', 'Scraps guns from stock (guns fitted to batteries stay)')))}</div>
@@ -266,11 +282,19 @@ export function pitBody(game: Game, s: Structure, slot: number): string {
   const aa = s.aa!;
   const stock = w.teams[s.team].gunStock;
   const m = aa.mountAt(slot);
-  const stats = (g: AAWeaponDef) => `<div class="prd-ics">${info(ICON.range, `${nf1.format(g.range / 1000)} km`, L('Menzil', 'Range'))}${info(ICON.ceiling, `${nf1.format(g.ceiling / 1000)} km`, L('Etkili tavan', 'Effective ceiling'))}${info(ICON.rate, `~${nf.format(practicalPerMin(g))}/${L('dk', 'min')}`, L('Pratik atış', 'Practical rate of fire'))}<button class="link prd-more" data-act="aa-info" data-w="${g.id}">${L('İncele', 'Inspect')}</button></div>`;
+  const stats = (g: AAWeaponDef) => `<div class="prd-ics">${gunIcons(g)}<button class="link prd-more" data-act="aa-info" data-w="${g.id}">${L('İncele', 'Inspect')}</button></div>`;
+  // Mühimmatı sınırlı araç: kalan mermi ya da füze; boşaldıysa ne zaman yeniden ateş edeceği
+  const ready = (): string => {
+    const g = AA_WEAPONS[m!.weapon];
+    if (!g.stock) return `<small>${L('hazır', 'ready')}</small>`;
+    const left = aa.reloadLeft(m!);
+    const unit = g.missile ? L('füze', 'missiles') : L('mermi', 'rounds');
+    return `${bar((m!.rounds / g.mag) * 100, left > 0 ? 'var(--warn)' : 'var(--accent)', left > 0)}<small>${left > 0 ? `${L('yenileniyor', 'reloading')}, ${fmtDur(left)}` : `${nf.format(m!.rounds)}/${nf.format(g.mag)} ${unit}`}</small>`;
+  };
   const current = m
     ? `<div class="prd-row pit-now">${cell('pit-img', 'prd-thumb', thumbImg('gun', m.weapon))}
         <div class="prd-info"><small class="muted">${L('Bu yuvada', 'In this pit')}</small><b>${esc(AA_WEAPONS[m.weapon].name)}</b>${stats(AA_WEAPONS[m.weapon])}</div>
-        ${cell('pit-state', 'prd-prog', m.install > 0 ? `${bar((1 - m.install / Math.max(m.installTotal, 1)) * 100, 'var(--warn)', true)}<small>${L(`takılıyor, ${fmtDur(m.install)}`, `fitting, ${fmtDur(m.install)}`)}</small>` : `<small>${L('hazır', 'ready')}</small>`)}
+        ${cell('pit-state', 'prd-prog', m.install > 0 ? `${bar((1 - m.install / Math.max(m.installTotal, 1)) * 100, 'var(--warn)', true)}<small>${L(`takılıyor, ${fmtDur(m.install)}`, `fitting, ${fmtDur(m.install)}`)}</small>` : ready())}
       </div>`
     : `<p class="muted">${L('Bu yuva boş.', 'This pit is empty.')}</p>`;
   const owned = AA_WEAPON_ORDER.filter((id) => (stock[id] ?? 0) > 0 && id !== m?.weapon);

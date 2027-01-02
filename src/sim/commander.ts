@@ -122,6 +122,7 @@ const DEF_SLOTS: Record<AAClass, string[]> = {
   hafif: ['hd_20q', 'hd_oerlikon', 'hd_m45'],
   orta: ['hd_37', 'hd_40', 'hd_61k'],
   agir: ['hd_52k', 'hd_90', 'hd_flak41', 'hd_105', 'hd_128'],
+  fuze: [],
 };
 
 /**
@@ -132,7 +133,7 @@ function nationDefense(nation: NationId): { list: string[]; medium?: string; hea
   const own = AA_NATION_GUNS[nation].filter((id) => !AA_WEAPONS[id].vehicle && id !== AA_STARTER[nation]);
   const nodes = (cls: AAClass) =>
     own.filter((id) => AA_WEAPONS[id].cls === cls).sort((a, b) => AA_WEAPONS[a].rank - AA_WEAPONS[b].rank).map((id) => AA_WEAPONS[id].requires!);
-  const own3: Record<AAClass, string[]> = { hafif: nodes('hafif'), orta: nodes('orta'), agir: nodes('agir') };
+  const own3: Record<AAClass, string[]> = { hafif: nodes('hafif'), orta: nodes('orta'), agir: nodes('agir'), fuze: [] };
   const gunOf = new Map(AA_WEAPON_ORDER.filter((id) => AA_WEAPONS[id].requires).map((id) => [AA_WEAPONS[id].requires!, id]));
   const starter = aaStarterNode(nation);
   const list: string[] = [];

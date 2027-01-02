@@ -1,6 +1,6 @@
 import { type Quaternion, Vector3 } from 'three';
 import { QUEUE_MAX } from './structures/factory';
-import { AA_WEAPONS, type AAWeaponId } from './structures/airDefense';
+import { AA_WEAPONS, MISSILE_VEHICLES_PER_BASE, type AAWeaponId } from './structures/airDefense';
 import { aaInNation, aaStarter } from './structures/aaWeapons';
 import { Aircraft, type AircraftOptions } from './aircraft/aircraft';
 import { CONVERGENCE, SPECS, SPEC_LIST, type AircraftSpec, type Caliber, type GunSpec, type Loadout, type RocketDef } from './aircraft/specs';
@@ -811,9 +811,31 @@ export class World implements SimCtx {
     return !!node && t.research.has(node);
   }
 
+  /**
+   * Füzeli araçların sayısı ve sınırı (2027-01-02, kullanıcıyla kararlaştırıldı): bataryalarda, depoda ve bantlarda olanlar; sağlam her hava
+   * üssü için `MISSILE_VEHICLES_PER_BASE`. Yalnız sipariş anında bakılır: üs kaybeden elindekini kullanır. Sandbox'ta sınır yok.
+   */
+  missileVehicles(team: number): { n: number; max: number } {
+    let n = 0;
+    let bases = 0;
+    for (const s of this.structures) {
+      if (s.team !== team || s.destroyed) continue;
+      if (s.airbase) bases++;
+      if (s.aa) for (const m of s.aa.mounts) if (AA_WEAPONS[m.weapon].missile) n++;
+      if (s.factory) for (const q of s.factory.gunQueue) if (AA_WEAPONS[q.gun].missile) n++;
+    }
+    const stock = this.teams[team].gunStock;
+    for (const id of Object.keys(stock) as AAWeaponId[]) if (AA_WEAPONS[id]?.missile) n += stock[id] ?? 0;
+    return { n, max: this.teams[team].sandbox ? Infinity : bases * MISSILE_VEHICLES_PER_BASE };
+  }
+
   /** Fabrikaya top siparişi: fiyatı peşin ödenir, top ayrı bantta üretilip depoya girer. */
   orderGun(s: Structure, gun: AAWeaponId): boolean {
     const f = s.factory;
+    if (AA_WEAPONS[gun].missile) {
+      const c = this.missileVehicles(s.team);
+      if (c.n >= c.max) return false;
+    }
     if (!f || f.gunQueue.length >= QUEUE_MAX || !this.gunListed(s.team, gun) || !this.teams[s.team].research.has(AA_WEAPONS[gun].requires ?? undefined)) return false;
     const price = AA_WEAPONS[gun].cost;
     if (!this.pay(s.team, price, `${L('Üretim', 'Production')}: ${AA_WEAPONS[gun].name}`, 'gun')) return false;
@@ -2370,7 +2392,7 @@ export class World implements SimCtx {
   }
 
   /** Uçaksavar karnesi: bataryanın isabet ettirdiği ve düşürdüğü uçaklar (panelde; oyuncu uçaksavarın etkisini görsün). */
-  private creditAA(structId: number | null, ac: Aircraft): void {
+  creditAA(structId: number | null, ac: Aircraft): void {
     const aa = structId !== null ? this.structureById(structId)?.aa : undefined;
     if (!aa) return;
     aa.hits++;

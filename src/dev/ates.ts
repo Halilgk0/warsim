@@ -47,6 +47,8 @@ export async function startRange(game: Game): Promise<void> {
       // Namlu yavaşça gezinir; araçta ölü bölgenin üstünde kalır
       m.yaw = base[i] + Math.sin(state.t * 0.22 + i) * 0.35;
       m.pitch = Math.max((state.el * Math.PI) / 180 + Math.sin(state.t * 0.3 + i * 2) * 0.12, vehicleFloor(m.weapon, AASite.vehicleAz(m.yaw, m.pit)) + 0.05);
+      // Füze hedefsiz atılmaz: füzeli araç yalnız gezinir
+      if (d.missile) return;
       // Ağır topta gerçek aralık 3–5 sn: burada en çok 2 sn, ağır çekimde 0,6 (yoksa bir atış için yarım dakika beklenir)
       const gap = Math.min(1 / d.rate, state.slow < 1 ? 0.6 : 2);
       m.cooldown = Math.min(m.cooldown - dt, Math.max(gap, 2 * state.slow));

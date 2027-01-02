@@ -16,6 +16,7 @@
 import { Vector3 } from 'three';
 import type { World } from './world';
 import type { Aircraft } from './aircraft/aircraft';
+import type { Structure } from './structures/structure';
 import type { MissileDef } from './aircraft/specs';
 import { RHO0, sigma, soundSpeed } from './atmosphere';
 import { groundLevel, terrainHeight } from './terrain';
@@ -91,7 +92,8 @@ export function sunDirection(w: World): Vector3 | null {
 
 /**
  * Hedefin egzozunun başlığa görünen gücü (tam arkadan, kuru tam güçteki jet = 1). los: füzeden hedefe birim yön. Art yakıcı alevi hem
- * daha parlak hem yandan da görünür; gazı kesen jetin izi küçülür; pistonlu motorun egzozu zayıftır.
+ * daha parlak hem yandan da görünür; gazı kesen jetin izi küçülür; pistonlu motorun egzozu zayıftır. Her yönden gören başlık (`front`)
+ * önden ve yandan da ısının o kadarını görür.
  */
 export function irSignal(e: Aircraft, los: Vector3, def: MissileDef): number {
   const s = e.spec;
@@ -100,7 +102,8 @@ export function irSignal(e: Aircraft, los: Vector3, def: MissileDef): number {
   const hot = jet ? 0.2 + 0.8 * e.engine.spool + 1.6 * flame : 0.3 + 0.1 * Math.min(s.engines, 4);
   const lim = def.aspect + (jet ? 28 * flame : 20);
   const cos = e.fwd.dot(los);
-  return hot * smoothstep(dm.cos((lim + 9) * DEG), dm.cos((lim - 9) * DEG), cos);
+  const rear = smoothstep(dm.cos((lim + 9) * DEG), dm.cos((lim - 9) * DEG), cos);
+  return hot * (def.front ? def.front + (1 - def.front) * rear : rear);
 }
 
 /** Bu irtifada arkadan en uzak etkili atış (m): kalın havada füze çabuk yavaşlar. */
@@ -153,6 +156,40 @@ export function launchMissile(w: World, ac: Aircraft, def: MissileDef, tgt: Airc
   w.missiles.push(m);
   w.events.push({ kind: 'missileLaunch', id: m.id, pos: at.clone(), vel: m.vel.clone() });
   return m;
+}
+
+/**
+ * Yerdeki rampadan atış (MIM-72C, 9M37M; kime ne zaman atıldığı structures/airDefense.ts'te): füze raydan kendi motoruyla, rampanın baktığı
+ * yönde çıkar (v = √(2·ivme·ray)) ve ötekilerle aynı kurallarla uçar. Atan uçak olmadığı için ownerId = −yapının kimliği.
+ */
+export function launchFromRail(w: World, s: Structure, def: MissileDef, tgt: Aircraft, at: Vector3, dir: Vector3, rail: number): Missile {
+  const dud = rnd() < def.dud;
+  const m: Missile = {
+    id: w.nextMissileId(), def, pos: at.clone(), prev: at.clone(), vel: dir.clone().multiplyScalar(Math.sqrt((2 * rail * def.thrust) / def.mass)),
+    axis: dir.clone(), t: 0, burn: def.burn, team: s.team, ownerId: -s.id, flightId: 0, sourceName: s.name,
+    targetId: dud ? -1 : tgt.id, aimedId: tgt.id, loss: dud ? 'dud' : null, slip: 0, dark: 0, sway: null,
+  };
+  w.missiles.push(m);
+  w.events.push({ kind: 'missileLaunch', id: m.id, pos: at.clone(), vel: m.vel.clone() });
+  return m;
+}
+
+/** Düz uçuşta kat edilen yol (m), atıştan her `step` saniyede bir: hangardaki grafik. */
+export function missileReach(def: MissileDef, rail: number, secs: number, step = 0.5): number[] {
+  const out = [0];
+  let v = Math.sqrt((2 * rail * def.thrust) / def.mass);
+  let s = 0;
+  let burn = def.burn;
+  const dt = 1 / 60;
+  for (let n = 1; n * dt <= secs + 1e-9; n++) {
+    const mass = def.mass - def.propellant * (1 - burn / def.burn);
+    const drag = 0.5 * RHO0 * sigma(500) * v * v * def.cdA * dragK(v / soundSpeed(500)) * (burn > 0 ? 0.8 : 1);
+    v += (((burn > 0 ? def.thrust : 0) - drag) / mass) * dt;
+    burn = Math.max(0, burn - dt);
+    s += v * dt;
+    if (n % Math.round(step / dt) === 0) out.push(s);
+  }
+  return out;
 }
 
 function lose(m: Missile, why: MissileLoss): void {
@@ -341,5 +378,7 @@ function detonate(w: World, m: Missile, first: Aircraft, at: Vector3, gap: numbe
       const zone = near >= 7 || m.sway ? null : pods ? (r < 0.5 ? 'nacelle' : r < 0.75 ? 'wingIn' : 'rear') : r < 0.55 ? 'rear' : r < 0.85 ? 'tail' : 'wingIn';
       w.hitAircraft(ac, total / hits, 'cannon', _dir, owner, m.sourceName, m.team, null, zone, engine, d.short);
     }
+    // Yerden atılan füzenin isabeti bataryanın karnesine
+    if (m.ownerId < 0) w.creditAA(-m.ownerId, ac);
   }
 }

@@ -434,20 +434,22 @@ export class BattleSound {
         req.push({ fam, count: barrelsOf(t.gun), rpm: rpmOf(t.gun, fam), key: `${ac.id}:t${i}`, h, weight: h.gain * 0.8 });
       });
     }
-    // Uçaksavar: hafif toplar son ateşten 0,35 sn geçmediyse seri sürüyor sayılır; orta ve ağır toplarda her atış ayrı
+    // Uçaksavar: hafif toplar ve hızlı 35 mm'likler son ateşten 0,35 sn geçmediyse seri sürüyor sayılır; öteki orta ve ağır toplarda her atış ayrı
     for (const s of w.structures) {
       if (!s.aa || s.destroyed) continue;
       const h = this.ear.hear(s.pos, h0());
       if (!h) continue;
       s.aa.mounts.forEach((m, i) => {
         const wd = AA_WEAPONS[m.weapon];
+        // Füzeli aracın sesi füzenin kendisinden (missileLaunch)
+        if (wd.missile) return;
         const fresh = m.lastFire > since && m.lastFire <= w.time;
         const when = now + h.delay;
         if (wd.kind === 'flak') {
           // 110 mm ve üstü (12,8 cm, 12 cm'ler, 4,5 inç) daha pes ve gür, 100–105 mm biraz pes; gerisi her atışta hafif farklı
           const big = wd.bore >= 110;
           if (fresh) sound.play('aa_heavy', 'world', { gain: h.gain * (big ? 1 : 0.85), rate: big ? 0.85 : wd.bore >= 100 ? 0.9 : 0.95 + Math.random() * 0.1, lowpass: h.lowpass, pan: h.pan, reverb: h.reverb, when, important: true });
-        } else if (wd.medium) {
+        } else if (wd.medium && wd.rate < 12) {
           if (!fresh) return;
           if (!gunReady('c37')) this.need('gun:c37', () => wantGuns('c37'));
           // 57 mm (S-60) daha pes

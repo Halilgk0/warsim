@@ -547,6 +547,16 @@ export const TECH: TechNode[] = [
       desc: 'Japon kara kuvvetlerinin M19A1’i: M24 Chaffee gövdesinde ikiz Bofors 40 mm.', effect: 'Yuvalara M19A1 (JGSDF) yerleşebilir' },
     { id: 'av_m42j', name: 'M42 (JGSDF)', kind: 'aa', era: 3, group: 'silah', tier: 4, time: 200, requires: ['hd_fort1'],
       desc: 'Japonya’nın 1960’tan başlayarak M19’ların yerine aldığı M42: M41 şasisinde ikiz Bofors 40 mm, daha iyi nişan.', effect: 'Yuvalara M42 (JGSDF) yerleşebilir' },
+    // İkinci nesil jetlerin karşılığı (2027-01-02, kullanıcının listesi): radarlı 35 mm'likler ve ısı güdümlü füze araçları. Ağacın sonunda, o
+    // jetlerle aynı dönemde; radarlılar erken ihbar ve atış kontrol radarını, füzeliler ülkenin ısı güdümlü füzesini de ister
+    { id: 'av_gepard', name: 'Flakpanzer Gepard', kind: 'aa', era: 4, group: 'silah', tier: 5, time: 340, requires: ['av_ostwind2', 'hd_gunradar', 'radar_ew2', 'j_radarsight'],
+      desc: 'Leopard 1 gövdesinde iki 35 mm Oerlikon topu, arama ve izleme radarı, hesaplayıcı: kısa ve çok isabetli diziler.', effect: 'Yuvalara Flakpanzer Gepard yerleşebilir' },
+    { id: 'av_xm246', name: 'XM246', kind: 'aa', era: 4, group: 'silah', tier: 5, time: 360, requires: ['av_m42', 'hd_gunradar', 'radar_ew2', 'j_radarsight'],
+      desc: 'M48 tankının gövdesinde iki 35 mm Oerlikon topu ve Phalanx’ın radarları: arama radarı 40 km’ye dek görür.', effect: 'Yuvalara XM246 yerleşebilir' },
+    { id: 'av_chaparral', name: 'Imp. Chaparral', kind: 'aa', era: 4, group: 'silah', tier: 5, time: 340, requires: ['av_m163', 'us_aim9d'],
+      desc: 'Paletli taşıyıcıda dört MIM-72C: Sidewinder’ın yerden atılan biçimi. Isı güdümlü, 6 km’ye dek.', effect: 'Yuvalara Imp. Chaparral yerleşebilir (üs başına en çok 2 füzeli araç)' },
+    { id: 'av_strela10', name: 'Strela-10M', kind: 'aa', era: 4, group: 'silah', tier: 5, time: 320, requires: ['av_kugelblitz', 'de_aim9b'],
+      desc: 'Doğu Alman ordusunun MT-LB gövdesindeki füze aracı: çok çabuk dönen kulede dört ısı güdümlü 9M37M, 5 km’ye dek.', effect: 'Yuvalara Strela-10M yerleşebilir (üs başına en çok 2 füzeli araç)' },
   ]),
   { id: 'hd_ammo', name: 'Gelişmiş uçaksavar mühimmatı', kind: 'aa', era: 2, group: 'silah', tier: 4, time: 140, requires: ['hd_37', 'w_hispano'],
     desc: 'Daha güçlü patlayıcı ve iyileştirilmiş tapalar. Tüm bataryalarda geçerli; ayrıca kurulum gerekmez.', effect: 'Tüm uçaksavar hasarı +%15' },
@@ -687,7 +697,7 @@ function aaNationPaths(): void {
     const light = lane('hafif', false);
     const medium = lane('orta', false);
     const heavy = lane('agir', false);
-    const first: Record<AAClass, string | undefined> = { hafif: starterNode, orta: medium[0] ?? light[0] ?? heavy[0], agir: heavy[0] };
+    const first: Record<AAClass, string | undefined> = { hafif: starterNode, orta: medium[0] ?? light[0] ?? heavy[0], agir: heavy[0], fuze: undefined };
     const ownGun = (q: string) => isGun(q) && own.includes(AA_NODE_WEAPON.get(q)!) && !AA_WEAPONS[AA_NODE_WEAPON.get(q)!].vehicle;
     const chain = (nodes: string[], head: (string | undefined)[], vehicles: boolean) => nodes.forEach((id, i) => {
       const keep = TECH_BY_ID[id].requires.filter((q) => !isGun(q) || (vehicles && ownGun(q)));
@@ -696,8 +706,11 @@ function aaNationPaths(): void {
     chain(light, [starterNode], false);
     chain(medium, [starterNode], false);
     chain(heavy, [medium[0] ?? light[0] ?? starterNode, 'hd_rangefinder'], false);
-    chain(lane('hafif', true), ['hd_fort1'], true);
+    const lightArac = lane('hafif', true);
+    chain(lightArac, ['hd_fort1'], true);
     chain(lane('orta', true), ['hd_fort1'], true);
+    // Füzeli araç hafif araçların sonuncusunun ardından
+    chain(lane('fuze', true), [lightArac[lightArac.length - 1] ?? 'hd_fort1'], true);
     // Top dışı düğümlerin top önkoşulları
     for (const t of TECH) {
       if (isGun(t.id) || !t.requires.some(isGun)) continue;

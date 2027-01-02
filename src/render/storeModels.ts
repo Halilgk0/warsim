@@ -1373,8 +1373,66 @@ const UK_MISSILES: Record<string, UkMissile> = {
   redtop: { L: 3.32, R: 0.115, shaft: 3.11, fin: [[0.105, 2.99], [0.305, 3.17], [0.305, 3.2], [0.105, 3.18]], finLook: UKM.olive },
   sraam: { L: 2.75, R: 0.082, shaft: 2.66, fin: [[0.078, 2.58], [0.16, 2.64], [0.16, 2.72], [0.078, 2.72]], finLook: UKM.grey },
 };
+/**
+ * Yerden atılan füzeler (2027-01-02; kullanıcının görsellerinden ölçüldü): yalnız uçarken çizilir, araçtaki dördü kendi modelinin parçası. s, burundan
+ * geriye metre. MIM-72C: koyu gri sivri burunda ok kanatçıklar, zeytin gövdede beyaz bantlar, geniş kanatlar. 9M37M: baştan sona açık gri, küçük
+ * kanatçıklar, yanlarda ikişer koyu tapa camı, kuyrukta kanatlar ve dümencikler.
+ */
+interface SamMissile { L: number; R: number; shaft: number; canard: [number, number][]; canardLook: Look; fin: [number, number][]; finLook: Look; nose: [number, number][]; parts: [number, number, Look][]; rings: number[]; bore: number }
+const SAM = {
+  grey: { color: 0x4f5157, shine: 1.1 }, olive: { color: 0x615839, shine: 0.55 }, white: { color: 0xcfcbbd, shine: 0.55 }, pale: { color: 0x959080, shine: 0.6 }, red: { color: 0x70463c, shine: 0.5 },
+  eye: { color: 0x22262b, shine: 1.8 },
+} as const;
+const SAM_MISSILES: Record<string, SamMissile> = {
+  mim72c: {
+    L: 2.9, R: 0.0635, shaft: 0.45, canard: [[0.06, 0.27], [0.215, 0.53], [0.215, 0.555], [0.06, 0.55]], canardLook: SAM.grey, fin: [[0.058, 2.3], [0.315, 2.47], [0.315, 2.85], [0.058, 2.85]], finLook: SAM.olive,
+    nose: [[0, 0], [0.004, 0.018], [0.014, 0.032], [0.03, 0.039], [0.17, 0.052], [0.33, 0.061], [0.46, 0.0635]],
+    parts: [[0.46, 0.64, SAM.grey], [0.64, 0.79, SAM.white], [0.79, 0.84, SAM.olive], [0.84, 0.93, SAM.white], [0.93, 1.44, SAM.olive], [1.44, 1.5, SAM.white], [1.5, 2.84, SAM.olive]], rings: [0.815, 1.135, 2.17, 2.215, 2.26], bore: 0.05,
+  },
+  '9m37m': {
+    L: 2.19, R: 0.06, shaft: 0.28, canard: [[0.056, 0.2], [0.1, 0.325], [0.1, 0.345], [0.056, 0.345]], canardLook: SAM.red, fin: [[0.056, 1.71], [0.18, 1.83], [0.18, 1.965], [0.056, 1.945]], finLook: SAM.pale,
+    nose: [[0, 0], [0.005, 0.027], [0.016, 0.043], [0.03, 0.049], [0.2, 0.0595], [0.22, 0.06]], parts: [[0.22, 2.1, SAM.pale]], rings: [0.19, 0.345, 0.5, 0.97], bore: 0.034,
+  },
+};
+
+function samMissile(t: Tris, d: SamMissile, q: number, part: 'all' | 'body' | 'canard'): void {
+  const { L, R } = d;
+  const z = (s: number) => L / 2 - s;
+  const W = V(0, 0, 1);
+  const th = 0.008;
+  if (part === 'canard') {
+    plate(t, d.canard.map(([r, s]): [number, number] => [r, d.shaft - s]), V(0, 0, 0), V(0, 1, 0), W, th, d.canardLook);
+    return;
+  }
+  const seg = q === 1 ? 20 : q === 0 ? 10 : 6;
+  const last = d.parts[d.parts.length - 1];
+  const pts = q === 2 ? [d.nose[0], d.nose[3], d.nose[d.nose.length - 1]] : d.nose;
+  // Burnun ucu arayıcının camı
+  revolve(t, pts.map(([s, r]): [number, number] => [z(s), r]), { seg, look: (zz) => (zz > z(d.nose[2][0]) ? SAM.eye : d.parts[0][2]) });
+  for (const [a, b, l] of d.parts) revolve(t, [[z(a), R], [z(b), R]], { seg, look: l });
+  // Kuyruk: lüleye doğru biraz daralır
+  if (q === 2) revolve(t, [[z(last[1]), R], [z(L), d.bore], [z(L), 0]], { seg, sharp: [1], look: (zz) => (zz < z(L - 0.001) ? NOZZLE : last[2]) });
+  else revolve(t, [[z(last[1]), R], [z(last[1] + (L - last[1]) * 0.5), R * 0.96], [z(L), d.bore], [z(L - 0.07), d.bore * 0.7], [z(L - 0.07), 0]], { seg, sharp: [2, 3], look: (zz) => (zz < z(L - 0.006) ? NOZZLE : last[2]) });
+  if (q === 1) for (const s of d.rings) revolve(t, [[z(s - 0.008), R * 0.99], [z(s - 0.006), R + 0.0018], [z(s + 0.006), R + 0.0018], [z(s + 0.008), R * 0.99]], { seg, look: last[2] });
+  for (let k = 0; k < (q === 2 ? 2 : 4); k++) {
+    const a = Math.PI / 4 + (k * Math.PI) / 2;
+    const U = V(Math.sin(a), Math.cos(a), 0);
+    const blade = (p: [number, number][], l: Look) => {
+      if (q === 2) plate(t, [...p.map(([r, s]): [number, number] => [r, z(s)]), ...p.slice().reverse().map(([r, s]): [number, number] => [-r, z(s)])], V(0, 0, 0), U, W, 0, l);
+      else plate(t, p.map(([r, s]): [number, number] => [r, z(s)]), V(0, 0, 0), U, W, th, l);
+    };
+    blade(d.fin, d.finLook);
+    if (part === 'all') blade(d.canard, d.canardLook);
+    if (q !== 1 || d.L > 2.5) continue;
+    // 9M37M: tapanın camları (her yanda iki) ve kuyruktaki dümencik
+    const Y = V(Math.sin(a + Math.PI / 4), Math.cos(a + Math.PI / 4), 0);
+    for (const s of [0.805, 0.865]) tube(t, Y.clone().multiplyScalar(R - 0.004).add(V(0, 0, z(s))), Y.clone().multiplyScalar(R + 0.002).add(V(0, 0, z(s))), 0.014, 0.013, 10, SAM.eye);
+    plate(t, [[0.05, z(2.085)], [0.105, z(2.085)], [0.105, z(2.055)], [0.05, z(2.05)]], V(0, 0, 0), U, W, 0.006, SAM.pale);
+  }
+}
+
 /** Türün boyu ve yarıçapı (askının, alevin ve dumanın yeri). */
-export const missileSize = (id: string): { L: number; R: number } => UK_MISSILES[id] ?? AIM9;
+export const missileSize = (id: string): { L: number; R: number } => UK_MISSILES[id] ?? SAM_MISSILES[id] ?? AIM9;
 
 function ukMissile(t: Tris, id: string, d: UkMissile, q: number, part: 'all' | 'body' | 'canard'): void {
   const { L, R } = d;
@@ -1463,6 +1521,8 @@ function ukMissile(t: Tris, id: string, d: UkMissile, q: number, part: 'all' | '
 function missile(t: Tris, id: string, q: number, part: 'all' | 'body' | 'canard' = 'all'): void {
   const uk = UK_MISSILES[id];
   if (uk) return ukMissile(t, id, uk, q, part);
+  const sam = SAM_MISSILES[id];
+  if (sam) return samMissile(t, sam, q, part);
   const { L, R } = AIM9;
   const f = MISSILE_SHAPES[id] ?? MISSILE_SHAPES.aim9b;
   const z = (s: number) => L / 2 - s;
@@ -1956,7 +2016,7 @@ export const rocketSize = (id: string): [number, number] => [rocketDef(id).L, ro
 
 const missileGeos = new Map<string, THREE.BufferGeometry>();
 /** Kumanda kanatçığının mili: eksende yeri (z). */
-export const canardShaft = (id: string) => missileSize(id).L / 2 - (UK_MISSILES[id] ?? MISSILE_SHAPES[id] ?? MISSILE_SHAPES.aim9b).shaft;
+export const canardShaft = (id: string) => missileSize(id).L / 2 - (UK_MISSILES[id] ?? SAM_MISSILES[id] ?? MISSILE_SHAPES[id] ?? MISSILE_SHAPES.aim9b).shaft;
 /** Türün ortak geometrisi (id: MissileDef.id; q: 1 yakın, 0 Düşük, 2 uzak): askıda ve uçuşta aynı model; uçuşta yakında kanatçıklar ayrı. */
 export function missileGeometry(id: string, q: number, part: 'all' | 'body' | 'canard' = 'all'): THREE.BufferGeometry {
   const key = `${id}|${q}|${part}`;

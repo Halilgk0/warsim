@@ -18,7 +18,9 @@ export type AAWeaponId = 'mg' | 'aa20' | 'oerlikon' | 'aa20q' | 'aa37' | 'aa40' 
   | 'gazmm' | 'btr152a' | 'btr152d' | 'btrzd' | 'zsu57' | 'zsu234'
   // İngiltere ve Japonya (2026-12-25)
   | 'lightaa1' | 'staghound' | 'crusaderaa1' | 'crusaderaa2' | 'skink' | 'falcon'
-  | 'type94' | 'soki' | 'subi2' | 'm16j' | 'm19a1j' | 'm42j';
+  | 'type94' | 'soki' | 'subi2' | 'm16j' | 'm19a1j' | 'm42j'
+  // İkinci nesil jetlerin karşılığı (2027-01-02): radarlı 35 mm'likler ve ısı güdümlü füzeli araçlar
+  | 'gepard' | 'xm246' | 'chaparral' | 'strela10';
 
 /** Aracın yürüyen takımı. */
 export type AADrive = 'teker' | 'yari' | 'palet';
@@ -55,16 +57,17 @@ export interface AAVehicleInfo {
   built?: number;
 }
 
-/** Hangardaki sınıf. */
-export type AAClass = 'hafif' | 'orta' | 'agir';
+/** Hangardaki sınıf ('fuze': güdümlü füzeli araç, 2027-01-02). */
+export type AAClass = 'hafif' | 'orta' | 'agir' | 'fuze';
 
 export const AA_CLASS_NAMES: Record<AAClass, { name: string; sub: string }> = {
   hafif: { name: L('Hafif', 'Light'), sub: L('makineli, 20–25 mm', 'machine gun, 20–25 mm') },
   orta: { name: L('Orta', 'Medium'), sub: '37–57 mm' },
   agir: { name: L('Ağır', 'Heavy'), sub: '75–128 mm' },
+  fuze: { name: L('Füzeli', 'Missile'), sub: L('ısı güdümlü', 'heat-seeking') },
 };
 
-export const AA_CLASS_ORDER: AAClass[] = ['hafif', 'orta', 'agir'];
+export const AA_CLASS_ORDER: AAClass[] = ['hafif', 'orta', 'agir', 'fuze'];
 
 export interface AAWeaponDef {
   id: AAWeaponId;
@@ -101,10 +104,11 @@ export interface AAWeaponDef {
   ceiling: number;
   /** Saniyedeki atış: seri hızı. Ağır topta pratik hız. */
   rate: number;
+  /** Ağız hızı (m/sn); füzeli araçta füzenin azami hızı. */
   muzzleVel: number;
   damage: number;
   dispersion: number;
-  kind: 'tracer' | 'flak';
+  kind: 'tracer' | 'flak' | 'missile';
   /** Kendini imha / zaman tapası parçacık yarıçapı. 0 = yalnız doğrudan isabet. */
   burstRadius: number;
   caliber: Caliber;
@@ -120,6 +124,27 @@ export interface AAWeaponDef {
   vehicle?: AAVehicleInfo;
   /** Kendi atış kontrol radarı: hedefi görüşten bağımsız bulur ve daha az şaşırır (bataryanın radarı gibi, yalnız bu silah için). */
   radar?: boolean;
+  // ---- Radarlı ve füzeli araçlar (2027-01-02). Ötekilerde bu alanlar yok, davranışları değişmez.
+  /** Namlunun yükselme hızı (°/sn; yoksa `slew`). */
+  slewEl?: number;
+  /** Hedefi görünce ilk atışa dek geçen süre (sn, eğitimli mürettebat): bataryanın nişan aletlerinden yararlanmaz. Yoksa 4. */
+  react?: number;
+  /**
+   * Radar ve hesaplayıcıyla kendi atış kontrolü: toplam nişan hatası (rad) ve hedefin açısal hızında geride kalma süresi (sn). Göz nişanında
+   * 0,014 rad ve 0,1 sn. Bataryanın aletleri bunun üstüne binmez, yakınlık tapası da takılmaz.
+   */
+  fcs?: { err: number; lag: number };
+  /** Atış dizisi: kaç mermi ve diziler arasındaki duraklama (sn). */
+  burst?: { n: number; pause: number };
+  /**
+   * Araçtaki mühimmat sınırlı: `mag` toplam, `reload` hepsinin yenilenme süresi (sn). Araç `quiet` sn hedefsiz kalınca ya da boşalınca
+   * yenilenir; boşalan araç mühimmatının `ready` payı dolana dek ateş edemez.
+   */
+  stock?: { quiet: number; ready: number };
+  /** Arama radarı: gördüğü uçakları takımın hava resmine bildirir. Menzil (m), döndüğü süre (sn), huzmenin üst sınırı (°). */
+  search?: { range: number; turn: number; elev: number };
+  /** Güdümlü füzesi (stores.ts MISSILES'taki kimliği), en yakın atış mesafesi (m) ve raydaki yolu (m). */
+  missile?: { id: 'mim72c' | '9m37m'; min: number; rail: number };
 }
 
 export const AA_WEAPONS: Record<AAWeaponId, AAWeaponDef> = {
@@ -831,6 +856,67 @@ export const AA_WEAPONS: Record<AAWeaponId, AAWeaponDef> = {
     installTime: 20, rank: 5.25, medium: true, cost: 7900, slew: 40,
     vehicle: { hull: L('M41 Walker Bulldog', 'M41 Walker Bulldog'), drive: 'palet', armor: 1, armorMm: 25.4, weight: 22.6, speed: 72, length: 6.36, width: 3.22, height: 2.85, built: 22 },
   },
+  // ---- Radarlı 35 mm'likler ve füzeli araçlar (2027-01-02, kullanıcının listesi; ikinci nesil jetlerin karşılığı) ----
+  // İkisinin topu aynı, 2 × Oerlikon KDA L/90: namlu başına 550 /dk, 550 g HEI (112 g patlayıcı), 1.175 m/sn. Mermi uçuş süresi NavWeaps'teki 35 mm
+  // çizelgesinden: 1, 2, 3, 4 km'ye 0,96 / 2,18 / 3,80 / 6,06 sn (biçim katsayısı 0,14). Tapası çarpmalı, ıskalayan mermi yolun sonunda kendini
+  // imha eder: yalnız doğrudan isabet. Nişan hatası ve hasar oyunun dengesine ayarlı.
+  // Gepard (de.wikipedia ve en.wikipedia; kullanıcının radar çizelgesi): Leopard 1 gövdesi, 3 kişi, 47,5 t, 7,76 × 3,28 m, arama radarı kalkıkken 4,22 m,
+  // 65 km/sa; gövde önü 70 mm. Taret 360° 4 sn'de (90°/sn), toplar 90° 2 sn'de (45°/sn), −10…+85°. Namlu başına 320 uçaksavar mermisi, hepsi 40
+  // sn'den kısa sürede biter; deneyimli mürettebat ~15 dk'da yeniden doldurur. Arama radarı MPDR-12: 16 km, dakikada 60 dönüş, 15°'lik huzme, alçağı
+  // da görür; izleme radarı 15 km. Atış mesafesi 3.500 m. Tavan: şartname en az 2.000 m, aynı topun çekili biçiminin (GDF) etkili menzili 4.000 m;
+  // oyunda 3.000. Aralık 1976'dan 420 araç. Tepki süresi belgesiz: tahmin.
+  gepard: {
+    id: 'gepard', name: 'Flakpanzer Gepard', short: '2×35 mm', requires: 'av_gepard', range: 3500, ceiling: 3000, cls: 'orta', barrels: 2, radar: true,
+    desc: L('Leopard 1 gövdesinde iki 35 mm Oerlikon topu ve iki radar: arkadaki dönüp duran radar çevreyi tarar, öndeki hedefi izler, hesaplayıcı nişanı verir. Kısa ve çok isabetli diziler atar; gördüğü alçak uçakları karargâha da bildirir. 640 mermisi çabuk biter, yenilenmesi uzun sürer.',
+      'Two 35 mm Oerlikon cannons and two radars on a Leopard 1 hull: the one at the back spins and scans the sky, the one at the front tracks the target, and a computer lays the guns. It fires short, very accurate bursts and also reports the low flyers it sees to headquarters. Its 640 rounds go quickly and take long to replace.'),
+    origin: 'Almanya', year: 1976, bore: 35, shellKg: 0.55, dragC: 0.14, mag: 640, reload: 900, crew: 3,
+    rate: 18.33, muzzleVel: 1175, damage: 21, dispersion: 0.004, kind: 'tracer', burstRadius: 0, caliber: 'cannon',
+    installTime: 25, rank: 5.7, medium: true, cost: 21000, slew: 90, slewEl: 45, react: 5,
+    fcs: { err: 0.01, lag: 0.06 }, burst: { n: 24, pause: 0.9 }, stock: { quiet: 20, ready: 0.25 }, search: { range: 16000, turn: 1, elev: 15 },
+    vehicle: { hull: 'Leopard 1', drive: 'palet', armor: 2, armorMm: 70, weight: 47.5, speed: 65, length: 7.76, width: 3.28, height: 4.22, built: 420 },
+  },
+  // XM246 (en.wikipedia "M247 Sergeant York", ru.wikipedia "XM246"; kullanıcının radar çizelgesi): General Dynamics'in DIVAD denemesi. M48A5 gövdesi, 3
+  // kişi; yan yana iki KDA, 600 mermi (ru.wikipedia 2 × 640 yazar), etkili menzil 4.060 m. Phalanx'ın radarları: arama 40 km, 8°'lik huzme; izleme 15 km.
+  // 48 km/sa. 2 ilk örnek Haziran 1980'de; atış yarışında 19 hedef düşürdü ama 7 Mayıs 1981'de sözleşmeyi XM247 aldı. Ağırlığı (60 kısa ton sınırının
+  // altı), taretin hızı, doldurma ve tepki süresi belgesiz: tahmin. Gövde zırhı M48A5'in (önde 120 mm).
+  xm246: {
+    id: 'xm246', name: 'XM246', short: '2×35 mm', requires: 'av_xm246', range: 4000, ceiling: 3000, cls: 'orta', barrels: 2, radar: true,
+    desc: L('M48 tankının gövdesinde iki 35 mm Oerlikon topu ve gemilerdeki Phalanx’ın radarları. Arama radarı 40 km’ye dek görür ve gördüğünü karargâha bildirir. 1980’de yapılan iki ilk örnek atış yarışını kazandı, ama ordu rakibini seçti.',
+      'Two 35 mm Oerlikon cannons on an M48 tank hull with the radars of the naval Phalanx gun. Its search radar sees out to 40 km and reports what it finds to headquarters. The two prototypes built in 1980 won the shoot-off, but the army chose their rival.'),
+    origin: 'ABD', year: 1980, bore: 35, shellKg: 0.55, dragC: 0.14, mag: 600, reload: 900, crew: 3,
+    rate: 18.33, muzzleVel: 1175, damage: 21, dispersion: 0.004, kind: 'tracer', burstRadius: 0, caliber: 'cannon',
+    installTime: 25, rank: 5.8, medium: true, cost: 23000, slew: 80, slewEl: 60, react: 5,
+    fcs: { err: 0.01, lag: 0.06 }, burst: { n: 24, pause: 0.9 }, stock: { quiet: 20, ready: 0.25 }, search: { range: 40000, turn: 1, elev: 8 },
+    vehicle: { hull: 'M48A5 Patton', drive: 'palet', armor: 2, armorMm: 120, weight: 49, speed: 48, length: 6.87, width: 3.63, height: 3.6, built: 2 },
+  },
+  // Geliştirilmiş Chaparral (afvdatabase M730; weaponsystems.net M48 Chaparral; designation-systems.net MIM-72; FAS; en.wikipedia; kullanıcının füze
+  // çizelgesi): M730 taşıyıcı (zırhsız), 5 kişi, 12,8 t, 6,06 × 2,69 × 2,68 m, 61 km/sa. Kundakta nişancı ve dört füze, sekizi yedekte; her yöne döner,
+  // −9…+90°; füze başlığı kilitlenince tek tek atılır. Radarı yok. 15–3.000 m yükseklik, 0,5–6 km. ~800 araç. MIM-72C Kasım 1978'de
+  // birliklerde. Dönüş hızı ve tepki süresi belgesiz: tahmin; dört füzenin yenilenmesi ~5 dk (kullananların anlattığı).
+  chaparral: {
+    id: 'chaparral', name: 'Imp. Chaparral', short: 'MIM-72C', requires: 'av_chaparral', range: 6000, ceiling: 3000, cls: 'fuze',
+    desc: L('Paletli taşıyıcının üstünde, içinde nişancının oturduğu dönen kundak ve dört MIM-72C: Sidewinder’ın yerden atılan biçimi. Isı güdümlü füzesi jeti arkadan çok uzaktan, önden ancak yakından görür. Füzeleri tek tek atar; dördü bitince beş dakika yenilenir.',
+      'A turning mount with the gunner inside and four MIM-72Cs, the ground-launched form of the Sidewinder, on a tracked carrier. The heat-seeking missile sees a jet from far away behind it, but only from close up head-on. It fires one missile at a time; once all four are gone, reloading takes five minutes.'),
+    origin: 'ABD', year: 1978, bore: 127, shellKg: 86.3, mag: 4, reload: 300, crew: 5,
+    rate: 0.1, muzzleVel: 720, damage: 60, dispersion: 0, kind: 'missile', burstRadius: 0, caliber: 'cannon',
+    installTime: 25, rank: 8, medium: false, cost: 22000, slew: 60, slewEl: 45, react: 8,
+    stock: { quiet: 40, ready: 1 }, missile: { id: 'mim72c', min: 500, rail: 2.9 },
+    vehicle: { hull: 'M730', drive: 'palet', armor: 0, weight: 12.8, speed: 61, length: 6.06, width: 2.69, height: 2.68, built: 800 },
+  },
+  // Strela-10M (9K35M; ausairpower.net; weaponsystems.net SA-13; tank-afv.com; en.wikipedia; kullanıcının füze ve radar çizelgesi): MT-LB gövdesi, 3 kişi
+  // zırhın içinde (7 mm), 12,3 t, 6,45 × 2,85 m, atışa kalkıkken 3,8 m, 61,5 km/sa. Kule 100°/sn döner, rampa 50°/sn kalkar, −5…+80°. Tepki süresi
+  // 8,5 sn; dört füze atışa hazır, dördü içeride, yenilenmesi ~3 dk. 0,8–5 km, 25–3.500 m yükseklik. Uzaklığı ölçen 9S86 radarı 10 km; arama radarı yok.
+  // Doğu Alman ordusunun aracı.
+  strela10: {
+    id: 'strela10', name: 'Strela-10M', short: '9M37M', requires: 'av_strela10', range: 5000, ceiling: 3500, cls: 'fuze',
+    desc: L('Doğu Alman ordusunun MT-LB gövdesindeki füze aracı: çok çabuk dönen kulesinde dört 9M37M, mürettebatı zırhın içinde. Küçük ısı güdümlü füzesi jeti arkadan uzaktan, önden ancak yakından görür. Füzeleri tek tek atar; dördü bitince üç dakika yenilenir.',
+      'The East German army’s missile carrier on an MT-LB hull: four 9M37Ms on a very fast-turning turret, with the crew behind armour. The small heat-seeking missile sees a jet from far away behind it, but only from close up head-on. It fires one missile at a time; once all four are gone, reloading takes three minutes.'),
+    origin: 'Almanya', year: 1979, bore: 120, shellKg: 39.2, mag: 4, reload: 180, crew: 3,
+    rate: 0.1, muzzleVel: 700, damage: 30, dispersion: 0, kind: 'missile', burstRadius: 0, caliber: 'cannon',
+    installTime: 25, rank: 8, medium: false, cost: 20000, slew: 100, slewEl: 50, react: 8.5,
+    stock: { quiet: 40, ready: 1 }, missile: { id: '9m37m', min: 800, rail: 2.2 },
+    vehicle: { hull: 'MT-LB', drive: 'palet', armor: 2, armorMm: 7, weight: 12.3, speed: 61.5, length: 6.45, width: 2.85, height: 3.8 },
+  },
 };
 
 /**
@@ -850,8 +936,9 @@ export function gunBuildTime(w: AAWeaponDef): number {
   return Math.round(Math.max(20, w.cost / 25));
 }
 
-/** Şarjör değiştirme dahil saniyedeki pratik atış (eğitimli mürettebat). */
+/** Şarjör değiştirme ya da dizi arası duraklama dahil saniyedeki pratik atış (eğitimli mürettebat). */
 export function practicalRate(w: AAWeaponDef): number {
+  if (w.burst) return w.burst.n / (w.burst.n / w.rate + w.burst.pause);
   return w.mag > 0 ? w.mag / (w.mag / w.rate + w.reload) : w.rate;
 }
 
@@ -876,11 +963,15 @@ export const AA_WEAPON_ORDER: AAWeaponId[] = [
   // Araçlar güce göre (ağaçtaki sıra): hafifler, sonra ortalar
   'lightaa1', 'm13', 'staghound', 'type94', 'btr152a', 'flakpz1', 'm16', 'm16j', 'soki', 'gazmm', 'subi2', 'skink', 'crusaderaa2', 'btr152d', 'sdkfz251',
   'wirbelwind', 'btrzd', 'kugelblitz', 'm163', 'zsu234', 'falcon',
-  'sdkfz62', 'crusaderaa1', 'm19a1', 'm19a1j', 'ostwind2', 'm42', 'm42j', 'zsu57',
+  'sdkfz62', 'crusaderaa1', 'm19a1', 'm19a1j', 'ostwind2', 'm42', 'm42j', 'zsu57', 'gepard', 'xm246',
+  'strela10', 'chaparral',
 ];
 
 /** Araçlı uçaksavarlar, güce göre. */
 export const AA_VEHICLE_ORDER: AAWeaponId[] = AA_WEAPON_ORDER.filter((id) => AA_WEAPONS[id].vehicle);
+
+/** Füzeli araçlardan taraf başına en çok bu kadarı: her hava üssü için iki (2027-01-02; world.ts `missileVehicles`). */
+export const MISSILE_VEHICLES_PER_BASE = 2;
 
 /** Araçlı uçaksavar mı (hangarda kendi sekmesi, bataryada siperi ve ölü bölgesi var). */
 export const isVehicle = (id: AAWeaponId): boolean => !!AA_WEAPONS[id].vehicle;
@@ -893,9 +984,9 @@ export const isVehicle = (id: AAWeaponId): boolean => !!AA_WEAPONS[id].vehicle;
  * İngiltere'de de (Ödünç Verme ile; İngiliz ağacının başlangıç silahı). Ülkesiz (karışık) taraf ortak ağaçta kalır.
  */
 export const AA_NATION_GUNS: Record<NationId, readonly AAWeaponId[]> = {
-  us: ['mg', 'mg4', 'oerlikon', 'aa37m', 'aa40', 'aa90', 'aa120', 'm13', 'm16', 'm163', 'm19a1', 'm42'],
+  us: ['mg', 'mg4', 'oerlikon', 'aa37m', 'aa40', 'aa90', 'aa120', 'm13', 'm16', 'm163', 'm19a1', 'm42', 'xm246', 'chaparral'],
   uk: ['mg', 'oerlikon', 'aa40', 'aa94', 'aa113', 'lightaa1', 'staghound', 'skink', 'crusaderaa2', 'falcon', 'crusaderaa1'],
-  de: ['aa20', 'aa20q', 'aa37', 'aa88', 'aa41', 'aa105', 'aa128', 'flakpz1', 'sdkfz251', 'wirbelwind', 'kugelblitz', 'sdkfz62', 'ostwind2'],
+  de: ['aa20', 'aa20q', 'aa37', 'aa88', 'aa41', 'aa105', 'aa128', 'flakpz1', 'sdkfz251', 'wirbelwind', 'kugelblitz', 'sdkfz62', 'ostwind2', 'gepard', 'strela10'],
   su: ['dshk', 'aa61k', 'aa57', 'aa76', 'aa85', 'aa100', 'btr152a', 'gazmm', 'btr152d', 'btrzd', 'zsu234', 'zsu57'],
   jp: ['aa20j', 'aa25j', 'aa40', 'aa75j', 'aa88j', 'aa120j', 'type94', 'soki', 'm16j', 'subi2', 'm19a1j', 'm42j'],
 };

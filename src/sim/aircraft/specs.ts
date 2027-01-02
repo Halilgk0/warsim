@@ -183,6 +183,8 @@ export interface MissileDef {
   track: number;
   /** Hedefin arka yarı küresinde egzozu görebildiği açı (°, kuyruk ekseninden); radar güdümlüde 180. */
   aspect: number;
+  /** Her yönden gören başlıkta, hedefin önden ve yandan görünen ısısının arkadan görünene oranı (yoksa yalnız arkadan görür). */
+  front?: number;
   /** Isı arayıcının, tam güçteki (art yakıcısız) jeti tam arkadan gördüğü uzaklık (m); soğutulan arayıcı daha uzağı görür. */
   sense: number;
   /** Güneşe aldanma: görüş hattının güneşe yakınlığı (°) ve o açıdayken saniyedeki olasılığı; alçak hedefin altındaki sıcak zemine aldanma (1/s). */

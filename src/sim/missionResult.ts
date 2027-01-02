@@ -318,6 +318,7 @@ export function missionOdds(
   if (tp) {
     let aa = 0;
     let heavy = false;
+    let missile = false;
     let bases = 0;
     let radar = false;
     for (const s of world.structures) {
@@ -325,16 +326,20 @@ export function missionOdds(
       const d = dm.hypot2(s.pos.x - tp.x, s.pos.z - tp.z);
       if (s.aa && d < 4500) {
         aa++;
-        // Ağır top: tapalı toplar ve 40 mm ve üstü otomatik toplar (Bofors, S-60)
-        if (s.aa.mounts.some((m) => AA_WEAPONS[m.weapon].kind === 'flak' || AA_WEAPONS[m.weapon].bore >= 40)) heavy = true;
+        // Ağır top: tapalı toplar, 40 mm ve üstü otomatik toplar (Bofors, S-60) ve radarlı 35 mm'likler; füzeli araç ayrıca
+        for (const m of s.aa.mounts) {
+          const g = AA_WEAPONS[m.weapon];
+          if (g.missile) missile = true;
+          else if (g.kind === 'flak' || g.bore >= 40 || g.fcs) heavy = true;
+        }
       }
       if (s.airbase && d < 40000) bases++;
       if (s.radar && d < 60000) radar = true;
     }
     if (aa && strike) {
-      const d = -Math.min(18, aa * 5 + (heavy ? 4 : 0));
+      const d = -Math.min(missile ? 24 : 18, aa * 5 + (heavy ? 4 : 0) + (missile ? 6 : 0));
       pct += d;
-      factors.push({ label: L(`Hedefte ${aa} uçaksavar bataryası`, `${count(aa, 'flak battery', 'flak batteries')} at the target`) + (heavy ? L(' (ağır top)', ' (heavy guns)') : ''), delta: d });
+      factors.push({ label: L(`Hedefte ${aa} uçaksavar bataryası`, `${count(aa, 'flak battery', 'flak batteries')} at the target`) + (missile ? L(' (füzeli araç)', ' (missile vehicles)') : heavy ? L(' (ağır top)', ' (heavy guns)') : ''), delta: d });
     }
     if (bases && (strike || plan.type === 'escort' || plan.type === 'sweep')) {
       const d = -Math.min(12, bases * 6);

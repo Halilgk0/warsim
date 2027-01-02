@@ -102,6 +102,8 @@ interface StructureSave {
     installs?: number[];
     /** Çukur numaraları (2026-12-01; yoksa sırayla). */
     pits?: number[];
+    /** Mühimmatı sınırlı araçların (Gepard, füzeliler; 2027-01-02) kalanı, dolan payı ve boşalıp boşalmadığı; ötekilerde null. Yoksa hepsi dolu. */
+    ammo?: ({ n: number; fill: number; empty: boolean } | null)[];
     sensors: AASensorId[];
     job: { key: string; label: string; left: number; total: number } | null;
     crew: number;
@@ -222,6 +224,7 @@ export function serializeWorld(w: World, scenarioId: string): SaveData {
         job: s.aa.job ? { ...s.aa.job } : null, crew: s.aa.crew, shotsFired: s.aa.shotsFired,
         hits: s.aa.hits, kills: s.aa.kills,
       };
+      if (s.aa.mounts.some((m) => AA_WEAPONS[m.weapon].stock)) o.aa.ammo = s.aa.mounts.map((m) => (AA_WEAPONS[m.weapon].stock ? { n: m.rounds, fill: m.fill, empty: m.empty } : null));
     }
     if (s.radar) o.radar = { level: s.radar.level };
     if (s.fire) o.fire = { level: s.fire.level, job: s.fire.job ? { ...s.fire.job } : null, repaired: s.fire.repaired };
@@ -374,6 +377,12 @@ function restore(w: World, d: SaveData): World {
         const left = o.aa?.installs?.[i] ?? 0;
         aa.mounts[i].install = left;
         aa.mounts[i].installTotal = left > 0 ? AA_WEAPONS[wpn].installTime : 0;
+        const load = o.aa?.ammo?.[i];
+        if (load && AA_WEAPONS[wpn].stock) {
+          aa.mounts[i].rounds = Math.max(0, Math.min(AA_WEAPONS[wpn].mag, load.n));
+          aa.mounts[i].fill = load.fill;
+          aa.mounts[i].empty = load.empty || load.n <= 0;
+        }
       });
       aa.sensors.clear();
       for (const sn of o.aa.sensors) aa.sensors.add(sn);

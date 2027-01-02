@@ -18,7 +18,7 @@ import { AA_CLASS_NAMES, AA_CLASS_ORDER, AA_VEHICLE_ORDER, AA_WEAPONS, AA_WEAPON
 
 /** Hava savunması sekmeleri: topların üç sınıfı ve araçlar. */
 const AA_TABS: { id: string; name: string; sub: string; list: AAWeaponId[] }[] = [
-  ...AA_CLASS_ORDER.map((c) => ({ ...AA_CLASS_NAMES[c], id: c as string, list: AA_WEAPON_ORDER.filter((id) => AA_WEAPONS[id].cls === c && !AA_WEAPONS[id].vehicle) })),
+  ...AA_CLASS_ORDER.map((c) => ({ ...AA_CLASS_NAMES[c], id: c as string, list: AA_WEAPON_ORDER.filter((id) => AA_WEAPONS[id].cls === c && !AA_WEAPONS[id].vehicle) })).filter((t) => t.list.length > 0),
   { id: 'arac', name: L('Araçlar', 'Vehicles'), sub: L('kendinden yürüyen', 'self-propelled'), list: AA_VEHICLE_ORDER },
 ];
 const aaTabOf = (id: AAWeaponId): string => (AA_WEAPONS[id].vehicle ? 'arac' : AA_WEAPONS[id].cls);

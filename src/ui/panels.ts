@@ -526,8 +526,12 @@ export class LeftPanel {
       const tgt = m.targetId !== null ? w.aircraftById(m.targetId) : undefined;
       const st = m.install > 0
         ? L(`takılıyor, ${fmtDur(m.install)}`, `fitting, ${fmtDur(m.install)}`)
+        : m.empty ? L(`yenileniyor, ${fmtDur(aa.reloadLeft(m))}`, `reloading, ${fmtDur(aa.reloadLeft(m))}`)
+        : tgt && wd.missile ? `${m.shotId >= 0 ? L('füzesi yolda', 'missile away') : m.acquire > 0 ? L('hedef alıyor', 'acquiring') : L('izliyor', 'tracking')}: ${tgt.callsign}`
         : tgt ? (m.acquire > 0 ? `${L('hedef alıyor', 'acquiring')}: ${tgt.callsign}` : `${L('ateş', 'firing')}: ${tgt.callsign}`) : L('boşta', 'idle');
-      pits += `<button class="gun-pit" data-act="pit" data-i="${i}"><span class="slot">${i + 1}</span><span class="pit-t"><b>${esc(wd.name)}</b><small>${nf1.format(wd.range / 1000)} km · ${L('tavan', 'ceiling')} ${nf1.format(wd.ceiling / 1000)} km · ${esc(st)}</small>${m.install > 0 ? bar((1 - m.install / Math.max(m.installTotal, 1)) * 100, 'var(--warn)', true) : ''}</span><span class="pit-go">›</span></button>`;
+      // Mühimmatı sınırlı araçta kalan füze ya da mermi
+      const load = wd.stock && m.install <= 0 && !m.empty ? ` · ${nf.format(m.rounds)}/${nf.format(wd.mag)} ${wd.missile ? L('füze', 'missiles') : L('mermi', 'rounds')}` : '';
+      pits += `<button class="gun-pit" data-act="pit" data-i="${i}"><span class="slot">${i + 1}</span><span class="pit-t"><b>${esc(wd.name)}</b><small>${nf1.format(wd.range / 1000)} km · ${L('tavan', 'ceiling')} ${nf1.format(wd.ceiling / 1000)} km · ${esc(st)}${load}</small>${m.install > 0 ? bar((1 - m.install / Math.max(m.installTotal, 1)) * 100, 'var(--warn)', true) : ''}</span><span class="pit-go">›</span></button>`;
     }
     const job = aa.job ? `<div class="job"><b>${esc(aa.job.label)}</b> — ${L(`${fmtDur(aa.job.left)} kaldı`, `${fmtDur(aa.job.left)} left`)} ${bar((1 - aa.job.left / aa.job.total) * 100, 'var(--warn)')}</div>` : '';
     // Yuva ekleme yalnız araştırma açıksa, araştırılmamışsa ağaca yönlendirilir; aletler ve tahkimat yalnız kurulabilir olduklarında görünür

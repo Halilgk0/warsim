@@ -282,6 +282,26 @@ export const MISSILES = {
     rangeMin: 250, rangeMax: 2000, navGain: 3.5, guideDelay: 0.25, life: 8,
     fuse: 8, blastRadius: 10, damage: 34, launchG: 7.3, dud: 0.15, rank: 3,
   },
+  // Yerden atılanlar (2027-01-02; aaWeapons.ts'teki araçların füzeleri, uçağa takılmaz). Kullanıcının çizelgesi: azami hız, kütle, yük sınırı, tapa,
+  // arkadan / her yönden kilit mesafesi (`front` = ikisinin oranının karesi), güdüm süresi. rangeMin ve rangeMax aracın atış sınırı.
+  // MIM-72C (designation-systems.net M-72, FAS): 2,90 m, açıklık 0,63 m; Mk 50 motoru 12,2 kN ile 4,7 sn (yakıtı AIM-9D'ninki kadar); AN/DAW-1 başlık her
+  // yönden görür; 12 kg'lık parça tesirli M250 başlık (AIM-9B'ninki 4,5 kg, AIM-9D'ninki 11 kg: 62). cdA azami hızı (720 m/sn) tutar
+  mim72c: {
+    id: 'mim72c', name: 'MIM-72C', short: 'MIM-72C', seeker: 'ir', length: 2.9, dia: 0.127, span: 0.63,
+    mass: 86.3, propellant: 27.2, thrust: 12200, burn: 4.7, cdA: 0.0105, nMax: 16.5,
+    fov: 2.5, gimbal: 40, track: 12, aspect: 60, front: 0.09, sense: 12000, sunAngle: 3.5, sunRate: 0.5, groundRate: 0.08, lure: 0.4,
+    rangeMin: 500, rangeMax: 6000, navGain: 3.4, guideDelay: 0.5, life: 60,
+    fuse: 5, blastRadius: 10, damage: 60, launchG: 20, dud: 0.12, rank: 3,
+  },
+  // 9M37M (ausairpower.net 9K35; kullanıcının çizelgesi): 2,19 m, açıklık 0,36 m; soğutulan iki renkli başlık her yönden görür; 3 kg'lık çubuk ve
+  // parça tesirli başlık; ortalama hızı 517 m/sn. Yakıtı ve itkisi belgesiz: azami (700 m/sn) ve ortalama hızdan
+  '9m37m': {
+    id: '9m37m', name: '9M37M', short: '9M37M', seeker: 'ir', length: 2.19, dia: 0.12, span: 0.36,
+    mass: 39.2, propellant: 11.2, thrust: 9260, burn: 2.6, cdA: 0.006, nMax: 20,
+    fov: 3, gimbal: 40, track: 12, aspect: 60, front: 0.085, sense: 11000, sunAngle: 3.5, sunRate: 0.5, groundRate: 0.08, lure: 0.4,
+    rangeMin: 800, rangeMax: 5000, navGain: 3.4, guideDelay: 0.5, life: 16,
+    fuse: 4, blastRadius: 7.5, damage: 30, rod: true, launchG: 20, dud: 0.12, rank: 2,
+  },
 } as const satisfies Record<string, MissileDef>;
 
 const bombDrag = (kg: number) => 0.006 + 0.05 * dm.pow(kg / 1000, 0.75);

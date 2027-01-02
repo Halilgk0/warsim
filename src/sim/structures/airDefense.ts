@@ -19,6 +19,13 @@
 //    Lashkov (2025), pvo.guns.ru, NVA KS-19M2 verisi (1957–59 el kitapları), CIA raporları (1952, 1954), Jaeger Platoon (Fin ordusu).
 //  - İngiliz: ra39-45.co.uk, historyofwar.org, NavWeaps. Rusça, Japonca ve İngilizce Vikipedi (yalnız orada olan değer tanımda söylenir).
 //  Kaynaksız değerler (çoğunlukla dönüş hızı) tanımlarında "tahmin" diye yazılı; ağır topların etkili tavanı belgeli değilse kuraldan.
+//
+// Radarlı ve füzeli araçlar (2027-01-02; ikinci nesil jetlerin karşılığı, kaynakları tanımlarında):
+//  - Gepard ve XM246: kendi atış kontrolüyle (`fcs`) kısa diziler (`burst`) atar. Arama radarları (`search`) gördüğü düşmanı, alçaktakini de, takımın
+//    hava resmine bildirir. Mühimmatları sınırlıdır (`stock`): sakin anda ya da bitince yenilenir.
+//  - Chaparral ve Strela-10M (`missile`): aynı anda tek hedef ve tek füze; sonucu belli olmadan yenisi atılmaz. Füze giden ya da başka bir füzeli
+//    aracın hedef aldığı uçağa atılmaz, araçlar uçakları paylaşır. Dört füze bitince rampa baştan dolar. Yalnız ısı güdümlü: jeti arkadan uzaktan,
+//    önden yakından görür; pistonluyu daha yakından.
 
 import { Vector3 } from 'three';
 import type { Structure } from './structure';
@@ -26,6 +33,9 @@ import type { World } from '../world';
 import type { Aircraft } from '../aircraft/aircraft';
 import type { Research } from '../tech';
 import { lineOfSight } from '../terrain';
+import { irSignal, launchFromRail, lockRange } from '../missiles';
+import { MISSILES } from '../aircraft/stores';
+import { AA_VEHICLE_GEO } from './aaVehicleGeo';
 import { visibility } from '../ai/perception';
 import { DEG, G } from '../../core/math';
 import { L, lower } from '../../i18n';
@@ -103,6 +113,14 @@ export interface AAMount {
   shots: number;
   /** Çukur numarası (0'dan): oyuncu topu istediği boş çukura koyabilir (2026-12-01); listedeki sıra değil. */
   pit: number;
+  /** Mühimmatı sınırlı araç (`stock`): hedefsiz geçen süre (sn), yenilenen birimin dolan payı, boşaldığı için ateş edemiyor mu. */
+  idle: number;
+  fill: number;
+  empty: boolean;
+  /** Dizide kalan mermi (`burst`). */
+  series: number;
+  /** Havadaki füzesi (yoksa −1). */
+  shotId: number;
 }
 
 export interface UpgradeOption {
@@ -125,6 +143,11 @@ interface UpgradeJob {
 
 /** Görsel tespit menzili (m): tek avcı boyutunda hedef. Büyük uçak, sıkı kol ve yoğuşma izi çok daha uzaktan görülür. */
 const VISUAL_RANGE = 5500;
+
+/** Rampa hedefin bu kadar üstüne kalkar (rad): füze hızlanana dek alçalıp yere değmesin. */
+const LOFT = 8 * DEG;
+/** Füzenin ortalama hızının azamisine oranı (9M37M: 517 / 700 m/sn): uzaklaşan hedefe yetişebileceği mesafe. */
+const MEAN_SPEED = 0.74;
 
 const _aim = new Vector3();
 const _v = new Vector3();
@@ -154,6 +177,8 @@ export class AASite {
   kills = 0;
   /** Ateş anında hedefin bataryaya göre açısal hızı (rad/sn): takip gecikmesi. */
   private omega = 0;
+  /** Arama radarının dönüşünün bitmesine kalan süre (sn). */
+  private sweep = 0;
 
   constructor(initial: AAWeaponId[] = ['mg', 'mg']) {
     for (const w of initial) this.addMount(w);
@@ -187,8 +212,7 @@ export class AASite {
       return null;
     }
     const old = m.weapon;
-    m.weapon = w;
-    m.rounds = AA_WEAPONS[w].mag;
+    AASite.rearm(m, w);
     if (AA_WEAPONS[w].vehicle) AASite.restPose(m);
     m.install = time;
     m.installTotal = time;
@@ -206,7 +230,7 @@ export class AASite {
     if (this.mounts.length >= 8) return;
     let p = pit ?? 0;
     if (pit === undefined) while (this.mounts.some((m) => m.pit === p)) p++;
-    const m: AAMount = { pit: p, weapon: w, cooldown: rnd(), rounds: AA_WEAPONS[w].mag, install: 0, installTotal: 0, targetId: null, acquire: 0, retarget: 0, yaw: 0, pitch: 0.3, lastFire: -1e9, shots: 0 };
+    const m: AAMount = { pit: p, weapon: w, cooldown: rnd(), rounds: AA_WEAPONS[w].mag, install: 0, installTotal: 0, targetId: null, acquire: 0, retarget: 0, yaw: 0, pitch: 0.3, lastFire: -1e9, shots: 0, idle: 0, fill: 0, empty: false, series: 0, shotId: -1 };
     if (AA_WEAPONS[w].vehicle) AASite.restPose(m);
     this.mounts.push(m);
   }
@@ -267,7 +291,8 @@ export class AASite {
   options(research: Research): UpgradeOption[] {
     const out: UpgradeOption[] = [];
     // Ülke seçen taraf yalnız kendi ülkesinin toplarını (ve ülke ağaçlarından önce araştırdıklarını) takar
-    const listed = (id: AAWeaponId) => aaInNation(research.nation, id) || (!!AA_WEAPONS[id].requires && research.has(AA_WEAPONS[id].requires!));
+    // (füzeli araç yalnız fabrikadan: sayısı üs başına sınırlı, world.ts missileVehicles)
+    const listed = (id: AAWeaponId) => !AA_WEAPONS[id].missile && (aaInNation(research.nation, id) || (!!AA_WEAPONS[id].requires && research.has(AA_WEAPONS[id].requires!)));
     const busy = this.job !== null;
     const free = this.mounts.length < this.maxMounts;
     for (const id of AA_WEAPON_ORDER) {
@@ -336,21 +361,34 @@ export class AASite {
     return true;
   }
 
+  /** Yuvaya yeni silah: dolu gelir. */
+  private static rearm(m: AAMount, w: AAWeaponId): void {
+    m.weapon = w;
+    m.rounds = AA_WEAPONS[w].mag;
+    m.idle = m.fill = m.series = 0;
+    m.empty = false;
+    m.shotId = -1;
+  }
+
+  /** Boşalan aracın yeniden ateş edebilmesine kalan süre (sn; hazırsa 0). */
+  reloadLeft(m: AAMount): number {
+    const w = AA_WEAPONS[m.weapon];
+    if (!w.stock || !m.empty) return 0;
+    return (Math.max(0, w.mag * w.stock.ready - m.rounds - m.fill) * w.reload) / (w.mag * this.crew * this.crewMul);
+  }
+
   private finishJob(): string {
     const job = this.job!;
     this.job = null;
     const [kind, a, b] = job.key.split(':');
     if (kind === 'add') this.addMount(a as AAWeaponId);
     else if (kind === 'rep') {
-      const m = this.mounts[Number(a)];
-      m.weapon = b as AAWeaponId;
-      m.rounds = AA_WEAPONS[m.weapon].mag;
+      AASite.rearm(this.mounts[Number(a)], b as AAWeaponId);
     }
     else if (kind === 'all') {
       for (const m of this.mounts) {
         if (m.weapon === a) continue;
-        m.weapon = a as AAWeaponId;
-        m.rounds = AA_WEAPONS[m.weapon].mag;
+        AASite.rearm(m, a as AAWeaponId);
       }
     } else if (kind === 'sen') this.sensors.add(a as AASensorId);
     else if (kind === 'lvl') this.level++;
@@ -392,25 +430,39 @@ export class AASite {
     const effective = Math.ceil(this.mounts.length * (s.hp / s.maxHp));
     const down = this.downMask(effective);
     const intel = world.teams[s.team].intel;
+    let eye: AAWeaponDef['search'];
     for (let i = 0; i < this.mounts.length; i++) {
       // Sandbox anında inşaat: top takma da beklemez (yükseltme işleri gibi)
       if (this.mounts[i].install > 0) this.mounts[i].install = world.instant(s.team, 'build') ? 0 : Math.max(0, this.mounts[i].install - dt);
-      if (down & (1 << i) || this.isOffline(i) || this.installing(i)) continue;
       const m = this.mounts[i];
       const w = AA_WEAPONS[m.weapon];
+      if (down & (1 << i) || this.isOffline(i) || this.installing(i)) {
+        // Susan füzeli aracın hedefi ötekilere kalır
+        if (w.missile) m.targetId = null;
+        continue;
+      }
+      if (w.search && (!eye || w.search.range > eye.range)) eye = w.search;
       AASite.gunPoint(s, m.pit, _gun);
       m.cooldown = Math.max(m.cooldown - dt, -0.05);
+      if (w.stock && this.resupply(world, s, m, w, dt)) continue;
+      const waiting = !!w.missile && this.shotAway(world, m, w);
       m.retarget -= dt;
-      if (m.retarget <= 0) {
+      if (m.retarget <= 0 && !waiting) {
         m.retarget = 0.5 + rnd() * 0.3;
         const t = this.pickTarget(world, s, w, m.targetId, m);
         if (t?.id !== m.targetId) {
           m.targetId = t?.id ?? null;
-          let acq = 4 / (this.crew * this.crewMul);
-          if (this.sensors.has('rangefinder')) acq -= 1;
-          if (this.sensors.has('predictor') && w.medium) acq -= 0.5;
-          if (this.sensors.has('gunRadar')) acq -= 1.5;
-          if (t && intel.contacts.has(t.id)) acq -= 1;
+          let acq = (w.react ?? 4) / (this.crew * this.crewMul);
+          if (w.react) {
+            // Kendi tepki süresi olan araç: hava resminde olan hedefi daha çabuk bulur
+            if (t && intel.contacts.has(t.id)) acq *= 0.75;
+            m.series = w.burst?.n ?? 0;
+          } else {
+            if (this.sensors.has('rangefinder')) acq -= 1;
+            if (this.sensors.has('predictor') && w.medium) acq -= 0.5;
+            if (this.sensors.has('gunRadar')) acq -= 1.5;
+            if (t && intel.contacts.has(t.id)) acq -= 1;
+          }
           m.acquire = Math.max(0.8, acq);
         }
       }
@@ -423,8 +475,9 @@ export class AASite {
       _dir.subVectors(_aim, _gun);
       // Namlu dönüş hızıyla sınırlı: hızla yakından geçen uçağa yetişemez (alçak taarruzun uçaksavara karşı üstünlüğü)
       const wantYaw = dm.atan2(_dir.x, -_dir.z);
-      let wantPitch = dm.atan2(_dir.y, dm.hypot2(_dir.x, _dir.z));
+      let wantPitch = dm.atan2(_dir.y, dm.hypot2(_dir.x, _dir.z)) + (w.missile ? LOFT : 0);
       const step = w.slew * DEG * dt;
+      const rise = w.slewEl ? w.slewEl * DEG * dt : step;
       let dy = wrapPi(wantYaw - m.yaw);
       let blocked = false;
       if (w.vehicle) {
@@ -448,7 +501,7 @@ export class AASite {
         const floorNext = vehicleFloor(m.weapon, wrapPi(hull - next));
         // Namlu ancak ölü bölgenin üstündeyken döner; ölü bölgenin içinde kalmışsa (eski kayıt, beşik sınırı) alçalan yöne çıkabilir
         if (floorNext <= m.pitch + 0.002 || floorNext < vehicleFloor(m.weapon, wrapPi(hull - m.yaw))) m.yaw = next;
-        m.pitch += Math.max(-step, Math.min(step, Math.max(wantPitch, floorNext) - m.pitch));
+        m.pitch += Math.max(-rise, Math.min(rise, Math.max(wantPitch, floorNext) - m.pitch));
       } else {
         const dp = wantPitch - m.pitch;
         m.yaw = wrapPi(m.yaw + Math.max(-step, Math.min(step, dy)));
@@ -459,6 +512,10 @@ export class AASite {
         m.acquire -= dt;
         continue;
       }
+      if (w.missile) {
+        if (!waiting && !blocked && off < 4 * DEG && m.cooldown <= 0 && this.missileReaches(w, tgt)) this.launch(world, s, m, w, tgt);
+        continue;
+      }
       if (blocked || off > (w.kind === 'flak' ? 3 : 1.5) * DEG) continue;
       tgt.velocity(_v);
       _rel.subVectors(tgt.pos, _gun);
@@ -467,12 +524,123 @@ export class AASite {
         m.cooldown += (1 / w.rate) * rand(0.85, 1.15);
         this.fire(world, s, m, w, i);
         if (w.kind === 'tracer') tgt.aaFireTime = world.time;
+        if (w.burst && --m.series <= 0) {
+          m.series = w.burst.n;
+          m.cooldown += w.burst.pause;
+        }
+        if (w.stock) {
+          if (--m.rounds > 0) continue;
+          m.empty = true;
+          break;
+        }
         if (w.mag > 0 && --m.rounds <= 0) {
           // Şarjör bitti: eğitimli mürettebat daha çabuk değiştirir
           m.rounds = w.mag;
           m.cooldown += w.reload / (this.crew * this.crewMul);
         }
       }
+    }
+    if (eye) {
+      this.sweep -= dt;
+      if (this.sweep <= 0) {
+        this.sweep = eye.turn;
+        this.scan(world, s, eye);
+      }
+    }
+  }
+
+  /** Aracın mühimmatı: hedefsiz kalınca ya da boşalınca birer birer yenilenir. Ateş edemiyorsa (yeniden doluyorsa) true. */
+  private resupply(world: World, s: Structure, m: AAMount, w: AAWeaponDef, dt: number): boolean {
+    const st = w.stock!;
+    if (m.empty) m.targetId = null;
+    m.idle = m.targetId === null ? m.idle + dt : 0;
+    if (m.rounds < w.mag && (m.empty || m.idle > st.quiet)) {
+      // Sandbox ikmali: boşalan araç son füzesinin sonucu belli olunca dolu
+      m.fill += world.instant(s.team, 'supply') ? (m.shotId >= 0 && world.missileById(m.shotId) ? 0 : w.mag) : (dt * w.mag * this.crew * this.crewMul) / w.reload;
+      while (m.fill >= 1 && m.rounds < w.mag) {
+        m.fill--;
+        m.rounds++;
+      }
+      if (m.rounds >= w.mag) m.fill = 0;
+      if (m.empty && m.rounds >= w.mag * st.ready) m.empty = false;
+    }
+    return m.empty;
+  }
+
+  /** Atılan füze hâlâ hedefini izliyor mu. Sonuç belli olunca (vurdu, kaçırdı, kilidi koptu) nişancı hedefi yeniden alır. */
+  private shotAway(world: World, m: AAMount, w: AAWeaponDef): boolean {
+    if (m.shotId < 0) return false;
+    const f = world.missileById(m.shotId);
+    if (f && f.targetId >= 0) return true;
+    m.shotId = -1;
+    m.retarget = 0;
+    m.acquire = (w.react! * 0.5) / (this.crew * this.crewMul);
+    return false;
+  }
+
+  /** Bu uçağa dost bir füze gidiyor mu, ya da başka bir füzeli araç onu hedef aldı mı (araçlar uçakları paylaşır). */
+  private claimed(world: World, s: Structure, m: AAMount, ac: Aircraft): boolean {
+    for (const f of world.missiles) if (f.team === s.team && f.targetId === ac.id) return true;
+    for (const o of world.structures) {
+      if (!o.aa || o.team !== s.team || !o.active) continue;
+      for (const q of o.aa.mounts) if (q !== m && q.targetId === ac.id && AA_WEAPONS[q.weapon].missile) return true;
+    }
+    return false;
+  }
+
+  /** Füze hedefe yetişir mi (uzaklaşan hedefin aldığı yol da sayılır) ve başlığı onu görüyor mu. _gun rampanın yeri. */
+  private missileReaches(w: AAWeaponDef, tgt: Aircraft): boolean {
+    const def = MISSILES[w.missile!.id];
+    _rel.subVectors(tgt.pos, _gun);
+    const d = _rel.length();
+    if (d < w.missile!.min) return false;
+    _rel.divideScalar(d);
+    tgt.velocity(_v);
+    const away = Math.max(0, _v.dot(_rel));
+    return d <= w.range * (1 - away / (w.muzzleVel * MEAN_SPEED)) && lockRange(def, irSignal(tgt, _rel, def)) >= d;
+  }
+
+  private launch(world: World, s: Structure, m: AAMount, w: AAWeaponDef, tgt: Aircraft): void {
+    const def = MISSILES[w.missile!.id];
+    const cp = dm.cos(m.pitch);
+    const dir = new Vector3(dm.sin(m.yaw) * cp, dm.sin(m.pitch), -dm.cos(m.yaw) * cp);
+    m.shotId = launchFromRail(world, s, def, tgt, AASite.railPoint(s, m, w.mag - m.rounds, new Vector3()), dir, w.missile!.rail).id;
+    m.lastFire = world.time;
+    m.shots++;
+    this.shotsFired++;
+    m.cooldown = 1;
+    if (--m.rounds <= 0) m.empty = true;
+    const km = (tgt.pos.distanceTo(_gun) / 1000).toFixed(1);
+    world.log(L(`${s.name}: ${def.short} ateşledi, hedef ${tgt.callsign} (${km.replace('.', ',')} km)`, `${s.name}: ${def.short} away at ${tgt.callsign} (${km} km)`), s.team, 'combat');
+  }
+
+  /** k. füzenin rampadaki yeri: kulenin ve rampanın açısıyla, modelin ölçüsünden (aaVehicleGeo; yoksa çukurun 2,5 m üstü). */
+  static railPoint(s: Structure, m: AAMount, k: number, out: Vector3): Vector3 {
+    AASite.gunPoint(s, m.pit, out);
+    const g = AA_VEHICLE_GEO[m.weapon];
+    if (!g) return out;
+    const [px, py, pz] = g.pitch;
+    const [tx, ty, tz] = g.tips[k % g.tips.length];
+    const sy = dm.sin(m.yaw);
+    const cy = dm.cos(m.yaw);
+    const sp = dm.sin(m.pitch);
+    const cp = dm.cos(m.pitch);
+    // Araçta +x sol, +z ileri: ileri = (sin yaw, −cos yaw), sol = (−cos yaw, −sin yaw)
+    const fwd = pz + tz * cp - ty * sp;
+    const left = px + tx;
+    return out.set(out.x + sy * fwd - cy * left, s.pos.y + py + tz * sp + ty * cp, out.z - cy * fwd - sy * left);
+  }
+
+  /** Arama radarının bir dönüşü: menzildeki, huzmenin altındaki ve arazinin saklamadığı düşmanlar takımın hava resmine girer. */
+  private scan(world: World, s: Structure, r: NonNullable<AAWeaponDef['search']>): void {
+    const intel = world.teams[s.team].intel;
+    for (const ac of world.aircraft) {
+      if (ac.team === s.team || !ac.airborne || ac.santa) continue;
+      const dx = ac.pos.x - s.pos.x;
+      const dz = ac.pos.z - s.pos.z;
+      const d = dm.hypot2(dx, dz);
+      if (d > r.range || dm.atan2(ac.pos.y - s.pos.y, d) > r.elev * DEG) continue;
+      if (lineOfSight(s.pos.x, s.pos.y + 4, s.pos.z, ac.pos.x, ac.pos.y, ac.pos.z)) intel.report(ac, 'radar', world.time);
     }
   }
 
@@ -498,20 +666,27 @@ export class AASite {
   envelope(): { range: number; ceiling: number } {
     let range = 0;
     let ceiling = 0;
+    let top = 0;
+    let missile = false;
     for (const m of this.mounts) {
       const w = AA_WEAPONS[m.weapon];
+      top = Math.max(top, w.ceiling);
+      if (w.missile) missile = true;
       if (w.range > range) {
         range = w.range;
         ceiling = w.ceiling;
       }
     }
-    return { range, ceiling };
+    // Füzeli aracın menzili yanındaki toptan uzun, tavanı alçak olabilir
+    return { range, ceiling: missile ? top : ceiling };
   }
 
   private pickTarget(world: World, s: Structure, w: AAWeaponDef, current: number | null, m: AAMount): Aircraft | null {
     // Kendi radarı olan araç (M163, ZSU-23-4) bataryanın radarı gibi görüşten bağımsız bulur
     const radar = this.sensors.has('gunRadar') || !!w.radar;
     const hull = w.vehicle ? AASite.hullYaw(m.pit) : 0;
+    // Füzeli araç yaklaşan hedefi menzile girmeden izlemeye başlar
+    const reach = w.missile ? w.range * 1.15 : w.range;
     let best: Aircraft | null = null;
     let bestScore = Infinity;
     for (const ac of world.aircraft) {
@@ -520,11 +695,12 @@ export class AASite {
       const above = ac.pos.y - s.pos.y;
       if (above < 25 || above > w.ceiling) continue;
       const d = ac.pos.distanceTo(s.pos);
-      if (d > w.range) continue;
+      if (d > reach) continue;
       // Optik nişan: yüksekteki bombardıman kutusu (büyük, kalabalık, yoğuşma izli) 15 km'den görülür; ağır flak ancak
       // böyle iş görürdü (eski sabit 5,5–7,4 km'lik menzilde 7 km'deki B-17'yi neredeyse tepeden geçerken görüyordu)
-      const seeRange = radar ? w.range : VISUAL_RANGE * Math.sqrt(ac.spec.size / 6.5) * visibility(ac);
+      const seeRange = radar ? reach : VISUAL_RANGE * Math.sqrt(ac.spec.size / 6.5) * visibility(ac);
       if (d > seeRange) continue;
+      if (w.missile && this.claimed(world, s, m, ac)) continue;
       if (!lineOfSight(s.pos.x, s.pos.y + 3, s.pos.z, ac.pos.x, ac.pos.y, ac.pos.z)) continue;
       let score = d;
       // Namlunun izleyemeyeceği kadar hızlı kayan hedef (yakından geçen alçak uçak) seçilmez
@@ -534,6 +710,8 @@ export class AASite {
       if (om > w.slew * DEG * 1.2) score *= 3;
       if (ac.spec.role !== 'fighter') score *= 0.7;
       if (ac.id === current) score *= 0.6;
+      // Füzenin şu an yetişemeyeceği ya da görmediği hedef sonraya kalır
+      if (w.missile && !this.missileReaches(w, ac)) score *= 2.5;
       if (w.vehicle) {
         // Aracın ölü bölgesindeki hedef (alçaktan kabinin üstünden gelen) ancak oradan çıkınca vurulur: başkası yeğlenir
         const dx = ac.pos.x - _gun.x;
@@ -552,6 +730,7 @@ export class AASite {
 
   /** Merminin uçuş süresine göre ön nişan noktası (yerçekimi düşüşü dahil). */
   private leadPoint(gun: Vector3, tgt: Aircraft, w: AAWeaponDef, out: Vector3): Vector3 {
+    if (w.missile) return out.copy(tgt.pos);
     tgt.velocity(_v);
     let tof = flightTime(w, tgt.pos.distanceTo(gun));
     for (let k = 0; k < 2; k++) {
@@ -574,7 +753,7 @@ export class AASite {
     m.lastFire = world.time;
     m.shots++;
     this.shotsFired++;
-    const prox = this.sensors.has('proximity') && w.medium;
+    const prox = this.sensors.has('proximity') && w.medium && !w.fcs;
     if (w.kind === 'flak') {
       const d = _aim.distanceTo(_gun);
       const err = (20 + d * 0.02) * this.errorMul(w) * (w.aim ?? 1);
@@ -588,7 +767,9 @@ export class AASite {
     // İzli mermi: nişan yönüne açısal hata ekle
     _dir.subVectors(_aim, _gun).normalize();
     // Takip gecikmesi: açısal hızla kayan hedefte nişancı hep biraz geride (~0,1 sn)
-    const sigma = (w.dispersion + 0.014) * this.errorMul(w) + this.omega * 0.1;
+    const sigma = w.fcs
+      ? (w.dispersion + w.fcs.err) / (this.crew * this.crewMul) + this.omega * w.fcs.lag
+      : (w.dispersion + 0.014) * this.errorMul(w) + this.omega * 0.1;
     _perp1.set(-_dir.z, 0, _dir.x);
     if (_perp1.lengthSq() < 1e-6) _perp1.set(1, 0, 0);
     _perp1.normalize();

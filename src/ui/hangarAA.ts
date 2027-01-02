@@ -3,8 +3,10 @@
 // gerçek değer değil.
 
 import { SPECS, originName } from '../sim/aircraft/specs';
+import { MISSILES } from '../sim/aircraft/stores';
+import { missileReach } from '../sim/missiles';
 import { fmtMoney } from '../sim/economy';
-import { AA_CLASS_NAMES, AA_DRIVE_NAMES, AA_SENSORS, aaInNation, aaStarter, type AAClass, type AASensorId, type AAWeaponDef, flightTime, gunBuildTime, practicalPerMin, shellDrag, vehicleFloor } from '../sim/structures/airDefense';
+import { AA_CLASS_NAMES, AA_DRIVE_NAMES, AA_SENSORS, aaInNation, aaStarter, type AAClass, type AASensorId, type AAWeaponDef, MISSILE_VEHICLES_PER_BASE, flightTime, gunBuildTime, practicalPerMin, shellDrag, vehicleFloor } from '../sim/structures/airDefense';
 import { TECH_BY_ID, type Research } from '../sim/tech';
 import { esc, nf } from './dom';
 import { EN, L, LOCALE } from '../i18n';
@@ -20,6 +22,7 @@ const AXIS: Record<AAClass, { top: number; step: number }> = {
   hafif: { top: 3000, step: 1000 },
   orta: { top: 6000, step: 2000 },
   agir: { top: 16000, step: 4000 },
+  fuze: { top: 4000, step: 1000 },
 };
 
 /** Grafikte seyir irtifası işaretlenen uçaklar: sınıfın karşılaştığı tipik hedefler. */
@@ -27,12 +30,14 @@ const REF_PLANES: Record<AAClass, string[]> = {
   hafif: ['il2m3'],
   orta: ['il2m3', 'ju87b', 'he111'],
   agir: ['he111', 'b17g', 'b29'],
+  fuze: ['il2m3', 'ad4'],
 };
 
 const LABEL_ANGLE = (25 * Math.PI) / 180;
 
 /** s metreye varış süresinin tersi: t saniyede gidilen yol. */
 function reach(w: AAWeaponDef, t: number): number {
+  if (w.missile) return missileReach(MISSILES[w.missile.id], w.missile.rail, t, t)[1];
   const k = shellDrag(w);
   return Math.log(1 + k * w.muzzleVel * t) / k;
 }
@@ -50,8 +55,11 @@ export function aaChart(w: AAWeaponDef): string {
   const y = (h: number) => pad.t + (1 - h / top) * ph;
   const px = (d: number) => (d / xMax) * pw;
   const c = Math.min(w.ceiling, w.range);
-  const area = `M${x(0)} ${y(0)} L${x(w.range).toFixed(1)} ${y(0)} A${px(w.range).toFixed(1)} ${px(w.range).toFixed(1)} 0 0 0 ${x(Math.sqrt(w.range * w.range - c * c)).toFixed(1)} ${y(c).toFixed(1)} L${x(0)} ${y(c).toFixed(1)} Z`;
-  const tMax = flightTime(w, w.range);
+  // Füzenin en yakın atış mesafesinin içi boş kalır
+  const near = w.missile?.min ?? 0;
+  const inner = near ? ` L${x(0)} ${y(near).toFixed(1)} A${px(near).toFixed(1)} ${px(near).toFixed(1)} 0 0 1 ${x(near).toFixed(1)} ${y(0)}` : '';
+  const area = `M${x(near).toFixed(1)} ${y(0)} L${x(w.range).toFixed(1)} ${y(0)} A${px(w.range).toFixed(1)} ${px(w.range).toFixed(1)} 0 0 0 ${x(Math.sqrt(w.range * w.range - c * c)).toFixed(1)} ${y(c).toFixed(1)} L${x(0)} ${y(c).toFixed(1)}${inner} Z`;
+  const tMax = w.missile ? 12 : flightTime(w, w.range);
   const marks = tMax >= 25 ? [5, 10, 20] : tMax >= 10 ? [2, 5, 10] : [1, 2, 4];
   const arcs = marks.filter((t) => reach(w, t) < w.range * 0.97).map((t) => {
     const s = reach(w, t);
@@ -84,25 +92,54 @@ export function aaChart(w: AAWeaponDef): string {
   </svg>`;
 }
 
+/** Mühimmatı sınırlı aracın hepsinin yenilenme süresi (eğitimli mürettebat). */
+const refill = (w: AAWeaponDef) => L(`hepsi ~${nf.format(Math.round(w.reload / 60))} dk’da yenilenir`, `full reload ~${nf.format(Math.round(w.reload / 60))} min`);
+
 function magazineText(w: AAWeaponDef): string {
   const n = w.barrels ? `${w.barrels} × ${w.mag / w.barrels}` : `${w.mag}`;
+  if (w.stock) return `${n} ${L('mermi', 'rounds')} · ${refill(w)}`;
   if (w.drum) return L(`${n} mermilik tambur · ~${nf1.format(w.reload)} ${SEC} değiştirme`, `${n}-round drum · ~${nf1.format(w.reload)} ${SEC} to change`);
   return w.clip
     ? L(`${n} mermilik tarak · ~${nf1.format(w.reload)} ${SEC} değiştirme`, `${n}-round clip · ~${nf1.format(w.reload)} ${SEC} to change`)
     : L(`${n} mermilik şarjör · ~${nf1.format(w.reload)} ${SEC} değiştirme`, `${n}-round magazine · ~${nf1.format(w.reload)} ${SEC} to change`);
 }
 
+/** Füzeli aracın satırları (topların kalibre, atış hızı ve namlu satırlarının yerine). */
+function missileRows(w: AAWeaponDef): [string, string][] {
+  const m = w.missile!;
+  const d = MISSILES[m.id];
+  const at = Math.min(3000, w.range);
+  const s = missileReach(d, m.rail, 20, 0.5).findIndex((x) => x >= at) / 2;
+  return [
+    [L('Füze', 'Missile'), `${d.name} · ${nf.format(w.bore)} mm · ${nf1.format(w.shellKg)} kg`],
+    [L('Azami hızı', 'Top speed'), `${nf.format(w.muzzleVel)} m/${SEC}`],
+    [L('Jeti gördüğü mesafe', 'Sees a jet from'), L(`arkadan ${km(d.sense)}, önden ${km(d.sense * Math.sqrt(d.front))}`, `${km(d.sense)} behind it, ${km(d.sense * Math.sqrt(d.front))} head-on`)],
+    [L('Atışa hazır', 'Ready to fire'), `${w.mag} ${L('füze', 'missiles')} · ${refill(w)}`],
+    [L('Atış', 'Firing'), L('tek tek: birinin sonucu belli olmadan öteki atılmaz', 'one at a time: the next waits for the result')],
+    [L('Tepki süresi', 'Reaction time'), `~${nf1.format(w.react!)} ${SEC}`],
+    [L('Menzil', 'Range'), `${nf1.format(m.min / 1000)}–${km(w.range)}`],
+    [L('Etkili tavan', 'Effective ceiling'), km(w.ceiling)],
+    [L(`${km(at)} uçuş süresi`, `Flight time to ${km(at)}`), `${nf1.format(s)} ${SEC}`],
+    [L('Kule / rampa dönüşü', 'Turret / rail speed'), `${nf.format(w.slew)} / ${nf.format(w.slewEl ?? w.slew)}°/${SEC}`],
+    [L('Sınır', 'Limit'), L(`hava üssü başına en çok ${MISSILE_VEHICLES_PER_BASE} füzeli araç`, `at most ${MISSILE_VEHICLES_PER_BASE} missile vehicles per airbase`)],
+  ];
+}
+
 /** Bu silaha etki eden nişan aletleri ve bataryalar için araştırmalar (✓ araştırıldı). */
 function upgrades(w: AAWeaponDef, research: Research | null): string {
-  const ids: AASensorId[] = w.medium ? ['rangefinder', 'predictor', 'gunRadar', 'proximity'] : ['rangefinder', 'gunRadar'];
+  // Kendi atış kontrolü olan araç bataryanın aletlerini kullanmaz; mühimmat araştırması füzeyi değiştirmez
+  const own = !!(w.fcs || w.missile);
+  const ids: AASensorId[] = own ? [] : w.medium ? ['rangefinder', 'predictor', 'gunRadar', 'proximity'] : ['rangefinder', 'gunRadar'];
   const chip = (req: string, name: string, title: string) => {
     const done = research?.has(req) ?? false;
     return `<span class="chip ${done ? '' : 'chip-off'}" title="${esc(title)}">${done ? '✓' : '○'} ${esc(name)}</span>`;
   };
   const sensors = ids.map((id) => chip(AA_SENSORS[id].requires, AA_SENSORS[id].name, AA_SENSORS[id].desc));
-  const team = ['hd_crew', 'hd_ammo'].map((id) => chip(id, TECH_BY_ID[id].name, TECH_BY_ID[id].desc));
+  const team = (w.missile ? ['hd_crew'] : ['hd_crew', 'hd_ammo']).map((id) => chip(id, TECH_BY_ID[id].name, TECH_BY_ID[id].desc));
   return `<h3>${L('Geliştirmeler', 'Upgrades')}</h3>
-    <p class="muted small">${L('Nişan aletleri her bataryaya ayrıca kurulur; okul ve mühimmat bütün bataryalarda geçerlidir (✓ araştırıldı).', 'Sights are installed at each battery; the school and ammunition apply to all batteries (✓ researched).')}</p>
+    <p class="muted small">${own
+      ? L('Hedefi kendi aletleriyle bulur: bataryaya kurulan nişan aletleri bu aracı etkilemez. Topçu okulu tepkisini ve yenilenmesini hızlandırır (✓ araştırıldı).', 'It finds its own targets: sights installed at the battery do not affect it. The gunnery school speeds up its reaction and reloading (✓ researched).')
+      : L('Nişan aletleri her bataryaya ayrıca kurulur; okul ve mühimmat bütün bataryalarda geçerlidir (✓ araştırıldı).', 'Sights are installed at each battery; the school and ammunition apply to all batteries (✓ researched).')}</p>
     <div class="chips">${[...sensors, ...team].join('')}</div>`;
 }
 
@@ -124,6 +161,14 @@ function vehicleRows(w: AAWeaponDef): [string, string][] {
   ];
 }
 
+/** Kaynağı bulunamayan değerler (kaynaklar aaWeapons.ts'te, tanımların üstünde). */
+const NOTES: Partial<Record<AAWeaponDef['id'], string>> = {
+  gepard: L('Taretin dönüşü, menzili ve mühimmatı belgeli; tepki süresi tahmindir.', 'Traverse, range and ammunition are documented; the reaction time is an estimate.'),
+  xm246: L('Topu, menzili, mühimmatı ve radarı belgeli. Ağırlığı, taretin dönüşü, tepki ve doldurma süresi tahmindir: yalnız iki ilk örnek yapıldı.', 'The gun, range, ammunition and radar are documented. Weight, traverse, reaction and reload times are estimates: only two prototypes were built.'),
+  chaparral: L('Füzenin ve aracın değerleri belgeli. Kundağın dönüşü ve tepki süresi tahmindir; doldurma süresi kullananların anlattığına göre.', 'The missile and vehicle figures are documented. Traverse and reaction time are estimates; the reload time follows accounts of former crews.'),
+  strela10: L('Kulenin dönüşü, tepki ve doldurma süresi dahil değerler belgelidir.', 'The figures, including traverse, reaction and reload times, are documented.'),
+};
+
 export function aaDetails(w: AAWeaponDef, research: Research | null): string {
   const unlocked = research ? research.has(w.requires ?? undefined) : true;
   // Ülke seçen oyuncuda başka ülkenin topu (ülke ağaçlarından önce araştırdığı değilse)
@@ -136,7 +181,14 @@ export function aaDetails(w: AAWeaponDef, research: Research | null): string {
     : unlocked ? L('araştırıldı', 'researched')
     : `${L('hava savunma ağacında', 'in the air defence tree')}: ${TECH_BY_ID[w.requires].name}`;
   const practical = practicalPerMin(w);
-  const rows: [string, string][] = [
+  const rows: [string, string][] = w.missile ? [
+    ...missileRows(w),
+    ...(w.crew ? [[L('Mürettebat', 'Crew'), `${w.crew}`] as [string, string]] : []),
+    [L('Üretim', 'Production'), `${fmtMoney(w.cost)} · ${gunBuildTime(w)} ${SEC}`],
+    [L('Yuvaya takma', 'Fitting time'), `${w.installTime} ${SEC}`],
+    ...vehicleRows(w),
+    [L('Araştırma', 'Research'), status],
+  ] : [
     [L('Kalibre / mermi', 'Calibre / shell'), `${nf1.format(w.bore)} mm · ${w.shellKg < 1 ? `${nf.format(w.shellKg * 1000)} g` : `${nf1.format(w.shellKg)} kg`}`],
     [L('Namlu hızı', 'Muzzle velocity'), `${nf.format(w.muzzleVel)} m/${SEC}`],
     ...(w.mag > 0
@@ -145,7 +197,9 @@ export function aaDetails(w: AAWeaponDef, research: Research | null): string {
     [L('Menzil', 'Range'), km(w.range)],
     [L('Etkili tavan', 'Effective ceiling'), km(w.ceiling)],
     [L('Tavana uçuş süresi', 'Flight time to ceiling'), `${nf.format(Math.round(flightTime(w, w.ceiling)))} ${SEC}`],
-    [L('Namlu dönüşü', 'Traverse'), `${nf.format(w.slew)}°/${SEC}`],
+    ...(w.search ? [[L('Arama radarı', 'Search radar'), L(`${km(w.search.range)} · gördüğü uçağı karargâha bildirir`, `${km(w.search.range)} · reports aircraft to headquarters`)] as [string, string]] : []),
+    ...(w.react ? [[L('Tepki süresi', 'Reaction time'), `~${nf1.format(w.react)} ${SEC}`] as [string, string]] : []),
+    [L('Namlu dönüşü', 'Traverse'), w.slewEl ? L(`${nf.format(w.slew)}°/${SEC}, yukarı ${nf.format(w.slewEl)}°/${SEC}`, `${nf.format(w.slew)}°/${SEC}, elevation ${nf.format(w.slewEl)}°/${SEC}`) : `${nf.format(w.slew)}°/${SEC}`],
     ...(w.crew ? [[L('Mürettebat', 'Crew'), `${w.crew}`] as [string, string]] : []),
     [L('Üretim', 'Production'), `${fmtMoney(w.cost)} · ${gunBuildTime(w)} ${SEC}`],
     [L('Yuvaya takma', 'Fitting time'), `${w.installTime} ${SEC}`],
@@ -154,12 +208,14 @@ export function aaDetails(w: AAWeaponDef, research: Research | null): string {
   ];
   return `
     <div class="info-title">${esc(w.name)}${w.name.includes(w.short) ? '' : ` <span class="abbr">${esc(w.short)}</span>`}</div>
-    <div class="badges"><span class="badge">${esc(originName(w.origin))} · ${w.year}</span><span class="badge">${esc(AA_CLASS_NAMES[w.cls].name)}${w.vehicle ? ` · ${L('araç', 'vehicle')}` : ''}</span>${w.radar ? `<span class="badge">${L('Kendi radarı', 'Own radar')}</span>` : ''}<span class="badge">${w.kind === 'flak' ? L('Zaman tapalı mermi', 'Time-fuzed shell') : w.burstRadius > 0 ? L('Kendini imha eden izli mermi', 'Self-destructing tracer') : L('İzli mermi', 'Tracer')}</span></div>
+    <div class="badges"><span class="badge">${esc(originName(w.origin))} · ${w.year}</span><span class="badge">${esc(AA_CLASS_NAMES[w.cls].name)}${w.vehicle ? ` · ${L('araç', 'vehicle')}` : ''}</span>${w.radar ? `<span class="badge">${L('Kendi radarı', 'Own radar')}</span>` : ''}<span class="badge">${w.missile ? L('Isı güdümlü füze', 'Heat-seeking missile') : w.kind === 'flak' ? L('Zaman tapalı mermi', 'Time-fuzed shell') : w.burstRadius > 0 ? L('Kendini imha eden izli mermi', 'Self-destructing tracer') : L('İzli mermi', 'Tracer')}</span></div>
     <p>${esc(w.desc)}</p>
     ${aaChart(w)}
-    <p class="muted small">${L('Dolu alan: topun ateş edebildiği bölge. Yaylar: merminin oraya varma süresi. Yatay çizgiler: uçakların seyir irtifası.', 'Filled area: where the gun can fire. Arcs: shell flight time. Horizontal lines: aircraft cruising altitudes.')}</p>
+    <p class="muted small">${w.missile
+      ? L('Dolu alan: füzenin erişebildiği bölge. Yaylar: füzenin oraya varma süresi. Yatay çizgiler: uçakların seyir irtifası.', 'Filled area: where the missile can reach. Arcs: missile flight time. Horizontal lines: aircraft cruising altitudes.')
+      : L('Dolu alan: topun ateş edebildiği bölge. Yaylar: merminin oraya varma süresi. Yatay çizgiler: uçakların seyir irtifası.', 'Filled area: where the gun can fire. Arcs: shell flight time. Horizontal lines: aircraft cruising altitudes.')}</p>
     <div class="kv">${rows.map(([k, v]) => `<span>${k}</span><span>${esc(v)}</span>`).join('')}</div>
     ${upgrades(w, research)}
-    <p class="muted small">${L('Namlu dönüşü, kaynağı bulunan birkaç top (Bofors, Type 96) dışında oyun için tahmindir. Pratik atış hızı eğitimli mürettebatla; deneyim şarjör değiştirmeyi hızlandırır.', 'Traverse is a game estimate except for the few guns with a source for it (Bofors, Type 96). Practical rate is for a trained crew; experience speeds up reloading.')}</p>
+    <p class="muted small">${NOTES[w.id] ?? L('Namlu dönüşü, kaynağı bulunan birkaç top (Bofors, Type 96) dışında oyun için tahmindir. Pratik atış hızı eğitimli mürettebatla; deneyim şarjör değiştirmeyi hızlandırır.', 'Traverse is a game estimate except for the few guns with a source for it (Bofors, Type 96). Practical rate is for a trained crew; experience speeds up reloading.')}</p>
     ${AA_ENCYCLOPEDIA[w.id] ? `<p><a class="enc-link" href="${encAAUrl(EN, w.id)}" target="_blank" rel="noopener">${L('Tarihçesini ansiklopedide oku', 'Read its history in the encyclopedia')} ↗</a></p>` : ''}`;
 }

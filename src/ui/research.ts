@@ -517,7 +517,11 @@ function techDossier(r: Research, t: TechNode, w: World, team: number): string {
     ${gun ? `<div class="kv ds-kv">
       <span>${L('Menzil', 'Range')}</span><span>${nf1.format(gun.range / 1000)} km</span>
       <span>${L('Etkili tavan', 'Effective ceiling')}</span><span>${nf1.format(gun.ceiling / 1000)} km</span>
-      <span>${L('Pratik atış', 'Practical rate')}</span><span>~${nf.format(practicalPerMin(gun))} ${L('atış/dk', 'rounds/min')}</span>
+      ${gun.missile
+        ? `<span>${L('Atışa hazır', 'Ready to fire')}</span><span>${gun.mag} ${L('füze', 'missiles')}</span>`
+        : `<span>${L('Pratik atış', 'Practical rate')}</span><span>~${nf.format(practicalPerMin(gun))} ${L('atış/dk', 'rounds/min')}</span>`}
+      ${gun.stock ? `<span>${L('Yenilenme', 'Full reload')}</span><span>~${Math.round(gun.reload / 60)} ${L('dk', 'min')}</span>` : ''}
+      ${gun.search ? `<span>${L('Arama radarı', 'Search radar')}</span><span>${nf1.format(gun.search.range / 1000)} km</span>` : ''}
       ${w.economyEnabled ? `<span>${L('Üretim', 'Production')}</span><span>${fmtMoney(gun.cost)}</span>` : ''}
     </div>` : ''}
     ${t.kind === 'aa' && st === 'done' ? `<p class="note">${(gun ? L(`Artık fabrikada üretilebilir. Üretilen topu bataryanın yuvasına takarsın (${sites} batarya).`, `It can now be built at a factory. You then fit it into a battery's gun pit (${count(sites, 'battery', 'batteries')}).`) : L(`Araştırma yalnız kullanılabilir yapar: haritada bir bataryaya tıkla ve panelinden kur (${sites} batarya).`, `Research only makes it available: click a battery on the map and install it from its panel (${count(sites, 'battery', 'batteries')}).`))}</p>` : ''}
@@ -530,20 +534,21 @@ function techDossier(r: Research, t: TechNode, w: World, team: number): string {
 
 // ------------------------------------------------------------------ hava savunma panosu
 
-type DefLane = AAClass | 'hafifArac' | 'ortaArac' | 'nisan' | 'tahkimat' | 'ihbar';
+type DefLane = AAClass | 'hafifArac' | 'ortaArac' | 'fuzeArac' | 'nisan' | 'tahkimat' | 'ihbar';
 
 const DEF_LANES: { id: DefLane; name: string }[] = [
   { id: 'hafif', name: L('Hafif toplar', 'Light guns') },
   { id: 'hafifArac', name: L('Hafif uçaksavar araçları', 'Light anti-aircraft vehicles') },
   { id: 'orta', name: L('Orta toplar', 'Medium guns') },
   { id: 'ortaArac', name: L('Orta uçaksavar araçları', 'Medium anti-aircraft vehicles') },
+  { id: 'fuzeArac', name: L('Füzeli araçlar', 'Missile vehicles') },
   { id: 'agir', name: L('Ağır toplar', 'Heavy guns') },
   { id: 'nisan', name: L('Atış kontrol', 'Fire control') },
   { id: 'tahkimat', name: L('Tahkimat', 'Fortification') },
   { id: 'ihbar', name: L('İhbar ve komuta', 'Warning and control') },
 ];
 
-const AA_CLASS_LABEL: Record<AAClass, string> = { hafif: L('Hafif top', 'Light gun'), orta: L('Orta top', 'Medium gun'), agir: L('Ağır top', 'Heavy gun') };
+const AA_CLASS_LABEL: Record<AAClass, string> = { hafif: L('Hafif top', 'Light gun'), orta: L('Orta top', 'Medium gun'), agir: L('Ağır top', 'Heavy gun'), fuze: L('Füzeli araç', 'Missile vehicle') };
 
 /** Bu araştırmanın açtığı top. */
 function gunOf(t: TechNode): AAWeaponDef | undefined {
@@ -554,7 +559,7 @@ function defLane(t: TechNode): DefLane {
   if (t.kind === 'radar') return 'ihbar';
   const g = gunOf(t);
   // Araçlar kendi şeritlerinde, sınıflarının toplarının altında (sıra güce göre: tech.ts)
-  if (g?.vehicle) return g.cls === 'hafif' ? 'hafifArac' : 'ortaArac';
+  if (g?.vehicle) return g.cls === 'hafif' ? 'hafifArac' : g.cls === 'fuze' ? 'fuzeArac' : 'ortaArac';
   if (g) return g.cls;
   return t.group === 'tahkimat' ? 'tahkimat' : 'nisan';
 }

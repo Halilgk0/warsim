@@ -1854,6 +1854,8 @@ export class GameRenderer {
           v.aaSeen[i] = m.shots;
           if (last === undefined || m.shots <= last || !settings.map.effects) return;
           const wd = AA_WEAPONS[m.weapon];
+          // Füzeli aracın ateşi ve dumanı füzenin kendisinden (missileLaunch)
+          if (wd.missile) return;
           const [ox, oz] = AASite.mountOffset(m.pit);
           // Namlu doğrultusu (pusula açısı ve yükseliş) ve yuvanın zemini (ağır topta kalkan toz)
           const cp = Math.cos(m.pitch);

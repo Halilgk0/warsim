@@ -7,6 +7,7 @@
 import type { World } from './world';
 import type { Aircraft } from './aircraft/aircraft';
 import type { Structure } from './structures/structure';
+import { AA_WEAPONS } from './structures/aaWeapons';
 import type { FlightGroup } from './ai/flightGroup';
 
 const F64 = new Float64Array(1);
@@ -204,6 +205,13 @@ function structure(s: Structure): void {
       num(m.yaw);
       num(m.pitch);
       num(m.install);
+      if (AA_WEAPONS[m.weapon].stock) {
+        num(m.fill);
+        num(m.idle);
+        int(m.empty ? 1 : 0);
+        int(m.series);
+        int(m.shotId);
+      }
     }
     int(aa.shotsFired);
     num(aa.crew);

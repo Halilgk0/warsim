@@ -470,6 +470,13 @@ const AA_CLASS: Record<AAClass, { name: Tx; about: Tx }> = {
       en: 'Guns of 75 mm and larger send their time-fuzed shells to 7–13 km. They fire in batteries at high-flying bombers, directed by fire-control predictors and later by radar.',
     },
   },
+  fuze: {
+    name: { tr: 'Füzeli uçaksavar', en: 'Anti-aircraft missile' },
+    about: {
+      tr: 'Isı güdümlü füzeler uçağın sıcak egzozunu izler. Alçaktan gelen jetlere toplardan uzağa erişir, ama araçta az füze vardır ve yenilenmesi uzun sürer.',
+      en: 'Heat-seeking missiles follow an aircraft’s hot exhaust. They outrange guns against low-flying jets, but a vehicle carries only a few and reloading takes long.',
+    },
+  },
 };
 
 /** Uçaksavar araçları: topların sınıf gruplarından ayrı, kendi grubunda. */
@@ -637,7 +644,7 @@ function gunPage(l: Lang, g: GunEntry, prev: GunEntry | undefined, next: GunEntr
   ];
   const dead = w.vehicle ? deadDeg(w) : 0;
   if (dead > 0) stats.push([T(l, 'Ölü bölge', 'Dead zone'), dead > 90 ? T(l, 'bazı yönlerde', 'some bearings') : `${T(l, 'en çok', 'up to')}&nbsp;${num(l, dead)}°`]);
-  const kind = w.kind === 'flak' ? T(l, 'Zaman tapalı mermi', 'Time-fuzed shell') : w.burstRadius > 0 ? T(l, 'Kendini imha eden izli mermi', 'Self-destructing tracer') : T(l, 'İzli mermi', 'Tracer');
+  const kind = w.missile ? T(l, 'Isı güdümlü füze', 'Heat-seeking missile') : w.kind === 'flak' ? T(l, 'Zaman tapalı mermi', 'Time-fuzed shell') : w.burstRadius > 0 ? T(l, 'Kendini imha eden izli mermi', 'Self-destructing tracer') : T(l, 'İzli mermi', 'Tracer');
   const nav = (x: GunEntry | undefined, cls: string, label: string) => x
     ? `<a class="${cls}" href="${gunPath(l, x.slug)}"><small>${label}</small><b>${esc(gunName(x, l))}</b><span>${x.w.year}</span></a>`
     : '<span></span>';
